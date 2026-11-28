@@ -151,7 +151,7 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
     let steps: Step[] | null = walk?.steps ?? null;
     if (walk && steps && walk.left.length) {
       const left = hunks.filter((h) => walk.left.includes(h.id));
-      const more = await call("guide", "the parts the walkthrough left out", guideRequest(opts.model, pull.title, left, "v3", steps.map((x) => x.title)), (m) => parseGuideParts(m, walk.left));
+      const more = await call("guide", "the parts the walkthrough left out", guideRequest(opts.model, pull.title, left, "v4", steps.map((x) => x.title)), (m) => parseGuideParts(m, walk.left));
       steps = [...steps, ...(more?.steps ?? [])];
       const still = more ? more.left : walk.left;
       if (still.length) steps.push({ ...OTHER, hunks: still });

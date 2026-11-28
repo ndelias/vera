@@ -96,7 +96,7 @@ const OUTPUT_SCHEMA = {
 /** v3 is the product's: v2 (study 09: accurate 54 of 54 checked by a model, clear 47 of 54 rated by Nahuel)
  * with its unclear patterns fixed. v1 and v2 stay for the study's record.
  * `covered`: when asking again for parts left out, the steps already written, so new ones fit around them. */
-export function guideRequest(model: string, title: string, hunks: Hunk[], version: GuideVersion = "v3", covered: string[] = []): Anthropic.MessageCreateParamsNonStreaming {
+export function guideRequest(model: string, title: string, hunks: Hunk[], version: GuideVersion = "v4", covered: string[] = []): Anthropic.MessageCreateParamsNonStreaming {
   return {
     model,
     max_tokens: 16000,

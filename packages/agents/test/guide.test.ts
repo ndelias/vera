@@ -26,18 +26,21 @@ test("an unusable answer gives no walkthrough", () => {
   assert.equal(parseGuide(reply("not json"), [0]), null);
 });
 
-test("v3 is the product's Guide, and asks for plain words, the why, and what tests check", () => {
+test("v4 is the product's Guide: plain words, the why, and tests only by what they assert", () => {
   const sys = (r: ReturnType<typeof guideRequest>) => (r.system as { text: string }[])[0]!.text;
-  const v3 = sys(guideRequest("m", "t", [{ id: 0, path: "a", text: "@@ -1 +1 @@" }]));
-  assert.match(v3, /Say why\./);
-  assert.match(v3, /a 401 \(not signed in\)/);
-  assert.match(v3, /Don't list test names/);
-  assert.ok(!v3.includes("not \"makes the state persist\""), "v2's test rule is replaced, not repeated");
+  const v4 = sys(guideRequest("m", "t", [{ id: 0, path: "a", text: "@@ -1 +1 @@" }]));
+  assert.match(v4, /Say why\./);
+  assert.match(v4, /a 401 \(not signed in\)/);
+  assert.match(v4, /Describe only assertions you can see in the diff/);
+  assert.match(v4, /Never sum up the rest with "only"/);
+  assert.match(v4, /Quote exact values and rules/);
+  assert.ok(!v4.includes("say what they prove"), "v3's test rule is replaced, not repeated");
+  assert.ok(!sys(guideRequest("m", "t", [], "v3")).includes("Describe only assertions"), "v3 stays as it was checked");
   assert.ok(!sys(guideRequest("m", "t", [], "v2")).includes("Say why."), "v2 stays as it was rated");
 });
 
 test("asked again for what it left out, the Guide sees the steps it already wrote", () => {
-  const r = guideRequest("m", "Coupons", [{ id: 4, path: "b.ts", text: "@@ -1 +1 @@" }], "v3", ["Applies the coupon", "Tests it"]);
+  const r = guideRequest("m", "Coupons", [{ id: 4, path: "b.ts", text: "@@ -1 +1 @@" }], undefined, ["Applies the coupon", "Tests it"]);
   assert.match(String(r.messages[0]!.content), /^The walkthrough already has these steps: 1\. Applies the coupon; 2\. Tests it\. Group and explain only the hunks below/);
   assert.match(String(r.messages[0]!.content), /\[h4\]/);
 });
