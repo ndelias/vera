@@ -49,7 +49,31 @@ Be exact:
 - For test fakes, mocks and fixtures, say if they share state between tests or skip what the real thing does.
 - Only claim what the diff shows. If a step depends on code outside the diff, say so instead of guessing.`;
 
-const INSTRUCTIONS = { v1: V1, v2: V2 } as const;
+// v3 (27 Nov 2026, from study 09 round 2's clarity notes on its 15 PRs): v2 was accurate on all
+// 54 steps (model-checked) and clear on 47 (Nahuel). What read unclear: test steps listing test
+// names, jargon with no plain version, a change's purpose left unsaid, and an "Other changes"
+// step that explained nothing (handled in the product by a second pass, see review.ts).
+const V3 = V2.replace(
+  `- For a test, say what it checks, not what the code does: "checks that updated_at moves", not "makes the state persist".`,
+  `- For tests, say what they check and what should happen, in plain words: "checks that a repo with no new commits isn't flagged as overdue". Don't list test names or areas ("shouldResync cases", "boolean matrices"); if there are many, name the two or three that matter most and say what they prove.`,
+) + `
+
+Write for someone smart who doesn't write code every day:
+- Prefer plain words. When a technical term is the right word, add what it means in a few words the first time: "an upsert (save, or update if it already exists)", "a 401 (not signed in)", "a savepoint (a checkpoint inside a transaction it can roll back to)".
+- Don't refer to something no earlier step introduced ("the new argument"): say what it is.
+- Say why. When the title, a comment or the code shows what a change is for (faster, safer, a bug fix, a new feature), the step that makes the main change says so in its first sentence: "To make syncing faster, commits are now saved before…".`;
+
+// v4 (28 Nov 2026): v3's checker run on round 2's PRs found 7 of 62 steps inaccurate (v2: 0 of 54),
+// 5 of them test steps that summarised past what the tests show ("other edits only adapt…").
+// v4 keeps v3's plain words, the why and no unexplained steps, and describes tests only by what
+// the shown test code asserts, never summarising the rest with "only".
+const V4 = V3.replace(
+  `- For tests, say what they check and what should happen, in plain words: "checks that a repo with no new commits isn't flagged as overdue". Don't list test names or areas ("shouldResync cases", "boolean matrices"); if there are many, name the two or three that matter most and say what they prove.`,
+  `- For tests, say what the test code shown actually asserts, in plain words: "checks that a repo with no new commits isn't flagged as overdue". Describe only assertions you can see in the diff; don't infer what a test proves from its name. Don't list test names or areas ("shouldResync cases", "boolean matrices"); if there are many, name the two or three that matter most. Never sum up the rest with "only" ("other edits only add an argument"): say "other edits include…" and name them, or leave them out.`,
+) + `
+- Quote exact values and rules as the code states them: a pattern, a limit, a count. "names starting with use and a capital letter", not "names starting with use".`;
+
+const INSTRUCTIONS = { v1: V1, v2: V2, v3: V3, v4: V4 } as const;
 export type GuideVersion = keyof typeof INSTRUCTIONS;
 
 const OUTPUT_SCHEMA = {
@@ -69,20 +93,23 @@ const OUTPUT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** v2 is the product's (study 09: accurate 54 of 54 checked by a model, clear 47 of 54 rated by Nahuel); v1 stays for the study's record. */
-export function guideRequest(model: string, title: string, hunks: Hunk[], version: GuideVersion = "v2"): Anthropic.MessageCreateParamsNonStreaming {
+/** v3 is the product's: v2 (study 09: accurate 54 of 54 checked by a model, clear 47 of 54 rated by Nahuel)
+ * with its unclear patterns fixed. v1 and v2 stay for the study's record.
+ * `covered`: when asking again for parts left out, the steps already written, so new ones fit around them. */
+export function guideRequest(model: string, title: string, hunks: Hunk[], version: GuideVersion = "v4", covered: string[] = []): Anthropic.MessageCreateParamsNonStreaming {
   return {
     model,
     max_tokens: 16000,
     output_config: { effort: "medium", format: { type: "json_schema", schema: OUTPUT_SCHEMA } },
     system: [{ type: "text", text: INSTRUCTIONS[version], cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: hunksText(title, hunks) }],
+    messages: [{ role: "user", content: (covered.length
+      ? `The walkthrough already has these steps: ${covered.map((t, i) => `${i + 1}. ${t}`).join("; ")}. Group and explain only the hunks below, which those steps don't cover, as further steps.\n\n`
+      : "") + hunksText(title, hunks) }],
   };
 }
 
-/** The steps, with every hunk in exactly one: unknown numbers dropped, a hunk named twice kept in its
- * first step, and any left out gathered in a last step so nothing goes unlisted. Null when unusable. */
-export function parseGuide(message: Anthropic.Message, ids: number[]): Step[] | null {
+/** The steps, and the hunks no step took (empty when it grouped everything). Null when unusable. */
+export function parseGuideParts(message: Anthropic.Message, ids: number[]): { steps: Step[]; left: number[] } | null {
   if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") return null;
   const text = message.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text;
   let raw: { steps?: Step[] };
@@ -102,6 +129,15 @@ export function parseGuide(message: Anthropic.Message, ids: number[]): Step[] | 
     }))
     .filter((s) => s.hunks.length && s.title);
   const left = ids.filter((h) => !seen.has(h));
-  if (left.length) steps.push({ title: "Other changes", explain: "Smaller changes the walkthrough didn't group with the steps above.", hunks: left });
-  return steps.length ? steps : null;
+  return steps.length ? { steps, left } : null;
+}
+
+export const OTHER = { title: "Other changes", explain: "Smaller changes the walkthrough didn't group with the steps above." };
+
+/** The steps, with every hunk in exactly one: unknown numbers dropped, a hunk named twice kept in its
+ * first step, and any left out gathered in a last step so nothing goes unlisted. Null when unusable. */
+export function parseGuide(message: Anthropic.Message, ids: number[]): Step[] | null {
+  const parts = parseGuideParts(message, ids);
+  if (!parts) return null;
+  return parts.left.length ? [...parts.steps, { ...OTHER, hunks: parts.left }] : parts.steps;
 }

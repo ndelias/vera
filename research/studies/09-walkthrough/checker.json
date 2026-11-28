@@ -641,7 +641,7 @@
    {
     "claim": "A new test checks that bulk delete disables and bumps the version of v2 flags",
     "holds": "yes",
-    "why": "test_bulk_delete_disables_and_bumps_the_version_like_a_single_delete asserts (deleted, active, version) == (True, False, 4) and that the activity log shows active True\u2192False and version 3\u21924."
+    "why": "test_bulk_delete_disables_and_bumps_the_version_like_a_single_delete asserts (deleted, active, version) == (True, False, 4) and that the activity log shows active True→False and version 3→4."
    },
    {
     "claim": "The new tests check that bulk delete leaves v1 behaviour unchanged",
@@ -1317,7 +1317,7 @@
    {
     "claim": "GridFooter now renders into document.body via a portal",
     "holds": "yes",
-    "why": "The return value is now createPortal(<Container\u2026>, document.body)."
+    "why": "The return value is now createPortal(<Container…>, document.body)."
    },
    {
     "claim": "Portaling keeps the footer's fixed position relative to the viewport instead of being affected by the page's query container",
@@ -1430,7 +1430,7 @@
    {
     "claim": "Both release workflows pin Craft v2.33.1",
     "holds": "yes",
-    "why": "Both release.yml and scraps-release.yml change the craft action to commit 7fe1421\u2026 tagged # v2.33.1."
+    "why": "Both release.yml and scraps-release.yml change the craft action to commit 7fe1421… tagged # v2.33.1."
    },
    {
     "claim": "Both release workflows select a workspace instead of a path",
@@ -2917,7 +2917,7 @@
    {
     "claim": "Exactly four gaps are marked as covered",
     "holds": "yes",
-    "why": "Only lines 8188\u20138191 change. The payout and disbursement items stay unchecked."
+    "why": "Only lines 8188–8191 change. The payout and disbursement items stay unchecked."
    }
   ]
  },
@@ -3627,6 +3627,3942 @@
     "claim": "Then the commit update and issue link succeed on retry",
     "holds": "yes",
     "why": "It calls `set_commits` again and asserts the message is updated and the GroupLink exists."
+   }
+  ]
+ },
+ "c-g132824-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Adds documentation on the report settings page (report-settings/index.md)",
+    "holds": "yes",
+    "why": "The diff adds new sections to docs/sources/.../report-settings/index.md."
+   },
+   {
+    "claim": "Adds a PDF header section with three on/off switches",
+    "holds": "yes",
+    "why": "The ### PDF header section lists the Show header, Show dashboard title and Show data time range switches."
+   },
+   {
+    "claim": "Adds a PDF footer section covering item types, text styling, and steps to customize",
+    "holds": "yes",
+    "why": "The ### PDF footer section has Footer items (with a table), Text styling options, and Customize the PDF footer subsections."
+   },
+   {
+    "claim": "Notes availability in Enterprise, Cloud, or via the reportingHeaderSettings and reportingFooterSettings feature toggles",
+    "holds": "yes",
+    "why": "Both admonitions mention Grafana Enterprise and Grafana Cloud. They name the respective feature toggles for self-managed Grafana."
+   },
+   {
+    "claim": "Lists the table-data PDF's fixed footer",
+    "holds": "yes",
+    "why": "Lines 178-179 say the table data PDF isn't affected by these settings and always prints a page number and the company logo."
+   }
+  ]
+ },
+ "c-g132824-s2": {
+  "round": "round3",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Adds pdf, header and footer as keywords on the report settings page",
+    "holds": "yes",
+    "why": "Lines 6-8 add pdf, header and footer to the keywords list in the report-settings front matter."
+   },
+   {
+    "claim": "Defines reference links for feature toggles and Grafana Enterprise",
+    "holds": "yes",
+    "why": "Lines 23-32 add feature-toggles and grafana-enterprise link entries, each with patterns for /docs/grafana/ and /docs/grafana-cloud/."
+   },
+   {
+    "claim": "These reference links are used by new header and footer notes",
+    "holds": "not shown",
+    "why": "The page body with header/footer notes isn't in this code, so their use of these links can't be confirmed."
+   }
+  ]
+ },
+ "c-g132824-s3": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The note now says the redesigned reporting is generally available in Grafana Cloud",
+    "holds": "yes",
+    "why": "Line 46 states it is generally available in Grafana Cloud."
+   },
+   {
+    "claim": "The note says the newShareReportDrawer toggle is needed in self-managed Grafana",
+    "holds": "yes",
+    "why": "Line 48 says to enable the newShareReportDrawer feature toggle in self-managed Grafana."
+   },
+   {
+    "claim": "The company logo maximum size is now stated as 3 MB instead of 16 MB",
+    "holds": "yes",
+    "why": "Both the PDF and email company logo entries change from 16 MB to 3 MB."
+   },
+   {
+    "claim": "The email footer description is reworded",
+    "holds": "yes",
+    "why": "Line 194 replaces the old toggle wording with new Sent by/None description."
+   },
+   {
+    "claim": "These changes are on the report settings page",
+    "holds": "yes",
+    "why": "All hunks are in report-settings/index.md."
+   }
+  ]
+ },
+ "c-g132824-s4": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "In the main reports guide, adds reference links for feature toggles and report settings",
+    "holds": "yes",
+    "why": "New `feature-toggles` and `report-settings` entries are added to the refs block of create-reports/_index.md."
+   },
+   {
+    "claim": "The \"Report settings\" menu items now link to the report settings page",
+    "holds": "yes",
+    "why": "Both menu item lines are changed to `[Report settings](ref:report-settings)`."
+   },
+   {
+    "claim": "A new paragraph points readers to report settings for header and footer choices that apply organization-wide",
+    "holds": "yes",
+    "why": "Lines 326-327 add text saying the options apply to one report and pointing to Reporting settings for org-wide PDF header and footer items."
+   },
+   {
+    "claim": "The preview note is replaced with availability wording",
+    "holds": "yes",
+    "why": "The public-preview text is removed. It is replaced with text saying the feature is generally available in Grafana Cloud and needs the `newShareReportDrawer` toggle in self-managed Grafana."
+   },
+   {
+    "claim": "The new availability wording is the same as wording used elsewhere",
+    "holds": "not shown",
+    "why": "Only this file is shown, so there is nothing to compare the wording against."
+   }
+  ]
+ },
+ "c-g134380-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The change is meant to stop unchanged Git refs from leaving polling permanently overdue",
+    "holds": "not shown",
+    "why": "This is the stated motivation. Whether unchanged refs skip updating Sync.Finished depends on sync logic not shown, though the code change is consistent with it."
+   },
+   {
+    "claim": "The controller now measures the polling interval from the later of the last finished sync and a new lastChecked time",
+    "holds": "yes",
+    "why": "Line 597 computes checkAge from max(Sync.Finished, Sync.LastChecked), and line 632 uses checkAge instead of syncAge in the due check."
+   },
+   {
+    "claim": "When a due check runs on an enabled, healthy repo, it records lastChecked",
+    "holds": "yes",
+    "why": "Lines 860-866 add a /status/sync/lastChecked patch op when shouldResync && Spec.Sync.Enabled && healthStatus.Healthy."
+   },
+   {
+    "claim": "A failed status patch leaves the check due for retry",
+    "holds": "not shown",
+    "why": "lastChecked is only written through the patch ops, so a failed patch would not persist it. However, the code that applies the patch and handles failure or requeue is not shown."
+   }
+  ]
+ },
+ "c-g134380-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "When a sync job completes, the resulting sync status now copies over the existing lastChecked value",
+    "holds": "yes",
+    "why": "Line 185 sets syncStatus.LastChecked = cfg.Status.Sync.LastChecked right after building the status from the completed job."
+   },
+   {
+    "claim": "When a sync job fails early, the status also carries over the existing lastChecked value",
+    "holds": "yes",
+    "why": "completeFailedSync (line 276) adds the same assignment. That it handles early failures is consistent with its name and signature, though its callers aren't shown."
+   },
+   {
+    "claim": "The status with the preserved lastChecked is what gets written",
+    "holds": "not shown",
+    "why": "The patch operations that persist syncStatus are only partially visible, and the write for the normal completion path isn't shown."
+   },
+   {
+    "claim": "Previously, finishing a job wiped the lastChecked record because the new status didn't carry it",
+    "holds": "not shown",
+    "why": "Depends on ToSyncStatus not setting LastChecked and on how the status is patched, neither of which is shown."
+   }
+  ]
+ },
+ "c-g134380-s3": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Adds an optional lastChecked field to the sync status in the CUE schema",
+    "holds": "yes",
+    "why": "repository.cue adds `lastChecked?: int` in the sync status block; the `?` makes it optional."
+   },
+   {
+    "claim": "lastChecked is in Unix milliseconds",
+    "holds": "yes",
+    "why": "Every added definition carries the comment \"When an interval sync check was last attempted (Unix milliseconds).\""
+   },
+   {
+    "claim": "Adds the field to the Go type",
+    "holds": "yes",
+    "why": "types.go adds `LastChecked int64` with the `json:\"lastChecked,omitempty\"` tag."
+   },
+   {
+    "claim": "Adds the field to the apply configuration",
+    "holds": "yes",
+    "why": "syncstatus.go adds a `LastChecked *int64` field and a `WithLastChecked` builder method."
+   },
+   {
+    "claim": "Adds the field to the OpenAPI definitions",
+    "holds": "yes",
+    "why": "The field is added to zz_generated.openapi.go and to both the v0alpha1 and v1beta1 OpenAPI JSON files as an int64 integer."
+   },
+   {
+    "claim": "Adds the field to the TypeScript definitions",
+    "holds": "yes",
+    "why": "endpoints.gen.ts adds `lastChecked?: number`."
+   },
+   {
+    "claim": "Generated files follow the source definitions",
+    "holds": "yes",
+    "why": "The generated Go, OpenAPI and TypeScript files match the CUE and Go source in name, type, optionality and description."
+   }
+  ]
+ },
+ "c-g134380-s4": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Tests check that an unchanged ref records lastChecked",
+    "holds": "yes",
+    "why": "TestRepositoryController_process_IntervalNoop returns the same LastRef from LatestRef and requires an 'add' op on /status/sync/lastChecked with a current timestamp."
+   },
+   {
+    "claim": "The unchanged-ref test verifies the previous job's status is not touched",
+    "holds": "yes",
+    "why": "It asserts that every /status/sync* patch op has the path /status/sync/lastChecked, with the message 'preserve the previous job's status and warnings'."
+   },
+   {
+    "claim": "The unchanged-ref test verifies no job is created",
+    "holds": "yes",
+    "why": "The job queue is a strict mock (jobs.NewMockQueue(t)) with no Insert expectation, so any job creation would fail the test."
+   },
+   {
+    "claim": "A second pass before the interval does nothing",
+    "holds": "yes",
+    "why": "After lastChecked is updated, process is called again and the test asserts patcher.ops is empty and LatestRef was called only once."
+   },
+   {
+    "claim": "Tests cover changed refs",
+    "holds": "yes",
+    "why": "TestRepositoryController_process_IntervalSyncJob has a 'changed ref' case that returns new-ref and expects a pull job."
+   },
+   {
+    "claim": "Tests cover failed job creation",
+    "holds": "yes",
+    "why": "TestRepositoryController_process_IntervalSyncJobCreationFailure makes the first Insert return an error and checks that lastChecked is still recorded and a retry follows."
+   },
+   {
+    "claim": "Tests cover skipped checks",
+    "holds": "yes",
+    "why": "TestRepositoryController_determineSyncStrategy_SkippedInterval covers the disabled, blocked, unhealthy and not-due cases and asserts no lastChecked op is produced."
+   },
+   {
+    "claim": "Tests cover the minimum interval",
+    "holds": "yes",
+    "why": "The shouldResync table includes 'system minimum interval still applies' with minInterval set to an hour and expects no resync."
+   }
+  ]
+ },
+ "c-g134380-s5": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "Worker tests check that the sync status written after a pull keeps the repository's existing lastChecked value",
+    "holds": "yes",
+    "why": "worker_test.go sets LastChecked: 1234567800 on the repo and asserts capturedSyncStatus.LastChecked equals repoConfig.Status.Sync.LastChecked after Process."
+   },
+   {
+    "claim": "Worker tests check that the sync status written after an early failure keeps the repository's existing lastChecked value",
+    "holds": "yes",
+    "why": "The integration test with the 'create repository resources client: boom' error adds an assertion that syncStatus.LastChecked equals repoConfig.Status.Sync.LastChecked."
+   },
+   {
+    "claim": "Worker tests check that the sync status written after a pull keeps the job's finished time",
+    "holds": "yes",
+    "why": "worker_test.go sets tt.jobStatus.Finished = 1234567890 and asserts capturedSyncStatus.Finished equals it."
+   },
+   {
+    "claim": "Worker tests check that the sync status written after an early failure keeps the job's finished time",
+    "holds": "no",
+    "why": "The early-failure integration test only has the pre-existing require.NotZero(syncStatus.Finished). Nothing in it compares Finished to a job's finished time."
+   }
+  ]
+ },
+ "c-g134380-s6": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "There are end-to-end (integration) tests for Git interval sync behavior",
+    "holds": "yes",
+    "why": "interval_test.go adds TestIntegrationProvisioning_GitSyncIntervalNoop and TestIntegrationProvisioning_GitSyncIntervalChangedRef, which drive a real repo through the API."
+   },
+   {
+    "claim": "With an unchanged ref, the test checks that only lastChecked advances",
+    "holds": "yes",
+    "why": "The test builds expected = original with only Finished (the test's own patch) and LastChecked changed, then require.Equal against the refreshed status. It also asserts LastChecked >= before."
+   },
+   {
+    "claim": "With an unchanged ref, the test checks that no job is created",
+    "holds": "yes",
+    "why": "It asserts that the active jobs list is empty and that the job history is unchanged (ElementsMatch with initialJobs)."
+   },
+   {
+    "claim": "With a changed ref, the test checks that a sync runs",
+    "holds": "yes",
+    "why": "It asserts State is success, LastRef equals the newly pushed HEAD, and the dashboard count becomes 2."
+   },
+   {
+    "claim": "With a changed ref, the test checks that lastChecked is refreshed",
+    "holds": "yes",
+    "why": "It asserts LastChecked >= before, with the message 'a changed ref must also refresh the check timestamp'."
+   },
+   {
+    "claim": "The OpenAPI snapshots gain the new lastChecked field",
+    "holds": "yes",
+    "why": "Both the v0alpha1 and v1beta1 snapshot files add a lastChecked int64 property."
+   }
+  ]
+ },
+ "c-g134715-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The self handler now returns a new CurrentUserInfo type",
+    "holds": "yes",
+    "why": "The handler builds and encodes `rsp` of type `iam.CurrentUserInfo`, and the OpenAPI response schema refs it."
+   },
+   {
+    "claim": "CurrentUserInfo contains display data plus namespace, role, email, login provider (AuthenticatedBy), and optional permissions",
+    "holds": "yes",
+    "why": "The struct inlines Display and adds Namespace, Role, AuthenticatedBy, Email and Permissions; permissions are only filled when the `?permissions=true` query is set."
+   },
+   {
+    "claim": "It enriches from a display lookup only when the matched item is the caller",
+    "holds": "yes",
+    "why": "The loop skips any item whose Identity differs from `rsp.Identity` before copying DisplayName, AvatarURL and InternalID."
+   },
+   {
+    "claim": "If no match is found, it returns 401",
+    "holds": "yes",
+    "why": "After the resolver loop finds nothing, the handler calls `w.WriteHeader(http.StatusUnauthorized)`."
+   },
+   {
+    "claim": "If the identity is empty, it returns 401",
+    "holds": "yes",
+    "why": "For non-anonymous callers with an empty identifier or UID, it writes `apierrors.NewUnauthorized`."
+   },
+   {
+    "claim": "Anonymous callers skip the lookup",
+    "holds": "yes",
+    "why": "For anonymous callers it sets an anonymous Display and returns before the resolver lookup."
+   }
+  ]
+ },
+ "c-g134715-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Registers a root-level /whoami route",
+    "holds": "yes",
+    "why": "A Root route with Path \"whoami\" is added in display/handler.go."
+   },
+   {
+    "claim": "The /whoami route uses the same handler as the existing current-user route",
+    "holds": "yes",
+    "why": "Both the currentUserPath route and the new whoami route use r.handleSelf."
+   },
+   {
+    "claim": "A new authorizer allows only unnamed, non-namespaced get or list requests from callers with an identity",
+    "holds": "yes",
+    "why": "newWhoamiAuthorizer allows only requests with empty name, subresource and namespace, verb list or get, and an AuthInfo in the context."
+   },
+   {
+    "claim": "The authorizer denies everything else (create, watch, named, subresource, namespaced)",
+    "holds": "yes",
+    "why": "Any other verb, a non-empty name, subresource or namespace, or a missing identity returns DecisionDeny."
+   },
+   {
+    "claim": "Registration passes the permissions client into the display handler",
+    "holds": "yes",
+    "why": "In both NewDisplayHandler call sites, userPermissionsClient is now the first argument."
+   }
+  ]
+ },
+ "c-g134715-s3": {
+  "round": "round3",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The step adds generated deepcopy functions for the new CurrentUserInfo type",
+    "holds": "yes",
+    "why": "DeepCopyInto and DeepCopy for CurrentUserInfo are added in zz_generated.deepcopy.go."
+   },
+   {
+    "claim": "The step adds a generated OpenAPI schema for CurrentUserInfo",
+    "holds": "yes",
+    "why": "schema_pkg_apis_iam_v0alpha1_CurrentUserInfo is added and registered in GetOpenAPIDefinitions."
+   },
+   {
+    "claim": "The Display schema loses the role, email and authenticatedBy fields",
+    "holds": "yes",
+    "why": "The old Display schema, which had role/authenticatedBy/email, becomes the CurrentUserInfo schema. The new Display schema has only identity, displayName, avatarURL and internalId."
+   },
+   {
+    "claim": "The team-member schema loses the role, email and authenticatedBy fields",
+    "holds": "yes",
+    "why": "The hunk at line 436 removes role, authenticatedBy and email from a schema whose 'external' field describes membership synced from an external IDP."
+   },
+   {
+    "claim": "The removed fields were current-user-only fields",
+    "holds": "yes",
+    "why": "Their removed descriptions say \"Only populated for the current-user (\\\"users/~\\\") endpoint.\""
+   }
+  ]
+ },
+ "c-g134715-s4": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "Tests check the whoami authorizer's allow and deny cases",
+    "holds": "yes",
+    "why": "TestWhoamiAuthorizer and TestNewAPIService_AuthorizesWhoami cover allowed list/get and denied create/watch/named/subresource/namespaced/missing-identity cases."
+   },
+   {
+    "claim": "Tests check route metadata",
+    "holds": "yes",
+    "why": "TestCurrentUserRoutes checks the path, operationId, tags, deprecation, parameters and response schema for the whoami and namespaced current-user routes."
+   },
+   {
+    "claim": "Self handler tests cover namespace",
+    "holds": "yes",
+    "why": "There are tests for a token identity receiving its namespace, for display resolution with various namespaces, and for Namespace in the expected output."
+   },
+   {
+    "claim": "Self handler returns 401 for unmatched or empty identities",
+    "holds": "yes",
+    "why": "The 'ignores unrelated results', empty identifier/UID and 'unresolved caller returns 401' tests all assert StatusUnauthorized."
+   },
+   {
+    "claim": "Self handler tests cover anonymous handling",
+    "holds": "yes",
+    "why": "The 'anonymous identity' loop asserts a 200 response, no resolver query, and the Anonymous display name, avatar, namespace and role."
+   },
+   {
+    "claim": "Tests check OpenAPI permission items",
+    "holds": "yes",
+    "why": "TestPostProcessOpenAPI_PermissionItems checks that the permissions array items reference UserPermission."
+   },
+   {
+    "claim": "Integration tests call whoami",
+    "holds": "yes",
+    "why": "Two new subtests call /apis/iam.grafana.app/v0alpha1/whoami as both Admin and Viewer."
+   },
+   {
+    "claim": "Other edits only adapt to the new constructor and renamed constant",
+    "holds": "no",
+    "why": "Other edits go further: existing tests switch the response type from iam.Display to iam.CurrentUserInfo, the existing unresolved-caller test changes its expectation from 404 to 401, and the integration helper gains a path parameter and a Namespace assertion."
+   }
+  ]
+ },
+ "c-g134715-s5": {
+  "round": "round3",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Generated specs add the /whoami endpoint",
+    "holds": "yes",
+    "why": "A new /whoami GET (operationId getWhoAmI) is added in both the package spec and the snapshot."
+   },
+   {
+    "claim": "Generated specs add the CurrentUserInfo schema",
+    "holds": "yes",
+    "why": "A CurrentUserInfo schema with required permissions and new namespace/permissions fields appears in both files."
+   },
+   {
+    "claim": "The users/~ endpoint is marked deprecated",
+    "holds": "yes",
+    "why": "\"deprecated\": true is added to the users/~ GET, and its description now points to /whoami."
+   },
+   {
+    "claim": "The users/~ endpoint gains a permissions parameter",
+    "holds": "yes",
+    "why": "A boolean, deprecated 'permissions' query parameter is added."
+   },
+   {
+    "claim": "The users/~ endpoint returns CurrentUserInfo",
+    "holds": "yes",
+    "why": "The 200 response $ref changes from Display to CurrentUserInfo."
+   },
+   {
+    "claim": "The extra fields are removed from Display and team-member schemas",
+    "holds": "yes",
+    "why": "Display is redefined without authenticatedBy/email/role. The team-member schemas (with external/permission fields) lose authenticatedBy, email and role."
+   },
+   {
+    "claim": "The snapshot file loses its trailing newline",
+    "holds": "not shown",
+    "why": "The final '}' line is replaced by an identical '}', which signals an end-of-file newline change. The diff doesn't show whether the newline was removed or added."
+   }
+  ]
+ },
+ "c-g134715-s6": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The IAM client sends /whoami requests to the cluster root (non-namespaced) base URL",
+    "holds": "yes",
+    "why": "baseAPI.ts routes args.url === '/whoami' to clusterBaseQuery, whose baseURL is `/apis/${API_GROUP}/${API_VERSION}`."
+   },
+   {
+    "claim": "Other requests go to the namespaced base URL",
+    "holds": "yes",
+    "why": "Every other URL falls through to namespacedBaseQuery, which uses BASE_URL."
+   },
+   {
+    "claim": "Generated endpoints add getWhoAmI",
+    "holds": "yes",
+    "why": "endpoints.gen.ts adds a getWhoAmI query for `/whoami`, along with its useGetWhoAmIQuery and useLazyGetWhoAmIQuery hooks."
+   },
+   {
+    "claim": "Generated endpoints add a permissions parameter for current-user display",
+    "holds": "yes",
+    "why": "GetCurrentUserDisplayApiArg now has an optional permissions?: boolean, and the query passes it as params.permissions."
+   },
+   {
+    "claim": "The test checks the URLs",
+    "holds": "yes",
+    "why": "baseAPI.test.ts asserts the fetch URLs for whoami (cluster root), the current-user display endpoint (with and without params), and the display endpoint (namespaced)."
+   }
+  ]
+ },
+ "c-g134715-s7": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Boot code now types the user fetch as CurrentUserInfo (instead of Display)",
+    "holds": "yes",
+    "why": "fetchUser return type changed from Promise<Display | undefined> to Promise<CurrentUserInfo | undefined>, with the import updated."
+   },
+   {
+    "claim": "A TODO was added to switch to /whoami later",
+    "holds": "yes",
+    "why": "Added comment: TODO to replace with /apis/iam.grafana.app/v0alpha1/whoami once widely deployed."
+   },
+   {
+    "claim": "The panel editor's expanded options body gets role=group",
+    "holds": "yes",
+    "why": "The div rendered when isExpanded now has role=\"group\"."
+   },
+   {
+    "claim": "The group is labelled by the category title",
+    "holds": "yes",
+    "why": "aria-labelledby points to button-${id}, and the test queries the group by the name 'Test category'."
+   },
+   {
+    "claim": "A test was added for this",
+    "holds": "yes",
+    "why": "New test 'labels the expanded options group with the category title' uses getByRole('group', { name: 'Test category' })."
+   },
+   {
+    "claim": "The accessibility fix is separate from / unrelated to the boot code change",
+    "holds": "yes",
+    "why": "The changes touch different files with no connection between them."
+   }
+  ]
+ },
+ "c-g136199-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The plugin selection and preload steps are moved out of the React hook into a new function loadDependentAppPlugins",
+    "holds": "yes",
+    "why": "The predicate/getAppPluginConfigs/preloadPlugins logic is removed from useLoadAppPlugins and appears in the new loadDependentAppPlugins."
+   },
+   {
+    "claim": "The purpose is so non-React code can reuse it",
+    "holds": "yes",
+    "why": "The doc comment says it is shared with the observable extension APIs such as getObservablePluginLinks."
+   },
+   {
+    "claim": "It sits in its own file to avoid a circular import with utils",
+    "holds": "yes",
+    "why": "The comment explains that putting preloadPlugins in utils.tsx would create a circular import."
+   },
+   {
+    "claim": "The hook now calls the new function",
+    "holds": "yes",
+    "why": "useLoadAppPlugins now calls await loadDependentAppPlugins(pluginId, predicate)."
+   },
+   {
+    "claim": "Behaviour is unchanged",
+    "holds": "yes",
+    "why": "The extracted logic is identical, and the deps are still [pluginId, predicate]. The predicate type is equivalent."
+   }
+  ]
+ },
+ "c-g136199-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "getObservablePluginExtensions now loads the app plugins that contribute to the extension point before reading the registries",
+    "holds": "yes",
+    "why": "loadDependentAppPlugins(extensionPointId, getExtensionPointPluginDependencies) is forkJoined with the registries fetch, and the registry slices are read in switchMap only after both complete."
+   },
+   {
+    "claim": "The change is meant to make the observable accessors match the React hooks",
+    "holds": "yes",
+    "why": "The added doc comment says it loads dependent plugins the same way usePluginLinks/usePluginComponents do via useLoadAppPlugins."
+   },
+   {
+    "claim": "Nothing starts until someone subscribes",
+    "holds": "yes",
+    "why": "The registry fetch and plugin loading are wrapped in defer(), so they run only on subscription."
+   },
+   {
+    "claim": "A loading failure is logged",
+    "holds": "yes",
+    "why": "catchError calls log.error with the error message and stack, or with String(error) for non-Error values."
+   },
+   {
+    "claim": "After a loading failure the observable still emits, using whatever is already registered",
+    "holds": "yes",
+    "why": "catchError returns of(undefined), so forkJoin still completes and switchMap reads the current registry slices."
+   }
+  ]
+ },
+ "c-g136199-s3": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The tests check that the helper preloads the plugins the predicate names",
+    "holds": "yes",
+    "why": "The first test has the predicate resolve ['myorg-first-app'] and expects preloadPlugins to be called with [app1]."
+   },
+   {
+    "claim": "The tests check that nothing is preloaded when the predicate returns no ids",
+    "holds": "yes",
+    "why": "The second test has the predicate resolve [] and expects preloadPlugins not to have been called."
+   },
+   {
+    "claim": "The tests check that nothing is preloaded when none of the ids match a known app plugin",
+    "holds": "yes",
+    "why": "The third test sets empty metas, has the predicate resolve ['unknown-app-id'], and expects no preloadPlugins call."
+   }
+  ]
+ },
+ "c-g136199-s4": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Mocks the loader (loadDependentAppPlugins)",
+    "holds": "yes",
+    "why": "jest.mock('./loadDependentAppPlugins') with a resolved-undefined jest.fn at lines 50-52."
+   },
+   {
+    "claim": "Checks that the observable requests the right plugins",
+    "holds": "yes",
+    "why": "The test at 625-631 asserts the loader was called with extensionPointId and getExtensionPointPluginDependencies."
+   },
+   {
+    "claim": "Checks that the observable waits for loading to finish before emitting",
+    "holds": "yes",
+    "why": "The test at 633-658 holds the loading promise unresolved, asserts nothing was emitted, then resolves it and awaits the emission."
+   },
+   {
+    "claim": "Checks that the observable does nothing until subscribed",
+    "holds": "yes",
+    "why": "The test at 660-667 creates the observable without subscribing and asserts the loader was not called. It checks only the loading side effect, but in substance this matches the claim."
+   },
+   {
+    "claim": "Checks that a loading error is logged while the two extensions are still emitted",
+    "holds": "yes",
+    "why": "The test at 669-681 rejects the loader, then expects 2 extensions and a log.error call with the error details."
+   },
+   {
+    "claim": "A file-wide reset keeps mock state from leaking between tests",
+    "holds": "yes",
+    "why": "A top-level beforeEach clears the mock and resets its resolved value (lines 57-62)."
+   }
+  ]
+ },
+ "c-g137406-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The trendline's value field previously used the source series' display name as its name, so a name matcher selected both series",
+    "holds": "yes",
+    "why": "The removed line set name to getFieldDisplayName(yField, ...), and the new comment says name matchers compare raw names, so reusing that name would match both."
+   },
+   {
+    "claim": "The trendline's value field is now named \"<source name> predicted\"",
+    "holds": "yes",
+    "why": "name: `${yDisplayName} predicted`, where yDisplayName is the source field's display name."
+   },
+   {
+    "claim": "The trendline's value field now has a display name of \"<frame name> <source name>\"",
+    "holds": "yes",
+    "why": "config: { displayNameFromDS: `${frameName} ${yDisplayName}` }"
+   },
+   {
+    "claim": "The label users see stays the same as before",
+    "holds": "not shown",
+    "why": "Before, the field had empty config and its name was the source display name. The label shown then came from getFieldDisplayName's rules for frame and field names, which are outside this diff, so equivalence can't be verified from what's shown."
+   }
+  ]
+ },
+ "c-g137406-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Existing expectations now use the \"value predicted\" field name",
+    "holds": "yes",
+    "why": "Both updated expected trendline fields change name from 'value' to 'value predicted'."
+   },
+   {
+    "claim": "Existing expectations now use the display name (displayNameFromDS 'Linear regression value')",
+    "holds": "yes",
+    "why": "Expected config now includes displayNameFromDS: 'Linear regression value'."
+   },
+   {
+    "claim": "The test helper keeps field config instead of clearing it",
+    "holds": "yes",
+    "why": "toEquableDataFrame no longer maps fields to config: {}; it now just calls toDataFrame(source)."
+   },
+   {
+    "claim": "New tests check that a names matcher for \"value\" matches the source but not the trendline",
+    "holds": "yes",
+    "why": "The byNames matcher with names ['value'] is expected true for the source field and false for the trendline field."
+   },
+   {
+    "claim": "New tests check the trendline label is \"Linear regression value\"",
+    "holds": "yes",
+    "why": "getFieldDisplayName on result[1].fields[1] is expected to be 'Linear regression value'."
+   }
+  ]
+ },
+ "c-p108097-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Boolean options now accept words like yes/no/on/off",
+    "holds": "yes",
+    "why": "parse_bool_str maps true/t/yes/y/on to true and false/f/no/n/off to false."
+   },
+   {
+    "claim": "Boolean options accept numbers and numeric strings",
+    "holds": "yes",
+    "why": "coerce_bool handles Value::Number via as_f64, and parse_bool_str falls back to parsing any finite f64, with zero meaning false."
+   },
+   {
+    "claim": "Blank or null option values mean unset",
+    "holds": "yes",
+    "why": "coerce_bool and coerce_product_tour_id return Parsed::Unset for Null and for blank or whitespace-only strings."
+   },
+   {
+    "claim": "product_tour_id accepts a string or an integer",
+    "holds": "yes",
+    "why": "coerce_product_tour_id keeps non-blank strings as-is and converts i64/u64 numbers to decimal strings; bools, arrays and objects are Invalid."
+   },
+   {
+    "claim": "Unreadable option values drop only that event",
+    "holds": "not shown",
+    "why": "validate returns Err(OptionsError), but the code that drops the event (and leaves the rest of the batch alone) is not in the diff."
+   },
+   {
+    "claim": "The failure records which options failed",
+    "holds": "yes",
+    "why": "OptionsError carries an OptionKeys bitset of the invalid keys, and WrappedEvent::failed_option_keys recomputes it for dropped events."
+   },
+   {
+    "claim": "Batch-level capture_internal and historical_migration no longer fail the batch when unreadable",
+    "holds": "yes",
+    "why": "The new lenient deserializers read any JSON Value and map invalid values to None, or to false for historical_migration, instead of returning an error."
+   }
+  ]
+ },
+ "c-p108097-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Dropped events carry the failed option names into the invalid_options ingestion warning as an invalidOptions detail",
+    "holds": "not shown",
+    "why": "An invalidOptions array is added to the warning details whenever a group's failed_options is non-empty. Which warning type that is depends on err.detail() and WarningType::from_tag, neither of which is shown."
+   },
+   {
+    "claim": "Failed option names are merged across the batch's drops",
+    "holds": "yes",
+    "why": "group.failed_options is unioned with each dropped event's failed_option_keys() within the warning group."
+   },
+   {
+    "claim": "The malformed-events warning log gains context fields",
+    "holds": "yes",
+    "why": "ctx_log! now includes batch_size, capture_internal, historical_migration and failed_options fields."
+   },
+   {
+    "claim": "The log is limited to one line per second per process",
+    "holds": "yes",
+    "why": "A static process-wide LogGate with a 1_000 ms interval returns early unless try_pass succeeds."
+   },
+   {
+    "claim": "The metric still counts every drop",
+    "holds": "yes",
+    "why": "The counter increment happens before the gate check and early return."
+   }
+  ]
+ },
+ "c-p108097-s3": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "Unit tests check readable and unreadable value tables for each option",
+    "holds": "yes",
+    "why": "READABLE_BOOLS and UNREADABLE_BOOLS are run against all three boolean options via rstest #[values]. product_tour_id has its own valid and uncoercible case lists."
+   },
+   {
+    "claim": "Tests check key ordering",
+    "holds": "yes",
+    "why": "raw_options_invalid_keys_reported_once_in_check_order and option_keys_union_is_deduplicated_and_ordered assert the order of key names."
+   },
+   {
+    "claim": "Tests check lenient batch flags",
+    "holds": "yes",
+    "why": "parse_batch_flags_are_lenient checks capture_internal and historical_migration against the readable and unreadable tables."
+   },
+   {
+    "claim": "Tests check that lenient values reach ingestion as real booleans",
+    "holds": "yes",
+    "why": "serialize_injects_lenient_options_as_booleans asserts that properties such as $cookieless_mode equal serde_json::Value::Bool."
+   },
+   {
+    "claim": "Tests check that a placeholder cookieless ID is accepted",
+    "holds": "no",
+    "why": "None of the code shown for this step tests a placeholder cookieless ID."
+   },
+   {
+    "claim": "Tests check that the log limiter admits one call per interval",
+    "holds": "no",
+    "why": "No log limiter test appears in the code for this step."
+   }
+  ]
+ },
+ "c-p108097-s4": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Tests check that bad options cause only the offending event to be dropped while other events in the batch stay Ok",
+    "holds": "yes",
+    "why": "validate_events_option_rules_drop_only_the_offending_event asserts events[0] is Ok and only events[1] drops with invalid_options. The process_batch test expects Drop only for the three bad-option events."
+   },
+   {
+    "claim": "Tests check that option drops share a single warning that names the failed options",
+    "holds": "yes",
+    "why": "option_drops_report_their_reason_and_share_one_warning asserts exactly one emitted InvalidOptions warning with count 3. Its invalidOptions detail is [\"cookieless_mode\", \"product_tour_id\"]."
+   },
+   {
+    "claim": "Tests check that import mode handles lenient and unreadable historical_migration flags correctly",
+    "holds": "yes",
+    "why": "In the import-mode tests, the null, false, lenient \"no\" and unreadable \"maybe\" cases must drop. The true, \"yes\" and 1 cases must publish."
+   },
+   {
+    "claim": "A metrics test helper is generalized to support these tests",
+    "holds": "yes",
+    "why": "dropped_count is generalized into counter_value(name, labels, f), and dropped_count now delegates to it. The option test uses counter_value with CAPTURE_V1_PARSED_EVENTS."
+   }
+  ]
+ },
+ "c-p108097-s5": {
+  "round": "round3",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Docs and comments are updated (including code comments)",
+    "holds": "yes",
+    "why": "The markdown docs change, and the doc comment on DETAIL_INVALID_OPTIONS in constants.rs is reworded."
+   },
+   {
+    "claim": "A new invalid_options row is added to the warnings skill",
+    "holds": "yes",
+    "why": "SKILL.md line 76 adds an `invalid_options` row to the event validation table."
+   },
+   {
+    "claim": "A note on process_person_profile for v1 endpoints is added",
+    "holds": "yes",
+    "why": "fixing-process-person-profile-warnings.md gains a paragraph on the v1 endpoints' `process_person_profile` option and how PostHog converts it."
+   },
+   {
+    "claim": "The design doc documents accepted option values",
+    "holds": "yes",
+    "why": "DESIGN.md adds a section on `RawOptions::validate` listing the accepted boolean and `product_tour_id` values."
+   },
+   {
+    "claim": "A diagram is corrected",
+    "holds": "yes",
+    "why": "The Event::Options box changes `disable_skew_adjust` to `disable_skew_correction` and stops truncating `process_person_profile`."
+   },
+   {
+    "claim": "The capture_internal description is clarified",
+    "holds": "yes",
+    "why": "It changes from \"PostHog's own telemetry\" to \"events the Django app sends on behalf of a customer team\"."
+   }
+  ]
+ },
+ "c-p113953-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The change is intended to let the live stream service hide restricted data",
+    "holds": "yes",
+    "why": "The serializer help_text says these are property names the livestream service must remove before streaming to the user."
+   },
+   {
+    "claim": "When a client's Accept header includes application/json, the authorize endpoint returns a 200 response",
+    "holds": "yes",
+    "why": "Line 90 checks for 'application/json' in Accept; otherwise it returns Response(payload, ...), which defaults to status 200."
+   },
+   {
+    "claim": "The JSON response lists the event and person properties hidden from that user",
+    "holds": "yes",
+    "why": "Restricted properties are fetched for the user and team, then filtered by EVENT and PERSON type into restricted_event_properties and restricted_person_properties."
+   },
+   {
+    "claim": "Clients not asking for JSON still get the old 204 with no content",
+    "holds": "yes",
+    "why": "Lines 90-92 return Response(status=204, ...) when the Accept header lacks application/json, which matches the previous behavior."
+   }
+  ]
+ },
+ "c-p113953-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "CheckAccess now returns the restrictions as well as an error",
+    "holds": "yes",
+    "why": "The signature changed from `error` to `(*PropertyRestrictions, error)`."
+   },
+   {
+    "claim": "It asks for JSON",
+    "holds": "yes",
+    "why": "It sets the request header `Accept: application/json`."
+   },
+   {
+    "claim": "It reads the 200 body, capped at 1 MB",
+    "holds": "yes",
+    "why": "The `StatusOK` case decodes from `io.LimitReader(response.Body, 1<<20)`."
+   },
+   {
+    "claim": "A 204 means no restrictions",
+    "holds": "yes",
+    "why": "The `StatusNoContent` case returns `nil, nil`, and a nil `*PropertyRestrictions` restricts nothing."
+   },
+   {
+    "claim": "Empty lists mean no restrictions",
+    "holds": "yes",
+    "why": "If both decoded slices are empty, it returns `nil, nil`."
+   },
+   {
+    "claim": "A malformed body gives a 503",
+    "holds": "yes",
+    "why": "A decode error returns `StatusServiceUnavailable`."
+   },
+   {
+    "claim": "A redirect gives a 503",
+    "holds": "not shown",
+    "why": "The default case returns 503 for any unhandled status, including 3xx. Whether a redirect ever reaches that check depends on the `authorizationClient` redirect config, which isn't shown."
+   },
+   {
+    "claim": "A server error gives a 503",
+    "holds": "yes",
+    "why": "Unhandled statuses such as 5xx fall to the default case, which returns `StatusServiceUnavailable`."
+   },
+   {
+    "claim": "401/403 gives a 401 denial",
+    "holds": "yes",
+    "why": "The `StatusUnauthorized`/`StatusForbidden` case returns a 401 \"live stream access denied\" error."
+   }
+  ]
+ },
+ "c-p113953-s3": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Each subscription now holds restrictions that can be swapped at runtime",
+    "holds": "yes",
+    "why": "Subscription gains a Restrictions *atomic.Pointer[auth.PropertyRestrictions] field, commented as swapped by the handler on each re-check, and read via Load()."
+   },
+   {
+    "claim": "Restricted event properties are removed from events",
+    "holds": "yes",
+    "why": "visibleProperty drops keys where RestrictsEventProperty is true; this applies on both the all-columns and selected-columns paths, to the $virt_* passthrough, and in StripRestricted."
+   },
+   {
+    "claim": "Restricted person keys inside $set and $set_once are removed",
+    "holds": "yes",
+    "why": "For the $set and $set_once containers, visibleProperty rebuilds the nested map without the keys that RestrictsPersonProperty flags."
+   },
+   {
+    "claim": "The cleaned pathname is removed when $pathname is restricted",
+    "holds": "yes",
+    "why": "$virt_cleaned_pathname is not injected when $pathname is restricted, and StripRestricted deletes it."
+   },
+   {
+    "claim": "Subscriptions whose filters touch a restricted key get no events",
+    "holds": "yes",
+    "why": "When RestrictedFilterKey returns a non-empty key, the loop continues before any delivery. That covers restricted event keys, and $set/$set_once filters whenever any person key is restricted."
+   }
+  ]
+ },
+ "c-p113953-s4": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The events stream rejects a property filter on a restricted property with a 400",
+    "holds": "yes",
+    "why": "StreamEventsHandler calls events.RestrictedFilterKey on the parsed filters and returns restrictedFilterError, which builds an echo HTTPError with http.StatusBadRequest."
+   },
+   {
+    "claim": "The restrictions are passed into the subscription",
+    "holds": "yes",
+    "why": "An atomic pointer holding the CheckAccess restrictions is stored and set as Restrictions on events.Subscription."
+   },
+   {
+    "claim": "Each 30-second re-check updates the restrictions",
+    "holds": "yes",
+    "why": "periodicAccessChecks is called with a 30*time.Second interval. Its apply callback stores the fresh restrictions into currentRestrictions."
+   },
+   {
+    "claim": "The re-check ends the stream if a filtered key becomes restricted",
+    "holds": "yes",
+    "why": "apply returns restrictedFilterError when RestrictedFilterKey finds a match. That error is sent on accessErrors, and the added comment says an apply error ends the stream the same way a denied check does."
+   },
+   {
+    "claim": "Queued events are stripped again at write time",
+    "holds": "yes",
+    "why": "When a payload read from EventChan is an events.ResponsePostHogEvent, StripRestricted is called with currentRestrictions.Load() before json.Marshal."
+   },
+   {
+    "claim": "Stats and notifications ignore the restrictions",
+    "holds": "yes",
+    "why": "The other two handlers discard the restrictions returned by CheckAccess (`_, err :=`). The 15-second stream also passes nil as apply. The handler names themselves aren't visible, but the ignoring behavior is shown."
+   }
+  ]
+ },
+ "c-p113953-s5": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "Tests check that restrictions are parsed",
+    "holds": "yes",
+    "why": "The 'restrictions are parsed' case asserts that the JSON body becomes the expected PropertyRestrictions maps."
+   },
+   {
+    "claim": "Tests check that bad or failing responses are refused",
+    "holds": "yes",
+    "why": "The malformed JSON, redirect, 401, 403 and 500 cases all expect an HTTPError and nil restrictions."
+   },
+   {
+    "claim": "Tests check that restricted properties, including inside $set, are removed without altering the shared event",
+    "holds": "yes",
+    "why": "TestConvertToResponsePostHogEventHidesRestrictedProperties expects email stripped from $set and $set_once. It then asserts the original properties map still holds $ip and $set.email."
+   },
+   {
+    "claim": "Other edits only add the new argument to existing calls",
+    "holds": "no",
+    "why": "Several other edits go beyond adding an argument: new tests for deliverEvent skipping events on restricted filter keys, RestrictedFilterKey and StripRestricted; a new Accept header assertion; and adaptation to CheckAccess's new return value with nil-restriction checks."
+   }
+  ]
+ },
+ "c-p113953-s6": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Handler tests check that a filter on a restricted property is refused",
+    "holds": "yes",
+    "why": "The 'refuses a filter on a restricted property' subtest filters on 'email', which the auth server marks restricted, and asserts a 400 HTTPError."
+   },
+   {
+    "claim": "Handler tests check that the subscription receives the restrictions",
+    "holds": "yes",
+    "why": "The 'hands the restrictions to the subscription' subtest reads the subscription from subChan and asserts that both event and person 'email' are restricted."
+   },
+   {
+    "claim": "A handler test checks that a re-check restricting a filtered property ends the stream",
+    "holds": "yes",
+    "why": "The first authorization call returns no restrictions; the second restricts 'email', which the stream filters on. After a 30s sleep the handler returns without error, two calls were made, and the restrictions include 'email'."
+   },
+   {
+    "claim": "Django tests check the JSON listing",
+    "holds": "yes",
+    "why": "The tests request with HTTP_ACCEPT='application/json' and assert a 200 and the JSON body listing restricted event and person properties."
+   },
+   {
+    "claim": "Django tests check the 204 for clients not asking for JSON",
+    "holds": "yes",
+    "why": "The 'legacy' request has no Accept header and asserts a 204 status and the no-store Cache-Control header."
+   },
+   {
+    "claim": "Django tests check that only no-access properties are listed",
+    "holds": "yes",
+    "why": "'$browser' is given READ access while '$ip' and 'email' get NONE; the expected response lists only '$ip' and 'email'."
+   }
+  ]
+ },
+ "c-p119786-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "The source now knows four more tables: institutions, payments, mandates and mandate debits.",
+    "holds": "yes",
+    "why": "ENDPOINTS and PRIMARY_KEYS each gain exactly these four entries."
+   },
+   {
+    "claim": "The new tables cover bank coverage and payment collection data.",
+    "holds": "yes",
+    "why": "The added comment says Mono serves bank coverage and Direct Debit on v3, which matches institutions, payments and mandates."
+   },
+   {
+    "claim": "The settings give each new table a path.",
+    "holds": "yes",
+    "why": "All four have entries in ENDPOINTS."
+   },
+   {
+    "claim": "Institutions, mandates and mandate debits use v3 URLs.",
+    "holds": "yes",
+    "why": "These three use f\"{BASE_URL}/v3/...\" paths, while payments uses a relative path."
+   },
+   {
+    "claim": "The settings give each new table a unique key.",
+    "holds": "yes",
+    "why": "PRIMARY_KEYS gains an entry for each: [\"id\"] for three, and [\"mandate\", \"reference\"] for mandate_debits."
+   },
+   {
+    "claim": "The settings give each new table date filters.",
+    "holds": "no",
+    "why": "DATE_FILTERS has entries only for transactions, payments and mandate_debits. Institutions and mandates get no date filters."
+   },
+   {
+    "claim": "Payments and mandate debits can sync incrementally.",
+    "holds": "yes",
+    "why": "INCREMENTAL_FIELDS gains created_at for payments and date for mandate_debits, and both are added to merge_only."
+   }
+  ]
+ },
+ "c-p119786-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The Mono source now builds date windows, page sizes and paging per table",
+    "holds": "yes",
+    "why": "Date windows come from DATE_FILTERS and the start/end logic. PAGE_SIZE is set for transactions, payments and mandates. The paginator is chosen per endpoint in endpoint_paginator."
+   },
+   {
+    "claim": "Institutions and debits are read as a single page",
+    "holds": "yes",
+    "why": "endpoint_paginator returns \"single_page\" for \"institutions\" and \"mandate_debits\"."
+   },
+   {
+    "claim": "Payments follow the API's page count",
+    "holds": "yes",
+    "why": "Payments use PageNumberPaginator(base_page=1, total_path=\"meta.paging.pages\")."
+   },
+   {
+    "claim": "Mandates stop at the first empty page",
+    "holds": "yes",
+    "why": "Mandates use PageNumberPaginator(base_page=1) with no total_path, and the code comment says paging stops at the first empty page."
+   },
+   {
+    "claim": "Watermark errors now name the table, saying 'transactions' instead of 'transaction'",
+    "holds": "yes",
+    "why": "The message now interpolates the endpoint name (e.g. \"transactions\"). The old message hardcoded \"transaction\"."
+   },
+   {
+    "claim": "Saved resume state keeps its original date window",
+    "holds": "yes",
+    "why": "When resume is not None, start and end come from resume.start and resume.end, taking precedence over the computed window."
+   }
+  ]
+ },
+ "c-p119786-s3": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Adds descriptions for institutions, payments, mandates and mandate debits",
+    "holds": "yes",
+    "why": "Each of the four new entries has a 'description' field."
+   },
+   {
+    "claim": "Adds docs links for these four tables",
+    "holds": "yes",
+    "why": "Each new entry has a 'docs_url' pointing to Mono docs."
+   },
+   {
+    "claim": "Adds column explanations for these four tables",
+    "holds": "yes",
+    "why": "Each new entry includes a 'columns' dict with per-column descriptions."
+   },
+   {
+    "claim": "The four tables are new tables",
+    "holds": "not shown",
+    "why": "The diff adds entries to the descriptions mapping only. Whether these tables are newly added to the source depends on code not shown."
+   }
+  ]
+ },
+ "c-p119786-s4": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Tests check that each new table calls the right path, sends the right query values and returns its rows",
+    "holds": "yes",
+    "why": "The parametrized test asserts result.paths, result.queries and the returned ids for institutions, mandates, payments and mandate_debits."
+   },
+   {
+    "claim": "Tests cover mandates stopping on an empty page",
+    "holds": "yes",
+    "why": "The mandates case scripts two non-empty pages and then page([]), and expects exactly three page queries."
+   },
+   {
+    "claim": "Tests cover payments paging",
+    "holds": "yes",
+    "why": "The non-incremental payments case uses meta.paging.pages=2 and expects queries for pages 1 and 2."
+   },
+   {
+    "claim": "Tests cover incremental date windows",
+    "holds": "yes",
+    "why": "The incremental payments and mandate_debits cases expect start/end and start_date/end_date query values computed from the watermark."
+   },
+   {
+    "claim": "Another test checks that resumed payments keep their saved window",
+    "holds": "yes",
+    "why": "test_resumed_payments_keep_the_saved_date_window resumes from a saved page 3 with start/end and expects the saved dates in the query, even though the frozen clock has moved to a later day."
+   },
+   {
+    "claim": "The existing watermark test now expects the new message",
+    "holds": "yes",
+    "why": "The assertion changes from 'invalid transaction watermark' to 'invalid transactions watermark'."
+   }
+  ]
+ },
+ "c-p119786-s5": {
+  "round": "round3",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The coverage gaps appendix ticks off four items: bank coverage, payments, mandates and debits.",
+    "holds": "yes",
+    "why": "Lines 8188-8191 change from '- [ ]' to '- [x]' for Bank Coverage, Fetch all Payments, Get all Mandates and Retrieve All Debits."
+   },
+   {
+    "claim": "These items belong to the Mono source section.",
+    "holds": "yes",
+    "why": "The section is diffed against docs.mono.co/llms.txt, so these are Mono endpoints."
+   },
+   {
+    "claim": "The change is documentation only.",
+    "holds": "yes",
+    "why": "The only file touched in this step is COVERAGE_GAPS_APPENDIX.md, and the edit just flips checkboxes."
+   }
+  ]
+ },
+ "c-p120917-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The purpose is to avoid leaking credentials placed in a resource path's query string, such as an access token",
+    "holds": "yes",
+    "why": "The helper's comment says a resource path can carry a credential in its query string (`?access_token=...`), so the query is dropped from echoed URLs."
+   },
+   {
+    "claim": "A new helper removes the query and fragment from a URL",
+    "holds": "yes",
+    "why": "`_url_without_query` uses urlsplit/urlunsplit with `query=\"\"` and `fragment=\"\"`."
+   },
+   {
+    "claim": "The connection-check probe uses it in its timeout message",
+    "holds": "yes",
+    "why": "The timed-out message now interpolates `display_url` instead of `url`."
+   },
+   {
+    "claim": "The connection-check probe uses it in its could-not-reach message",
+    "holds": "yes",
+    "why": "The generic exception message now uses `display_url`."
+   },
+   {
+    "claim": "The connection-check probe uses it in its 401/403 message",
+    "holds": "yes",
+    "why": "The 401/403 rejection message now uses `display_url`."
+   },
+   {
+    "claim": "The request itself still uses the full URL",
+    "holds": "not shown",
+    "why": "`url` is left unchanged and `display_url` is a separate variable, but the lines that make the request are not shown in the diff."
+   }
+  ]
+ },
+ "c-p120917-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The test sets up a path containing an inline access token",
+    "holds": "yes",
+    "why": "Line 1201 sets the path to '/users?status=active&access_token=inline-secret-123'."
+   },
+   {
+    "claim": "The upstream replies 403",
+    "holds": "yes",
+    "why": "Line 1204 scripts a ScriptedResponse with status=403."
+   },
+   {
+    "claim": "The test checks that the error shows the plain URL",
+    "holds": "yes",
+    "why": "Line 1207 asserts 'https://api.example.com/users ' (no query string) is in the error."
+   },
+   {
+    "claim": "The test checks that the error does not contain the token",
+    "holds": "yes",
+    "why": "Line 1208 asserts 'inline-secret-123' is not in the error."
+   }
+  ]
+ },
+ "c-p121510-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The purpose is to stop each PATCH from queuing another hours-long ClickHouse population run.",
+    "holds": "yes",
+    "why": "The comment in _claim_static_population states exactly this rationale."
+   },
+   {
+    "claim": "A static cohort's query update claims the cohort by setting is_calculating via a conditional update.",
+    "holds": "yes",
+    "why": "When populate_from_query is true (static, query present, no CSV, not deleted), it runs filter(..., is_calculating=False).update(is_calculating=True)."
+   },
+   {
+    "claim": "The claim happens inside a transaction.",
+    "holds": "yes",
+    "why": "_claim_static_population is called inside `with transaction.atomic():` together with cohort.save()."
+   },
+   {
+    "claim": "If is_calculating is already set, the request fails with a 400 on \"query\".",
+    "holds": "yes",
+    "why": "If the update matches no rows, it raises ValidationError keyed on \"query\", which DRF returns as a 400."
+   },
+   {
+    "claim": "If queuing the task fails, the claim is released and a 400 asks the user to retry.",
+    "holds": "yes",
+    "why": "The except block around insert_cohort_from_query.delay resets is_calculating=False in the DB and in memory. It then raises ValidationError with \"Try again in a few minutes.\""
+   },
+   {
+    "claim": "Clearing is_calculating on completion relies on code outside this diff.",
+    "holds": "yes",
+    "why": "The diff never clears the flag on success; the comment attributes that to the population task and the stuck-cohort sweep, neither of which is shown."
+   }
+  ]
+ },
+ "c-p121510-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The step adds two tests",
+    "holds": "yes",
+    "why": "Two new test methods are added at lines 674 and 687."
+   },
+   {
+    "claim": "A second query PATCH right after the first gets a 400",
+    "holds": "yes",
+    "why": "Line 682 asserts second.status_code == 400 after two back-to-back PATCHes."
+   },
+   {
+    "claim": "In that test the task is queued once",
+    "holds": "yes",
+    "why": "Line 684 uses mock_delay.assert_called_once_with(cohort.pk, self.team.id)."
+   },
+   {
+    "claim": "If queuing fails, the first PATCH gets a 400",
+    "holds": "yes",
+    "why": "The mock's first side_effect raises ConnectionError, and line 695 asserts failed.status_code == 400."
+   },
+   {
+    "claim": "After a queuing failure, a retry succeeds",
+    "holds": "yes",
+    "why": "Line 696 asserts retried.status_code == 200, and line 697 asserts delay was called twice."
+   }
+  ]
+ },
+ "c-g125868-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "The new lint rule reports a function declared inside a React-like function.",
+    "holds": "yes",
+    "why": "`isNestedInReactScope` walks up the ancestors looking for a function that `isReactScope` accepts."
+   },
+   {
+    "claim": "The reported function must return only JSX or null.",
+    "holds": "yes",
+    "why": "`returnsOnlyJsxOrNull` requires every return (or the expression body) to pass `isJsxOrNullExpression`."
+   },
+   {
+    "claim": "The reported function must be called directly by name (e.g. makeHeader()).",
+    "holds": "yes",
+    "why": "`isDirectlyInvoked` checks for a reference that is the callee of a CallExpression."
+   },
+   {
+    "claim": "A function counts as React-like if its name is capitalized.",
+    "holds": "yes",
+    "why": "`isReactScope` tests `/^[A-Z]/` against the name."
+   },
+   {
+    "claim": "A function counts as React-like if its name starts with 'use'.",
+    "holds": "no",
+    "why": "The regex is `/^use[A-Z]/`, so 'use' must be followed by an uppercase letter; names like 'user' or 'useless' do not count."
+   },
+   {
+    "claim": "A function counts as React-like if its body contains JSX.",
+    "holds": "yes",
+    "why": "`containsJsx(node.body)` makes the function React-like (nested functions are skipped)."
+   },
+   {
+    "claim": "Functions only passed as props are not flagged.",
+    "holds": "yes",
+    "why": "Without a direct call reference, `isDirectlyInvoked` returns false and nothing is reported."
+   }
+  ]
+ },
+ "c-g125868-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The rule is added to the Sentry plugin's rule list under the name 'prefer-react-component'.",
+    "holds": "yes",
+    "why": "index.ts imports preferReactComponent and adds 'prefer-react-component': preferReactComponent to the exported rules object."
+   },
+   {
+    "claim": "The lint config turns the rule on at error level.",
+    "holds": "yes",
+    "why": "oxlint.config.ts adds '@sentry/prefer-react-component': 'error' to the main rules block."
+   },
+   {
+    "claim": "Existing code that matches the rule may now fail linting.",
+    "holds": "yes",
+    "why": "This follows from enabling the rule at 'error' severity. What the rule matches is defined elsewhere, but the claim is only that matching code may fail."
+   },
+   {
+    "claim": "The test-file override turns the rule off.",
+    "holds": "yes",
+    "why": "The rule is set to 'off' in an override block next to the comment 'Tests sometimes contain...', which indicates a test-file override. The override's file glob itself is not shown."
+   }
+  ]
+ },
+ "c-g125868-s3": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Tests check that top-level components (function and arrow) are not flagged",
+    "holds": "yes",
+    "why": "Valid cases include a top-level function and a top-level arrow function, each returning JSX."
+   },
+   {
+    "claim": "Tests check that class render methods are not flagged",
+    "holds": "yes",
+    "why": "There is a valid case named 'class render method'."
+   },
+   {
+    "claim": "Tests check that non-JSX helpers are not flagged",
+    "holds": "yes",
+    "why": "Valid cases include a nested function returning data and one with a non-JSX return branch."
+   },
+   {
+    "claim": "Tests check that JSX functions passed as props are not flagged",
+    "holds": "yes",
+    "why": "There is a valid case where renderHeader is passed as a prop to Modal."
+   },
+   {
+    "claim": "Tests check that nested helpers returning JSX or null are flagged",
+    "holds": "yes",
+    "why": "Invalid cases include nested functions returning JSX, and one whose return branches are JSX or null, each expecting a useComponent error."
+   },
+   {
+    "claim": "Flagged cases include parenthesized and conditional returns",
+    "holds": "yes",
+    "why": "Invalid cases cover a parenthesized JSX return, a conditional JSX expression, and parenthesized conditional branches."
+   },
+   {
+    "claim": "Also tests the helper that unwraps parentheses",
+    "holds": "yes",
+    "why": "The describe block for isJsxOrNullExpression tests unwrapping of parenthesized JSX, null, and conditional branches."
+   }
+  ]
+ },
+ "c-g126723-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "A new flag, organizations:investigations-slack, is registered",
+    "holds": "yes",
+    "why": "Line 120 adds it via manager.add."
+   },
+   {
+    "claim": "The flag is not exposed through the API",
+    "holds": "yes",
+    "why": "It is registered with api_expose=False."
+   },
+   {
+    "claim": "The flag's comment says it needs investigations too",
+    "holds": "yes",
+    "why": "The comment on line 119 says \"Needs investigations too.\""
+   },
+   {
+    "claim": "The flag is meant to let Slack metric alerts start investigations",
+    "holds": "yes",
+    "why": "The comment says \"Enable starting investigations from Slack metric alerts.\""
+   },
+   {
+    "claim": "A new Slack action, seer_investigation_start, identifies the button",
+    "holds": "yes",
+    "why": "SEER_INVESTIGATION_START = \"seer_investigation_start\" is added to SlackAction, and the handler matches on its value."
+   },
+   {
+    "claim": "The webhook handler acknowledges clicks on it with an empty response",
+    "holds": "not shown",
+    "why": "The handler returns self.respond(), but respond()'s implementation isn't shown. A no-argument call plausibly gives an empty acknowledgment."
+   },
+   {
+    "claim": "The handler does nothing else with it yet",
+    "holds": "yes",
+    "why": "The action is added to a set that returns immediately with self.respond(); no other handling is added."
+   }
+  ]
+ },
+ "c-g126723-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Metric alert data gains a project_id field",
+    "holds": "yes",
+    "why": "Line 21 adds `project_id: int | None = None` to the template data."
+   },
+   {
+    "claim": "Metric alert data gains a show_investigation_button switch that is off by default",
+    "holds": "yes",
+    "why": "Line 36 adds `show_investigation_button: bool = False`."
+   },
+   {
+    "claim": "This logic runs on the path that sends through the notification platform",
+    "holds": "not shown",
+    "why": "The added code sits just before an IntegrationNotificationTarget is built, but the surrounding branching that would confirm this is the platform path is not shown."
+   },
+   {
+    "claim": "The handler turns the button on only if the alert has a group, is not closed, and the org has both the investigations and investigations-slack flags",
+    "holds": "yes",
+    "why": "The condition checks `group is not None`, `new_status != IncidentStatus.CLOSED`, and both `features.has` calls before setting `show_investigation_button=True`."
+   },
+   {
+    "claim": "Otherwise the message data is unchanged",
+    "holds": "yes",
+    "why": "`data` is only replaced inside the if block. When the condition fails, it keeps its defaults."
+   }
+  ]
+ },
+ "c-g126723-s3": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "When the switch is on and a project ID is set, the Slack renderer adds an actions block",
+    "holds": "yes",
+    "why": "Line 50 checks `data.show_investigation_button and data.project_id is not None`, and line 54 then appends a block of type \"actions\"."
+   },
+   {
+    "claim": "The actions block contains an Investigate with Seer button",
+    "holds": "yes",
+    "why": "The block's single element is a button built from a MessageAction whose label is \"Investigate with Seer\" (lines 51-54, 84)."
+   },
+   {
+    "claim": "The button's value carries the group ID and open period ID as JSON",
+    "holds": "yes",
+    "why": "Lines 85-87 serialize {\"groupId\": data.group_id, \"openPeriodId\": data.open_period_context.id} with orjson.dumps."
+   },
+   {
+    "claim": "The action ID encodes the seer_investigation_start action, organization and project",
+    "holds": "yes",
+    "why": "Lines 88-92 call encode_action_id with SlackAction.SEER_INVESTIGATION_START, organization_id and project_id."
+   }
+  ]
+ },
+ "c-g126723-s4": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Tests send a metric alert through a mocked Slack client",
+    "holds": "yes",
+    "why": "The helper patches SlackSdkClient, mocks chat_postMessage, and calls handler.send_alert."
+   },
+   {
+    "claim": "They check the button appears with the right label, routing and payload when both flags are on",
+    "holds": "yes",
+    "why": "The test with both investigations flags asserts the 'Investigate with Seer' text, the decoded action_id routing fields, and the JSON value containing groupId and openPeriodId."
+   },
+   {
+    "claim": "They check no button appears for resolved alerts",
+    "holds": "yes",
+    "why": "The resolved test sets the status to CLOSED and the trigger to RESOLVED, then asserts only a section block is present."
+   },
+   {
+    "claim": "They check no button appears when either flag is missing",
+    "holds": "yes",
+    "why": "There are tests for neither flag, for only investigations, and for only investigations-slack, and each asserts only a section block."
+   }
+  ]
+ },
+ "c-g127759-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The header height constant PRIMARY_HEADER_HEIGHT changes from 53 to 49 pixels",
+    "holds": "yes",
+    "why": "The diff shows `PRIMARY_HEADER_HEIGHT = 53` removed and `PRIMARY_HEADER_HEIGHT = 49` added."
+   },
+   {
+    "claim": "The old comment said 52 plus a 1px border",
+    "holds": "yes",
+    "why": "The removed comment reads `// 52 + 1px border`."
+   },
+   {
+    "claim": "The separate 48px mobile content height constant is removed",
+    "holds": "yes",
+    "why": "`NAVIGATION_MOBILE_CONTENT_HEIGHT = 48` is removed and nothing replaces it."
+   },
+   {
+    "claim": "Anything using PRIMARY_HEADER_HEIGHT now gets the new value",
+    "holds": "yes",
+    "why": "The exported constant's value changes, so every importer gets 49."
+   },
+   {
+    "claim": "Code importing the removed constant must be updated, as the following steps do",
+    "holds": "not shown",
+    "why": "The removal implies importers break, but the importers and the later steps aren't shown."
+   }
+  ]
+ },
+ "c-g127759-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The mobile header, primary sidebar header, secondary sidebar header and top bar now all use the single PRIMARY_HEADER_HEIGHT",
+    "holds": "yes",
+    "why": "All four now set height to `${PRIMARY_HEADER_HEIGHT}px`, replacing NAVIGATION_MOBILE_CONTENT_HEIGHT."
+   },
+   {
+    "claim": "These headers previously chose between mobile and desktop height values and now use the same height at every screen size",
+    "holds": "yes",
+    "why": "The primary header switched on layout, the secondary on isMobile, and the top bar on breakpoints; all are now unconditional. The mobile header only ever used the mobile constant, but in substance it now shares the single height."
+   },
+   {
+    "claim": "The top bar gets a fixed height",
+    "holds": "yes",
+    "why": "The breakpoint-based minHeight is replaced with height={`${PRIMARY_HEADER_HEIGHT}px`}."
+   },
+   {
+    "claim": "The top bar gets zero vertical padding",
+    "holds": "yes",
+    "why": "Padding changed from 'sm lg'/'md xl' to '0 lg'/'0 xl'."
+   },
+   {
+    "claim": "The secondary header drops a wrapper div",
+    "holds": "yes",
+    "why": "The <div> around <Text> is removed."
+   },
+   {
+    "claim": "The secondary header's buttons become size 'sm'",
+    "holds": "yes",
+    "why": "Both the mobile and desktop Buttons change from size=\"xs\" to size=\"sm\"."
+   }
+  ]
+ },
+ "c-g127759-s3": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Primary navigation list item icons now default to 24px regardless of layout (mobile and desktop).",
+    "holds": "yes",
+    "why": "PrimaryNavigationListItem now wraps children in IconDefaultsProvider with legacySize=\"24px\" unconditionally, and the layout lookup is removed."
+   },
+   {
+    "claim": "Previously the default was 16px on mobile and 21px on desktop.",
+    "holds": "yes",
+    "why": "The removed line set legacySize to layout === 'mobile' ? '16px' : '21px'."
+   },
+   {
+    "claim": "The search button's icon no longer uses the extra-small size and falls back to the default icon size.",
+    "holds": "yes",
+    "why": "IconSearch size=\"xs\" was changed to <IconSearch /> with no size prop."
+   }
+  ]
+ },
+ "c-g127759-s4": {
+  "round": "round3",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The event drawer header height variable now uses the single header height",
+    "holds": "yes",
+    "why": "--event-drawer-header-height is now set directly to PRIMARY_HEADER_HEIGHT instead of NAVIGATION_MOBILE_CONTENT_HEIGHT with a breakpoint override."
+   },
+   {
+    "claim": "The Seer Explorer header now uses the single header height",
+    "holds": "yes",
+    "why": "The responsive height object is replaced with `${PRIMARY_HEADER_HEIGHT}px`."
+   },
+   {
+    "claim": "These heights match the top bar",
+    "holds": "not shown",
+    "why": "The new comment says it matches the TopBar, but the TopBar's own height is not in the diff."
+   },
+   {
+    "claim": "The drawer's media-query override is removed",
+    "holds": "yes",
+    "why": "The @media (min-width: md) block that set --event-drawer-header-height is deleted."
+   },
+   {
+    "claim": "A lint-ignore comment is added to the drawer container",
+    "holds": "yes",
+    "why": "An oxlint-disable-next-line @sentry/scraps/prefer-primitives comment is added above EventDrawerContainer."
+   }
+  ]
+ },
+ "c-g127759-s5": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The useTopOffset hook no longer checks screen width",
+    "holds": "yes",
+    "why": "The useMedia/useTheme breakpoint check and isMobile variable are removed."
+   },
+   {
+    "claim": "The hook always uses the single header height (PRIMARY_HEADER_HEIGHT)",
+    "holds": "yes",
+    "why": "headerHeight is now set directly to PRIMARY_HEADER_HEIGHT."
+   },
+   {
+    "claim": "Its test now uses that constant",
+    "holds": "yes",
+    "why": "The spec now sets HEADER_HEIGHT = PRIMARY_HEADER_HEIGHT and imports it in place of NAVIGATION_MOBILE_CONTENT_HEIGHT."
+   },
+   {
+    "claim": "The comment saying jsdom picks the mobile height is removed",
+    "holds": "yes",
+    "why": "The jsdom media query comment line is deleted in the spec."
+   }
+  ]
+ },
+ "c-g129974-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The change fixes a DataError (database rejection) that occurs when an open period would end before it started",
+    "holds": "not shown",
+    "why": "The clamping is shown, but the database constraint or the DataError it prevents is outside the code shown."
+   },
+   {
+    "claim": "When closing, if the resolution time is earlier than the start date, a warning is logged",
+    "holds": "yes",
+    "why": "Lines 119-128 check `resolution_time < self.date_started` and call `logger.warning`."
+   },
+   {
+    "claim": "In that case the end date is set to the start date",
+    "holds": "yes",
+    "why": "Line 130 sets `resolution_time = self.date_started` before `self.update(date_ended=resolution_time)`."
+   },
+   {
+    "claim": "This covers the case of a late failure arriving after the recovery",
+    "holds": "not shown",
+    "why": "The scenario that produces an earlier resolution time depends on callers not shown; the clamp itself is consistent with it."
+   }
+  ]
+ },
+ "c-g129974-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The status change consumer now runs the payload's update_date through parse_timestamp before use.",
+    "holds": "yes",
+    "why": "Line 220 wraps payload.get(\"update_date\", None) in parse_timestamp, and line 28 adds the import from sentry.utils.dates."
+   },
+   {
+    "claim": "update_date is converted by that helper rather than passed on raw.",
+    "holds": "yes",
+    "why": "The removed line 219 passed the raw value; the added line 220 passes the result of parse_timestamp."
+   },
+   {
+    "claim": "What parse_timestamp returns for a missing value is defined outside this diff.",
+    "holds": "not shown",
+    "why": "parse_timestamp is imported from sentry.utils.dates, and its body is not part of this diff."
+   }
+  ]
+ },
+ "c-g129974-s3": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The test has a monitor fail, recover, fail again with the failure processed late, then recover.",
+    "holds": "yes",
+    "why": "The test runs mark_failed, then mark_ok, then mark_failed frozen at second_failure_processed_at (after second_recovered_at), then mark_ok."
+   },
+   {
+    "claim": "The second open period should start and end at the processing time.",
+    "holds": "yes",
+    "why": "The assertion expects (second_failure_processed_at, second_failure_processed_at) for the second period."
+   },
+   {
+    "claim": "The group should end up resolved.",
+    "holds": "yes",
+    "why": "The test asserts group.status == GroupStatus.RESOLVED."
+   }
+  ]
+ },
+ "c-g130001-s1": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The goal is to avoid a savepoint per commit inside the transaction",
+    "holds": "yes",
+    "why": "The added comment says the upserts stay outside the swap transaction because inside it each one would open savepoints."
+   },
+   {
+    "claim": "set_commits now saves every commit first, before opening the transaction",
+    "holds": "yes",
+    "why": "`commits = [upsert_commit(data, release) for data in commit_list]` runs before the `atomic_transaction` block."
+   },
+   {
+    "claim": "The transaction then swaps the release's commit links",
+    "holds": "yes",
+    "why": "Inside the transaction, set_commits_on_release deletes the existing ReleaseCommit rows and bulk-creates new ones."
+   },
+   {
+    "claim": "Inside the transaction, set_commits_on_release takes the saved commits",
+    "holds": "yes",
+    "why": "Its signature gains a `commits: list[Commit]` parameter, the call passes `commits`, and the function zips those commits with commit_list."
+   },
+   {
+    "claim": "The test-only transaction-hiding wrapper is dropped",
+    "holds": "yes",
+    "why": "`in_test_hide_transaction_boundary()` is removed from the `with` statement, and its import is removed too."
+   }
+  ]
+ },
+ "c-g130001-s2": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Release-commit links are now built in memory and written once with bulk_create (batches of 100, conflicts ignored)",
+    "holds": "not shown",
+    "why": "The diff only removes the per-commit ReleaseCommit insert from upsert_commit. The new ReleaseCommit bulk_create isn't in the code shown. The visible bulk_create with batch_size=100/ignore_conflicts is for CommitFileChange, not release links."
+   },
+   {
+    "claim": "The old approach did one ReleaseCommit insert per commit with an IntegrityError catch, and that is removed",
+    "holds": "yes",
+    "why": "The removed lines show ReleaseCommit.objects.create inside atomic_transaction with `except IntegrityError: pass`."
+   },
+   {
+    "claim": "set_commit is renamed to upsert_commit and no longer takes an index",
+    "holds": "yes",
+    "why": "The signature changes from set_commit(idx, data, release) to upsert_commit(data, release)."
+   },
+   {
+    "claim": "A changed existing commit is updated in its own small transaction so its issue links commit together with it",
+    "holds": "yes",
+    "why": "commit.update is now wrapped in atomic_transaction, and the added comment says the receiver's issue links must commit with the message."
+   },
+   {
+    "claim": "Last-commit id handling is rewritten equivalently",
+    "holds": "not shown",
+    "why": "The line now uses a last_commit_id variable whose definition isn't shown, so equivalence to `latest_commit.id if latest_commit else None` can't be verified."
+   },
+   {
+    "claim": "The patch_set None check is rewritten equivalently",
+    "holds": "yes",
+    "why": "`or []` becomes an explicit None→[] check. Other falsy values still fail the following `if patch_set:`, so the effective behavior is the same."
+   }
+  ]
+ },
+ "c-g130001-s3": {
+  "round": "round3",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Adds imports for capturing database queries (connection and CaptureQueriesContext)",
+    "holds": "yes",
+    "why": "Lines 7-8 add `connection` and `CaptureQueriesContext` imports."
+   },
+   {
+    "claim": "Adds import for a transaction-based test case",
+    "holds": "yes",
+    "why": "Line 52 adds TransactionTestCase to the import from sentry.testutils.cases."
+   },
+   {
+    "claim": "The new tests need these imports",
+    "holds": "not shown",
+    "why": "The tests that use these imports aren't in the code shown."
+   }
+  ]
+ },
+ "c-g130001-s4": {
+  "round": "round3",
+  "level": "verify",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "One test uses 70 commits including a duplicate",
+    "holds": "no",
+    "why": "The list has 70 distinct commits (indices 0–69) plus an appended copy of the last one, so 71 entries. '70 including a duplicate' implies 69 distinct, which would contradict the orders 0–69 assertion."
+   },
+   {
+    "claim": "That test checks the swap transaction has no savepoints",
+    "holds": "yes",
+    "why": "It asserts that the savepoints list for the BEGIN..COMMIT block around the ReleaseCommit DELETE is empty."
+   },
+   {
+    "claim": "That test checks the swap transaction has no commit inserts",
+    "holds": "yes",
+    "why": "It asserts there are no 'INSERT INTO \"sentry_commit\"' statements in the swap transaction."
+   },
+   {
+    "claim": "Links get orders 0–69",
+    "holds": "yes",
+    "why": "It asserts sorted ReleaseCommit orders == list(range(70))."
+   },
+   {
+    "claim": "Another test simulates a worker killed while creating an issue link",
+    "holds": "yes",
+    "why": "GroupLink.objects.create is patched to raise WorkerKilled, a BaseException."
+   },
+   {
+    "claim": "The commit message must stay unchanged after the kill",
+    "holds": "yes",
+    "why": "It asserts commit.message == 'placeholder' after the failed set_commits."
+   },
+   {
+    "claim": "The commit message updates correctly on retry",
+    "holds": "yes",
+    "why": "After a second set_commits, it asserts the message equals the new text and that a GroupLink exists."
+   }
+  ]
+ },
+ "d-g133723-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The change is in vizPanelToSchemaV2",
+    "holds": "not shown",
+    "why": "The enclosing function's name is not visible in the shown lines; only the file name is."
+   },
+   {
+    "claim": "When repeat values are not being baked in, the code now falls back to the panel's own subtitle text",
+    "holds": "yes",
+    "why": "The else branch changed from `undefined` to `vizPanel.state.subtitle`."
+   },
+   {
+    "claim": "Before, it returned undefined in that case",
+    "holds": "yes",
+    "why": "The removed line was `: undefined;`."
+   },
+   {
+    "claim": "Previously the saved V2 panel had no subtitle as a result",
+    "holds": "not shown",
+    "why": "How `subtitle` is used in `elementSpec` is not shown, but this is consistent with the change."
+   },
+   {
+    "claim": "When baking is on and a subtitle exists, it is still interpolated with variables replaced by values",
+    "holds": "yes",
+    "why": "The condition `bakeRepeatValues && vizPanel.state.subtitle` still calls `sceneGraph.interpolate(..., 'text')`."
+   }
+  ]
+ },
+ "d-g133723-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Two tests call vizPanelToSchemaV2.",
+    "holds": "yes",
+    "why": "Both new `it` blocks call `vizPanelToSchemaV2(vizPanel, undefined, false)`."
+   },
+   {
+    "claim": "The tests call it with baking turned off.",
+    "holds": "not shown",
+    "why": "The third argument is `false`, but the parameter's name and meaning are defined outside the shown code."
+   },
+   {
+    "claim": "One test checks that a panel with subtitle 'hello' saves subtitle 'hello' and an empty description.",
+    "holds": "yes",
+    "why": "The first test asserts `spec.subtitle` is 'hello' and `spec.description` is ''."
+   },
+   {
+    "claim": "The other test checks that a panel with no subtitle leaves subtitle undefined.",
+    "holds": "yes",
+    "why": "The second test builds a VizPanel without a subtitle and asserts `spec.subtitle` is undefined."
+   }
+  ]
+ },
+ "d-g134303-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "ListRepositories is removed from the required Connection interface",
+    "holds": "yes",
+    "why": "The diff closes the Connection interface after Test, leaving ListRepositories outside it."
+   },
+   {
+    "claim": "A new optional RepositoryLister interface is added containing ListRepositories",
+    "holds": "yes",
+    "why": "`type RepositoryLister interface` is added with ListRepositories, and its comment calls it an optional interface."
+   },
+   {
+    "claim": "The purpose is to let connections that can't list repositories skip implementing it",
+    "holds": "yes",
+    "why": "The doc comment says connections implement it only if their provider can list repositories."
+   },
+   {
+    "claim": "The GitHub connection declares that it implements RepositoryLister",
+    "holds": "yes",
+    "why": "github/connection.go adds `_ connection.RepositoryLister = (*Connection)(nil)`."
+   },
+   {
+    "claim": "The GitHub OAuth provider declares that it implements RepositoryLister",
+    "holds": "yes",
+    "why": "githuboauth/connection.go adds `_ connection.RepositoryLister = (*provider)(nil)`."
+   },
+   {
+    "claim": "Connection keeps Test",
+    "holds": "yes",
+    "why": "Test is still declared inside the Connection interface, just before its closing brace."
+   }
+  ]
+ },
+ "d-g134303-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The OAuth Provider interface no longer requires ListRepositories.",
+    "holds": "yes",
+    "why": "ListRepositories is removed from the Provider interface, leaving only Endpoint()."
+   },
+   {
+    "claim": "Test now also fails with a 401 when the stored token's expiry has passed.",
+    "holds": "yes",
+    "why": "The new check returns FailedTestResults with http.StatusUnauthorized when token.Expiry is set and time.Now() is after it."
+   },
+   {
+    "claim": "Test calls the provider's repository listing to check the token only if the provider implements RepositoryLister.",
+    "holds": "yes",
+    "why": "testByListingRepositories is called only when c.provider type-asserts to connection.RepositoryLister; otherwise Test returns success."
+   },
+   {
+    "claim": "A new listingConnection wrapper exposes ListRepositories.",
+    "holds": "yes",
+    "why": "listingConnection embeds *oauthConnection and holds a lister. ListRepositories moved onto it and is asserted as a RepositoryLister."
+   },
+   {
+    "claim": "Build returns the listingConnection only for providers that implement RepositoryLister.",
+    "holds": "yes",
+    "why": "In extra.go the function wraps the connection in listingConnection only when the provider asserts to RepositoryLister; otherwise it returns the plain connection."
+   }
+  ]
+ },
+ "d-g134303-s3": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The repositories endpoint now checks whether the connection implements RepositoryLister via a type assertion.",
+    "holds": "yes",
+    "why": "Line 79 does `conn.(connection.RepositoryLister)`."
+   },
+   {
+    "claim": "If the connection doesn't implement it, the endpoint responds 501 Not Implemented.",
+    "holds": "yes",
+    "why": "The !ok branch returns a StatusError with http.StatusNotImplemented."
+   },
+   {
+    "claim": "This replaces the old check for the ErrNotImplemented error returned by ListRepositories.",
+    "holds": "yes",
+    "why": "The errors.Is(err, connection.ErrNotImplemented) branch is removed and its 501 response moved to the type-assertion branch."
+   },
+   {
+    "claim": "The API description in code and in the OpenAPI files now mentions the 501 response.",
+    "holds": "yes",
+    "why": "register.go and all four OpenAPI JSON files add 'Returns 501 Not Implemented for connection types that cannot list repositories'."
+   }
+  ]
+ },
+ "d-g134303-s4": {
+  "round": "round4",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The code is generated mockery code",
+    "holds": "yes",
+    "why": "The new file carries the header 'Code generated by mockery v2.53.4. DO NOT EDIT.', and the other files follow the same generated pattern."
+   },
+   {
+    "claim": "A new MockRepositoryLister mock is added",
+    "holds": "yes",
+    "why": "connection_repository_lister_mock.go is a new file defining MockRepositoryLister along with its expecter, ListRepositories, call helpers and constructor."
+   },
+   {
+    "claim": "ListRepositories is removed from MockConnection",
+    "holds": "yes",
+    "why": "connection_mock.go removes MockConnection.ListRepositories and its expecter and call helper types."
+   },
+   {
+    "claim": "ListRepositories is removed from MockProvider",
+    "holds": "yes",
+    "why": "provider_mock.go removes MockProvider.ListRepositories and its expecter and call helper types."
+   },
+   {
+    "claim": "Now-unused imports are dropped",
+    "holds": "yes",
+    "why": "provider_mock.go drops the context and v0alpha1 imports. In connection_mock.go those imports are still used by Test, so no import is dropped there, which is consistent with the claim."
+   }
+  ]
+ },
+ "d-g134303-s5": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Tests check that an expired token fails with 401 and the detail 'The connection's access token has expired'",
+    "holds": "yes",
+    "why": "The new 'failure - token expired' case uses an Expiry in the past and expects StatusUnauthorized with that exact Detail on field secure.token."
+   },
+   {
+    "claim": "Tests check that an unexpired token passes",
+    "holds": "yes",
+    "why": "The new 'success - token not expired yet' case uses an Expiry one hour in the future and expects StatusOK and success."
+   },
+   {
+    "claim": "Tests check that a provider without listing succeeds",
+    "holds": "yes",
+    "why": "The new 'success - provider cannot list repositories' case sets withoutLister: true and expects StatusOK and success."
+   },
+   {
+    "claim": "Listing is expected only when the provider supports it",
+    "holds": "yes",
+    "why": "The ListRepositories expectation is set only inside the !tt.withoutLister branch, and only when expectList is true. The old .Maybe() expectation was removed."
+   },
+   {
+    "claim": "Helper types combine the mocks",
+    "holds": "yes",
+    "why": "The new listingProvider struct embeds *MockProvider and *connection.MockRepositoryLister. listingConnection is used to pair the connection with a mock lister."
+   }
+  ]
+ },
+ "d-g134303-s6": {
+  "round": "round4",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Endpoint tests now build connections that combine the connection mock with the lister mock",
+    "holds": "yes",
+    "why": "A new listingConnection struct embeds *MockConnection and *MockRepositoryLister. The success, API-error and auth-error cases build conn as listingConnection{NewMockConnection(t), lister}."
+   },
+   {
+    "claim": "The expectation that ListRepositories returns ErrNotImplemented is removed",
+    "holds": "yes",
+    "why": "The line conn.EXPECT().ListRepositories(...).Return(nil, connection.ErrNotImplemented).Once() is deleted."
+   },
+   {
+    "claim": "That removal is in the GitLab test case",
+    "holds": "yes",
+    "why": "The surrounding test uses \"test-gitlab-connection\" for GetConnection."
+   }
+  ]
+ },
+ "d-g134767-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "DSInfo, the datasource info struct used by the proxy, now has Namespace and UID fields.",
+    "holds": "yes",
+    "why": "Lines 17-18 add Namespace and UID string fields to DSInfo in the pluginproxy package."
+   },
+   {
+    "claim": "The Namespace field represents the tenant.",
+    "holds": "not shown",
+    "why": "The code only copies ds.Namespace; that it identifies a tenant follows Grafana convention but isn't shown in this diff."
+   },
+   {
+    "claim": "Namespace is filled from the datasource object's namespace and UID from its name.",
+    "holds": "yes",
+    "why": "Lines 337-338 set Namespace: ds.Namespace and UID: ds.Name."
+   },
+   {
+    "claim": "Later code can use these fields to tell datasources apart without relying on the legacy numeric ID.",
+    "holds": "not shown",
+    "why": "No consumers of the new fields appear in the diff, and the deprecated ID is still populated. This is a statement of purpose that depends on other code."
+   }
+  ]
+ },
+ "d-g134767-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The token provider now stores the datasource namespace and UID",
+    "holds": "yes",
+    "why": "The new fields datasourceNamespace and datasourceUID are added to the struct and set from ds.Namespace and ds.UID in the constructor."
+   },
+   {
+    "claim": "Namespace and UID are placed, quoted, at the start of the cache key",
+    "holds": "yes",
+    "why": "The format string begins with \"%q_%q_\" and takes datasourceNamespace and datasourceUID as its first two arguments."
+   },
+   {
+    "claim": "The legacy ID, update time, route path and method remain in the key",
+    "holds": "yes",
+    "why": "datasourceId, datasourceUpdated.Unix(), route.Path and route.Method are still passed to Sprintf after the two new fields."
+   },
+   {
+    "claim": "Cached tokens from before the change are no longer matched",
+    "holds": "yes",
+    "why": "The key format changed to start with the quoted namespace and UID, so keys built the old way cannot equal the new ones."
+   },
+   {
+    "claim": "The change keeps tenants from sharing cached route tokens",
+    "holds": "yes",
+    "why": "Adding the namespace (tenant) and UID to the key separates cache entries per tenant."
+   }
+  ]
+ },
+ "d-g134767-s3": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "A new test runs two datasources in alternation through the route-applying code (ApplyRoute) against a fake token server",
+    "holds": "yes",
+    "why": "The test loops over indices 0,1,0,1, calls ApplyRoute for each, and uses an httptest server as the token endpoint."
+   },
+   {
+    "claim": "The test checks that each request gets the token for its own secret",
+    "holds": "yes",
+    "why": "It requires the Authorization header to equal \"Bearer \"+secret+\"-token\", and the fake server derives the token from client_secret."
+   },
+   {
+    "claim": "The test checks the token server is called twice, showing each datasource's token is reused",
+    "holds": "yes",
+    "why": "Four requests are made and the test requires authCalls to equal 2, so the second request for each datasource hits the cache."
+   },
+   {
+    "claim": "It covers the same UID in different tenants",
+    "holds": "yes",
+    "why": "The first case uses namespaces stacks-1 and stacks-2, both with the UID \"datasource\"."
+   },
+   {
+    "claim": "It covers different UIDs in one tenant",
+    "holds": "yes",
+    "why": "The second case uses namespace stacks-1 for both, with UIDs datasource-a and datasource-b."
+   }
+  ]
+ },
+ "d-g136755-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The visualization's starting share of the editor height drops from 0.55 to 0.45",
+    "holds": "yes",
+    "why": "vizResize's initialRatio changes from 0.55 to DEFAULT_VIZ_RATIO, which is 0.45."
+   },
+   {
+    "claim": "The data pane gets the remaining 55% of the height",
+    "holds": "not shown",
+    "why": "How the remaining ratio is assigned to the data/query pane depends on layout code that isn't shown, though it is consistent with the change."
+   },
+   {
+    "claim": "The min (0.1) and max (0.9) drag limits are unchanged in value, just moved into named constants",
+    "holds": "yes",
+    "why": "minRatio and maxRatio go from literal 0.1/0.9 to MIN_VIZ_RATIO = 0.1 and MAX_VIZ_RATIO = 0.9."
+   }
+  ]
+ },
+ "d-g136755-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "A new test renders the useVizAndDataPaneLayout hook",
+    "holds": "yes",
+    "why": "The added test calls renderHook(() => useVizAndDataPaneLayout(model, { current: null }))."
+   },
+   {
+    "claim": "The test checks that the first grid row (visualization) is 0.45/0.55 of the second",
+    "holds": "yes",
+    "why": "It parses the first token of gridTemplateRows and asserts it is close to 0.45 / 0.55. With the second row at 1fr, that is a ratio relative to the data pane row."
+   },
+   {
+    "claim": "The test checks that the data pane row is '1fr'",
+    "holds": "yes",
+    "why": "It asserts expect(dataPaneRow).toBe('1fr')."
+   },
+   {
+    "claim": "The import list is reformatted to add the hook",
+    "holds": "yes",
+    "why": "The single-line import becomes a multi-line import that adds useVizAndDataPaneLayout."
+   }
+  ]
+ },
+ "d-g136852-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The package lets API servers clean up the IAM permissions of the resources they serve",
+    "holds": "yes",
+    "why": "The package doc says it lets API servers manage the IAM ResourcePermission of resources they serve, and DeletePermissions cleans up after a deleted resource."
+   },
+   {
+    "claim": "DeletePermissions removes the permission named group-resource-name",
+    "holds": "yes",
+    "why": "Name formats \"%s-%s-%s\" from gr.Group, gr.Resource and name, and that name is passed to Delete."
+   },
+   {
+    "claim": "The delete uses a service identity",
+    "holds": "yes",
+    "why": "The context is wrapped with identity.WithServiceIdentityContext(ctx, ns.OrgID) before the Delete call."
+   },
+   {
+    "claim": "A missing permission counts as deleted",
+    "holds": "yes",
+    "why": "apierrors.IsNotFound errors are swallowed and nil is returned."
+   },
+   {
+    "claim": "Other failures (bad namespace, client unavailable or not configured, delete error) are logged, not returned",
+    "holds": "yes",
+    "why": "delete returns errors for ParseNamespace failure, client provider error, nil client, and other Delete errors. DeletePermissions logs them and has no return value."
+   },
+   {
+    "claim": "FromRestConfig builds the client lazily",
+    "holds": "yes",
+    "why": "The rest config and dynamic client are created inside the returned function on first call, not when FromRestConfig is called."
+   },
+   {
+    "claim": "FromRestConfig does not cache failures",
+    "holds": "yes",
+    "why": "On error it returns without setting client, so the next call retries. Only a successful client is stored."
+   },
+   {
+    "claim": "Nothing in this diff calls it yet",
+    "holds": "yes",
+    "why": "The diff only adds this new file, and nothing in it calls the package from elsewhere."
+   }
+  ]
+ },
+ "d-g136852-s2": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Tests check the permission name format (test.grafana.app-things-abc)",
+    "holds": "yes",
+    "why": "TestName asserts Name(testGR, \"abc\") equals \"test.grafana.app-things-abc\"."
+   },
+   {
+    "claim": "Tests check that a failed rest config is retried",
+    "holds": "yes",
+    "why": "TestFromRestConfig: the first call returns an error, and the second call succeeds, showing the config is fetched again after a failure."
+   },
+   {
+    "claim": "Then the built client is reused",
+    "holds": "yes",
+    "why": "After a third provider call, the test asserts calls == 2, so the rest config isn't fetched again once the client is built."
+   },
+   {
+    "claim": "A delete removes only the matching permission in its namespace",
+    "holds": "yes",
+    "why": "The subtest asserts \"uid\" is gone while \"other\" in the same namespace and \"uid\" in stacks-1 remain. It also deletes in stacks-3."
+   },
+   {
+    "claim": "A missing permission is harmless",
+    "holds": "yes",
+    "why": "The 'a missing permission is a no-op' subtest asserts no panic and only one action recorded."
+   },
+   {
+    "claim": "Failures leave the permission in place without panicking",
+    "holds": "yes",
+    "why": "The 'failures are only logged' subtest covers delete error, client build error and nil client with NotPanics, then asserts the permission still exists."
+   }
+  ]
+ },
+ "d-p109849-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The change is meant to stop depending on livestream",
+    "holds": "not shown",
+    "why": "This is motivation; nothing in the diff mentions livestream either way."
+   },
+   {
+    "claim": "The backend counts sessions with data ingested within the ongoing-session window",
+    "holds": "yes",
+    "why": "The query filters `_timestamp >= ingested_after`, where `ingested_after` is now minus `ONGOING_SESSION_WINDOW_MINUTES`, and counts grouped `session_id`s."
+   },
+   {
+    "claim": "ONGOING_SESSION_WINDOW_MINUTES is defined outside this diff",
+    "holds": "yes",
+    "why": "It is used but never defined in the shown hunks."
+   },
+   {
+    "claim": "Deleted sessions are skipped",
+    "holds": "yes",
+    "why": "`HAVING max(is_deleted) = 0` excludes any session with a deleted row."
+   },
+   {
+    "claim": "Only sessions that started within the last day plus the window are counted",
+    "holds": "yes",
+    "why": "`WHERE min_first_timestamp >= started_after`, where `started_after` is now minus 1 day plus `ONGOING_SESSION_WINDOW_MINUTES`."
+   },
+   {
+    "claim": "The result is cached per team for 30 seconds",
+    "holds": "yes",
+    "why": "The cache key includes `team.pk`, and the timeout is `LIVE_SESSIONS_COUNT_CACHE_TTL_SECONDS = 30`."
+   },
+   {
+    "claim": "A new live_count endpoint returns the count as active_recordings",
+    "holds": "yes",
+    "why": "The `@action` with `url_path=\"live_count\"` returns the serializer output with an `active_recordings` field."
+   },
+   {
+    "claim": "live_count is treated as a read action",
+    "holds": "yes",
+    "why": "\"live_count\" is added to `scope_object_read_actions`."
+   }
+  ]
+ },
+ "d-p109849-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "A new liveRecordingsCountLogic fetches the count when mounted",
+    "holds": "yes",
+    "why": "afterMount registers a disposable that immediately calls actions.loadActiveRecordings()."
+   },
+   {
+    "claim": "The logic then refetches every 30 seconds",
+    "holds": "yes",
+    "why": "setInterval calls loadActiveRecordings every POLL_INTERVAL_MS, which is 30000 ms, and the interval is cleared on dispose."
+   },
+   {
+    "claim": "A failed request keeps the last count rather than showing an error",
+    "holds": "yes",
+    "why": "The catch block returns values.activeRecordings, so the loader succeeds with the previous value and never raises an error."
+   },
+   {
+    "claim": "A missing team id skips the request",
+    "holds": "yes",
+    "why": "If values.currentTeamId is null, the loader returns the current value without calling sessionRecordingsLiveCountRetrieve."
+   },
+   {
+    "claim": "The new LiveRecordingsCount component shows the count",
+    "holds": "yes",
+    "why": "It renders humanFriendlyLargeNumber(activeRecordings) inside a tooltip-wrapped indicator."
+   },
+   {
+    "claim": "The component renders nothing until a count has loaded",
+    "holds": "yes",
+    "why": "It returns null while activeRecordings === null, which is the loader's initial value."
+   }
+  ]
+ },
+ "d-p109849-s3": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "LiveRecordingsCount component is removed",
+    "holds": "yes",
+    "why": "The whole LiveRecordingsCount function is deleted from LiveUserCount.tsx, and its export is dropped from index.ts."
+   },
+   {
+    "claim": "The active_recordings stat is removed",
+    "holds": "yes",
+    "why": "`active_recordings?: number` is removed from LiveUserCountStats."
+   },
+   {
+    "claim": "The activeRecordings selector and its types are removed",
+    "holds": "yes",
+    "why": "The selector and the typegen value and selector type entries for activeRecordings are deleted."
+   },
+   {
+    "claim": "The livestream user-count code now only tracks users on product",
+    "holds": "yes",
+    "why": "LiveUserCountStats now has only users_on_product, and only the liveUserCount selector reads stats."
+   },
+   {
+    "claim": "The poll interval prop moves into LiveUserCountProps",
+    "holds": "yes",
+    "why": "The LiveCountProps interface is removed, and pollIntervalMs is now declared directly in LiveUserCountProps."
+   },
+   {
+    "claim": "The old component's page-visibility pause/resume handling is not carried into the new logic",
+    "holds": "not shown",
+    "why": "The new recordings logic isn't in this diff, so we can't tell whether it handles page visibility. LiveUserCount still imports usePageVisibility, but that isn't the new logic."
+   }
+  ]
+ },
+ "d-p109849-s4": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The live events page now imports LiveRecordingsCount from the session-recordings components folder",
+    "holds": "yes",
+    "why": "LiveEventsTable.tsx adds an import from 'scenes/session-recordings/components/LiveRecordingsCount' and drops it from the lib/components/LiveUserCount import."
+   },
+   {
+    "claim": "The session recordings page now imports LiveRecordingsCount from the session-recordings components folder",
+    "holds": "yes",
+    "why": "SessionRecordings.tsx removes the lib/components/LiveUserCount import and adds one from 'scenes/session-recordings/components/LiveRecordingsCount'."
+   },
+   {
+    "claim": "The live events page no longer passes a poll interval to LiveRecordingsCount",
+    "holds": "yes",
+    "why": "Line 75 `<LiveRecordingsCount pollIntervalMs={LIVE_EVENTS_POLL_INTERVAL_MS} />` is replaced with `<LiveRecordingsCount />`."
+   },
+   {
+    "claim": "The new component polls on its own fixed 30-second timer",
+    "holds": "not shown",
+    "why": "The new LiveRecordingsCount component's implementation is not included in the diff, so its polling behavior and interval can't be verified."
+   }
+  ]
+ },
+ "d-p109849-s5": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Generated frontend code gains a live_count response type",
+    "holds": "yes",
+    "why": "SessionRecordingLiveCountResponseApi with active_recordings: number is added to api.schemas.ts."
+   },
+   {
+    "claim": "Generated MCP code gains the live_count response type",
+    "holds": "yes",
+    "why": "SessionRecordingLiveCountResponse is added to services/mcp/src/api/generated.ts."
+   },
+   {
+    "claim": "A sessionRecordingsLiveCountRetrieve client function is added",
+    "holds": "yes",
+    "why": "api.ts adds sessionRecordingsLiveCountRetrieve, which GETs /api/projects/{projectId}/session_recordings/live_count/."
+   },
+   {
+    "claim": "The client function is used by the new logic",
+    "holds": "not shown",
+    "why": "No caller of sessionRecordingsLiveCountRetrieve appears in the code shown."
+   },
+   {
+    "claim": "The MCP tool entry for the endpoint is added with enabled set to false",
+    "holds": "yes",
+    "why": "tools.yaml adds session-recordings-live-count-retrieve with enabled: false."
+   }
+  ]
+ },
+ "d-p109849-s6": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "A backend test checks that live_count returns 2 for the team",
+    "holds": "yes",
+    "why": "The test GETs /session_recordings/live_count and asserts the response is {\"active_recordings\": 2}."
+   },
+   {
+    "claim": "The test's sessions have different ingestion times",
+    "holds": "yes",
+    "why": "The sessions use varied kafka_timestamp values: now, -1 min, -6 min, -9 min and -20 min."
+   },
+   {
+    "claim": "The test data includes a deleted session",
+    "holds": "yes",
+    "why": "The 'deleted' session is produced a second time with is_deleted=True."
+   },
+   {
+    "claim": "The test data includes a session from another team",
+    "holds": "yes",
+    "why": "An 'other_team' session is produced under a newly created other_team."
+   },
+   {
+    "claim": "Storybook mocks now serve the new endpoint instead of /stats",
+    "holds": "yes",
+    "why": "In every story file shown, the '/stats' mock is replaced by '/api/projects/:team_id/session_recordings/live_count/'."
+   }
+  ]
+ },
+ "d-p116078-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The goal is getting edits to every replica within about a second instead of the 60-90s kubelet mount lag",
+    "holds": "not shown",
+    "why": "The header comment says about a second versus 'a minute or more'. The specific 60-90s figure doesn't appear in the code, though nothing contradicts it."
+   },
+   {
+    "claim": "The new source lists the Secret, then watches it through the API server",
+    "holds": "yes",
+    "why": "run() calls list() when resourceVersion is null, then watchOnce() with watch=1 against the API server."
+   },
+   {
+    "claim": "After a close, it restarts the watch from the last version",
+    "holds": "yes",
+    "why": "On 'closed', resourceVersion is kept (updated by events and bookmarks), and the loop calls watchOnce again from it."
+   },
+   {
+    "claim": "It re-lists after 410 Gone",
+    "holds": "yes",
+    "why": "A 410 status or ERROR event with code 410 yields 'gone', which sets resourceVersion to null, forcing a list."
+   },
+   {
+    "claim": "It backs off after errors",
+    "holds": "yes",
+    "why": "For reason 'error', delayMs is backoffMs(...), so it is always nonzero. List failures also back off."
+   },
+   {
+    "claim": "It re-lists on the reload timer",
+    "holds": "not shown",
+    "why": "read() performs a list, but the timer that calls it is outside the code shown."
+   },
+   {
+    "claim": "A re-list replaces a stalled watch",
+    "holds": "yes",
+    "why": "read() ends the active watch with 'stalled' and sets resourceVersion from the list when the list revision differs from the latest."
+   },
+   {
+    "claim": "It rejects a stale list result that overlaps a newer watch event",
+    "holds": "yes",
+    "why": "read() compares the changes counter before and after list(), and returns this.latest instead if a watch event landed meanwhile."
+   },
+   {
+    "claim": "Deleted Secret events publish null",
+    "holds": "yes",
+    "why": "The DELETED case calls this.publish(null)."
+   },
+   {
+    "claim": "Publishing null on delete means held values stay",
+    "holds": "not shown",
+    "why": "The comment states the intent to keep serving what is held, but how the listener handles null lives in server code not shown."
+   }
+  ]
+ },
+ "d-p116078-s2": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "A new INTEGRATION_SERVICE_SECRET_SOURCE variable selects between `directory` and `kubernetes`",
+    "holds": "yes",
+    "why": "secretSourceFromEnv reads that variable and accepts only values in SECRET_SOURCES = ['directory', 'kubernetes']."
+   },
+   {
+    "claim": "`directory` is the default",
+    "holds": "yes",
+    "why": "If the variable is unset or empty, secretSourceFromEnv returns 'directory'."
+   },
+   {
+    "claim": "Boot fails for an unknown source value",
+    "holds": "yes",
+    "why": "A value not in SECRET_SOURCES throws from secretSourceFromEnv, which loadConfig calls; the file header says config is read at boot."
+   },
+   {
+    "claim": "Boot fails if KUBERNETES_SERVICE_HOST or KUBERNETES_SERVICE_PORT is missing",
+    "holds": "yes",
+    "why": "kubernetesFromEnv throws if either is unset. This check runs only when the kubernetes source is selected, which is the context of the sentence."
+   },
+   {
+    "claim": "Boot fails for a non-integer port",
+    "holds": "yes",
+    "why": "The port is tested against /^\\d+$/ and an error is thrown if it does not match."
+   },
+   {
+    "claim": "Boot fails for an unreadable namespace",
+    "holds": "yes",
+    "why": "When INTEGRATION_SERVICE_SECRET_NAMESPACE is unset, a failed read of the service account namespace file throws an error."
+   },
+   {
+    "claim": "Boot fails if the secret name or namespace is not a valid Kubernetes name",
+    "holds": "yes",
+    "why": "The secret name is checked against the DNS_SUBDOMAIN regex and the namespace against the DNS_LABEL regex; both throw on mismatch."
+   }
+  ]
+ },
+ "d-p116078-s3": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "The signing-key loader and secret holder can now be fed values directly instead of only reading a directory.",
+    "holds": "yes",
+    "why": "New loadFrom/reloadFrom on the loader and apply on SecretMount accept a values record directly."
+   },
+   {
+    "claim": "The signing-key loader gains loadFrom and reloadFrom.",
+    "holds": "yes",
+    "why": "Both methods are added to the registry class."
+   },
+   {
+    "claim": "The secret holder gains apply.",
+    "holds": "yes",
+    "why": "SecretMount.apply(values) is added and reload() delegates to it."
+   },
+   {
+    "claim": "Behaviour with the directory is unchanged.",
+    "holds": "no",
+    "why": "The directory path changed observably. load()'s error text changes from 'on the secret mount at' to 'in'. An unreadable mount on reload() now reports 'could not read <dir>' instead of the old no-entries error. readMount is now awaited outside reload()'s try, so a throw from it would skip the failure metric and log."
+   },
+   {
+    "claim": "reload() on a holder with no directory now throws.",
+    "holds": "yes",
+    "why": "SecretMount.reload() throws 'SecretMount.reload() needs a directory' when opts.dir is undefined, which is newly allowed since dir became optional."
+   }
+  ]
+ },
+ "d-p116078-s4": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The server builds a secret source, or uses an injected one from overrides",
+    "holds": "yes",
+    "why": "Line 120: `this.overrides.source ?? createSecretSource(config)`; `source` was added to IntegrationServerOverrides."
+   },
+   {
+    "claim": "The server reads the source at boot",
+    "holds": "yes",
+    "why": "Line 127: `const first = await source.read()` in start()."
+   },
+   {
+    "claim": "The server subscribes to the source's watch",
+    "holds": "yes",
+    "why": "Line 146 calls `source.watch(...)`, and line 147 registers `source.stop()` for cleanup."
+   },
+   {
+    "claim": "Each snapshot is applied to the signing keys first, then to the secrets",
+    "holds": "yes",
+    "why": "apply() calls `signingKeys?.reloadFrom(...)` before `applySecrets(...)`. Boot follows the same order: loadFrom, then applySecrets."
+   },
+   {
+    "claim": "This ordering makes a revocation and a rotation land together",
+    "holds": "yes",
+    "why": "The code comment says keys go before secrets so a revoked caller doesn't see new values in the gap. Both are applied synchronously from the same snapshot."
+   },
+   {
+    "claim": "Readiness now also requires signing keys to be loaded",
+    "holds": "yes",
+    "why": "Line 114: `ready = after != null && this.signingKeys?.isLoaded === true`."
+   },
+   {
+    "claim": "A Kubernetes read failing at boot leaves the pod not-ready rather than exiting",
+    "holds": "yes",
+    "why": "If `first` is null and the source kind isn't 'directory', loadFrom is skipped, so ready stays false. The server logs an error, starts the watch and continues serving. The code comment states this intent."
+   }
+  ]
+ },
+ "d-p116078-s5": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Config tests check source selection (unset/directory/kubernetes)",
+    "holds": "yes",
+    "why": "The first it.each covers unset, 'directory' and 'kubernetes' values of INTEGRATION_SERVICE_SECRET_SOURCE."
+   },
+   {
+    "claim": "Config tests check namespace and secret name defaults",
+    "holds": "yes",
+    "why": "One case expects the namespace from the service account file and the default name 'integration-service-secrets'. Another checks that explicit env values take precedence."
+   },
+   {
+    "claim": "Config tests check IPv6 bracketing",
+    "holds": "yes",
+    "why": "The 'kubernetes brackets an IPv6 service host' case expects apiUrl 'https://[fd00::1]:443'."
+   },
+   {
+    "claim": "Config tests check boot refusals",
+    "holds": "yes",
+    "why": "The 'refuses to boot with %s' it.each expects loadConfig to throw for an unknown source, no cluster host, no namespace, and a bad secret name."
+   },
+   {
+    "claim": "Source tests use a fake API server",
+    "holds": "yes",
+    "why": "The FakeApiServer class is a local HTTP server that answers list and watch calls."
+   },
+   {
+    "claim": "Source tests check the list selector",
+    "holds": "yes",
+    "why": "They assert that fieldSelector is metadata.name=SECRET_NAME on both the list and the watch."
+   },
+   {
+    "claim": "Source tests check 410 recovery",
+    "holds": "yes",
+    "why": "The it.each covers an ERROR event with code 410 and an HTTP 410 on connect, then checks the re-list and the new resourceVersion."
+   },
+   {
+    "claim": "Source tests check token re-reads",
+    "holds": "yes",
+    "why": "The 'reads the token file again for every request and watch connection' test asserts Bearer token-1 and then token-2."
+   },
+   {
+    "claim": "Source tests check stalled watches",
+    "holds": "yes",
+    "why": "The 'replaces a watch that missed a change the safety read found' test asserts the watch is replaced and the 'stalled' restart count is 1."
+   },
+   {
+    "claim": "Server tests check a combined revocation and rotation",
+    "holds": "yes",
+    "why": "'applies a signing-key revocation and a credential change from one watch event' checks that the old key gets 401 and the new key reads value-2."
+   },
+   {
+    "claim": "Server tests check not-ready recovery",
+    "holds": "yes",
+    "why": "'stays not-ready while the API server is down at boot, then becomes ready' covers this."
+   }
+  ]
+ },
+ "d-p116078-s6": {
+  "round": "round4",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The README describes both secret sources (kubernetes and directory)",
+    "holds": "yes",
+    "why": "Lines 110-117 describe both sources, selected by INTEGRATION_SERVICE_SECRET_SOURCE."
+   },
+   {
+    "claim": "The README describes the watch behaviour",
+    "holds": "yes",
+    "why": "Lines 123-133 cover list then watch, re-watch after a close or 410, backoff, and the safety re-list."
+   },
+   {
+    "claim": "The README describes the RBAC needed",
+    "holds": "yes",
+    "why": "Lines 135-136 describe a Role with get/list/watch on secrets, limited by resourceNames."
+   },
+   {
+    "claim": "The README documents new config variables",
+    "holds": "yes",
+    "why": "The config table adds INTEGRATION_SERVICE_SECRET_SOURCE, INTEGRATION_SERVICE_SECRET_NAME and INTEGRATION_SERVICE_SECRET_NAMESPACE."
+   },
+   {
+    "claim": "The README documents the new watch-restart metric",
+    "holds": "yes",
+    "why": "integration_secret_watch_restarts_total{reason} is added in the prose (line 142) and in the metrics table (line 209)."
+   },
+   {
+    "claim": "The change is docs only",
+    "holds": "yes",
+    "why": "Every hunk shown is in README.md."
+   }
+  ]
+ },
+ "d-p119423-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "A new Hog helper builds a code block from stack frames",
+    "holds": "yes",
+    "why": "errorTrackingStacktrace returns the frame lines wrapped in ``` fences."
+   },
+   {
+    "claim": "It uses up to 10 frames",
+    "holds": "yes",
+    "why": "The loop condition is length(lines) < 10."
+   },
+   {
+    "claim": "Only resolved, in-app frames are included",
+    "holds": "yes",
+    "why": "A frame is added only when frame.resolved and frame.in_app are both true."
+   },
+   {
+    "claim": "It walks back from the crash site",
+    "holds": "yes",
+    "why": "The loop runs from length(frames) down to 1, and the comment says frames are stored oldest first."
+   },
+   {
+    "claim": "It returns an empty string when there are no frames or none qualify",
+    "holds": "yes",
+    "why": "It returns '' when frames is empty and again when lines is empty after the loop."
+   },
+   {
+    "claim": "Hog is PostHog's scripting language",
+    "holds": "not shown",
+    "why": "This is context from outside the diff; nothing shown contradicts it."
+   },
+   {
+    "claim": "A shared module defines the default ticket title and description",
+    "holds": "yes",
+    "why": "error-tracking-ticket.ts exports ERROR_TRACKING_TICKET_TITLE and ERROR_TRACKING_TICKET_DESCRIPTION."
+   },
+   {
+    "claim": "The title is type and message, on one line, cut at 120 characters",
+    "holds": "yes",
+    "why": "It concats the type and the message (falling back to the type alone), replaces newlines with spaces, and takes substring(..., 1, 120)."
+   },
+   {
+    "claim": "The description is the message plus a list of URL, browser, OS, release and replay link",
+    "holds": "yes",
+    "why": "The message line is followed by ticketLine entries for URL, Browser, OS, Release and Session replay."
+   },
+   {
+    "claim": "Each list item is skipped when empty",
+    "holds": "yes",
+    "why": "The default condition is notEmpty(value). The replay line is skipped when session_id is empty, and it also has an extra recording-status check, which the explanation leaves out but does not contradict."
+   }
+  ]
+ },
+ "d-p119423-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "The Linear, GitHub and GitLab sub-templates now use the new title and description defaults",
+    "holds": "yes",
+    "why": "All three templates' title and description inputs are switched to ERROR_TRACKING_TICKET_TITLE and ERROR_TRACKING_TICKET_DESCRIPTION."
+   },
+   {
+    "claim": "The title is the issue name plus description on one line, cut to 120 characters",
+    "holds": "yes",
+    "why": "The title concatenates name and description (or just the name when the description is empty), replaces newlines with spaces, and takes a substring of 120 characters."
+   },
+   {
+    "claim": "The description adds lines for URL, browser, OS, release and a session replay link, each left out when empty",
+    "holds": "yes",
+    "why": "errorTrackingTicketLine emits each line only when notEmpty(value), and the replay line requires notEmpty($session_id)."
+   },
+   {
+    "claim": "Replay is also left out when the recording status is not active, sampled or buffering",
+    "holds": "no",
+    "why": "The condition is empty($recording_status) or has([...]). An empty or missing status is not one of those three values, yet the replay link is still included in that case."
+   }
+  ]
+ },
+ "d-p119423-s3": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The GitHub template defines the stack trace helper in its code (prepends hogErrorTrackingStacktraceFn)",
+    "holds": "yes",
+    "why": "The code string now starts with ${hogErrorTrackingStacktraceFn}, imported from hog-helpers."
+   },
+   {
+    "claim": "Appends the stack trace to the issue body, before the PostHog link",
+    "holds": "yes",
+    "why": "The body becomes description + errorTrackingStacktrace(...) followed by the \\n\\n[View in PostHog] link."
+   },
+   {
+    "claim": "The default title was previously the first exception type and now uses the shared ticket title default",
+    "holds": "yes",
+    "why": "The default changes from '{event.properties.$exception_types[1]}' to ERROR_TRACKING_TICKET_TITLE."
+   },
+   {
+    "claim": "The default description was previously the first exception value and now uses the shared ticket description default",
+    "holds": "yes",
+    "why": "The default changes from '{event.properties.$exception_values[1]}' to ERROR_TRACKING_TICKET_DESCRIPTION."
+   },
+   {
+    "claim": "The new defaults are shared, meaning used by other templates as well",
+    "holds": "not shown",
+    "why": "The constants are imported from a common module, but no other template that uses them appears in this diff."
+   }
+  ]
+ },
+ "d-p119423-s4": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The GitLab template gets the same change as the other destination templates",
+    "holds": "not shown",
+    "why": "Only the GitLab template is shown, so it can't be compared to the other templates."
+   },
+   {
+    "claim": "The stack trace helper is defined in the GitLab template's code",
+    "holds": "yes",
+    "why": "`hogErrorTrackingStacktraceFn` is interpolated at the top of the `code` string (line 16)."
+   },
+   {
+    "claim": "The stack trace is appended to the issue description before the PostHog link",
+    "holds": "yes",
+    "why": "Line 30 inserts `errorTrackingStacktrace(event.properties.$exception_list)` after `inputs.description` and before the `[View in PostHog]` link."
+   },
+   {
+    "claim": "Default title and description inputs switch to shared ticket defaults",
+    "holds": "yes",
+    "why": "The defaults change to `ERROR_TRACKING_TICKET_TITLE` and `ERROR_TRACKING_TICKET_DESCRIPTION`, which are imported from the shared `error-tracking-ticket` module."
+   }
+  ]
+ },
+ "d-p119423-s5": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The Linear destination template defines the stack trace helper",
+    "holds": "yes",
+    "why": "The code string now starts with the interpolated hogErrorTrackingStacktraceFn, so the helper's definition ends up in the template's Hog code."
+   },
+   {
+    "claim": "It builds a description from the input plus the stack trace",
+    "holds": "yes",
+    "why": "Line 31: `let description := concat(inputs.description, errorTrackingStacktrace(event.properties.$exception_list))`."
+   },
+   {
+    "claim": "The combined description is sent to Linear's issue creation call",
+    "holds": "yes",
+    "why": "The issueCreate mutation now uses jsonStringify(description) instead of inputs.description."
+   },
+   {
+    "claim": "Default title and description inputs switch to the shared ticket defaults",
+    "holds": "yes",
+    "why": "The defaults change from inline exception property templates to ERROR_TRACKING_TICKET_TITLE and ERROR_TRACKING_TICKET_DESCRIPTION, imported from the common error-tracking-ticket module."
+   }
+  ]
+ },
+ "d-p119423-s6": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The tests check that a title like 'RangeError: Invalid Date' comes out",
+    "holds": "yes",
+    "why": "The Linear test asserts title \"RangeError: Invalid Date\" and the GitHub test asserts 'RangeError: Invalid Date value: abc' (and 'RangeError'). The GitLab test checks only the description, but taken together the tests do check the title."
+   },
+   {
+    "claim": "The tests check a description with context lines and a code-block stack trace",
+    "holds": "yes",
+    "why": "The GitHub and Linear expected descriptions include '- URL:'-style context lines and a ``` fenced stack trace. GitLab's expected description has the fenced stack trace."
+   },
+   {
+    "claim": "The GitHub test checks that missing lines are left out",
+    "holds": "yes",
+    "why": "The second case supplies only $browser among the context properties and expects '\\n\\n- Browser: Chrome', with no URL, OS or Release lines."
+   },
+   {
+    "claim": "The GitHub test checks that replay is left out when recording is disabled",
+    "holds": "yes",
+    "why": "The second case sets $recording_status: 'disabled' with a $session_id, and the expected description has no Session replay line."
+   },
+   {
+    "claim": "The GitHub test checks that in-app frames list the crash site first",
+    "holds": "yes",
+    "why": "The first case's last frame, src/checkout.ts, appears first in the expected trace, followed by src/main.ts. The non-in-app and unresolved frames are excluded."
+   }
+  ]
+ },
+ "d-p119423-s7": {
+  "round": "round4",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "These are new fixture files",
+    "holds": "yes",
+    "why": "Each file is shown with only an added line 1, so they are new files."
+   },
+   {
+    "claim": "The fixture files hold precompiled Hog bytecode",
+    "holds": "yes",
+    "why": "Each file is a JSON array starting with the \"_H\" header and numeric opcodes, the compiled Hog bytecode format."
+   },
+   {
+    "claim": "The bytecode covers templates (the issue-creation templates)",
+    "holds": "yes",
+    "why": "Three fixtures compile full template logic for Linear, GitLab and GitHub issue creation, each with an errorTrackingStacktrace helper and a fetch call."
+   },
+   {
+    "claim": "The bytecode covers default inputs",
+    "holds": "yes",
+    "why": "Smaller fixtures compile input-style expressions: a constant \"https://gitlab.com\", a title built from exception type/value, and a description listing URL, browser, OS, release and session replay."
+   },
+   {
+    "claim": "These correspond to templates and inputs changed in this PR",
+    "holds": "not shown",
+    "why": "The template source changes aren't included in this step, so it can't be confirmed which templates changed."
+   },
+   {
+    "claim": "The files are generated output, not hand-written logic",
+    "holds": "not shown",
+    "why": "The hash-named files and compiled content suggest generated output, but the generation process isn't shown."
+   }
+  ]
+ },
+ "d-p119423-s8": {
+  "round": "round4",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The block-templates reference now shows the new title and description inputs",
+    "holds": "yes",
+    "why": "Lines 112-113 replace the old title and description values with the new templated expressions."
+   },
+   {
+    "claim": "The reference explains how the new inputs render",
+    "holds": "yes",
+    "why": "Added lines 119-123 describe how the title and description render: one-line title cut at 120 chars, the message plus a Markdown list, lines left out when empty."
+   },
+   {
+    "claim": "The reference notes that the destination code adds the stack trace",
+    "holds": "yes",
+    "why": "Line 121 says the destination code adds up to 10 resolved in-app stack frames, so the inputs do not carry the trace."
+   },
+   {
+    "claim": "The reference notes that spiking events carry no exception properties",
+    "holds": "yes",
+    "why": "Line 124 states `_spiking` events carry no exception properties, so only the message would render."
+   }
+  ]
+ },
+ "d-p128664-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "Error selection now skips branches whose only complaints are root-level wrong-type issues (e.g. the null branch's \"expected null, received array\").",
+    "holds": "yes",
+    "why": "rejectsWholeValueType returns true when every issue is invalid_type with an empty path, and such branches are filtered out of `engaged`."
+   },
+   {
+    "claim": "This skipping happens when another candidate branch has an issue below the root.",
+    "holds": "no",
+    "why": "The trigger is any candidate that isn't purely root-level invalid_type. A branch with only a root-level non-type issue (e.g. too_small at path []) also counts as engaged and causes type-only branches to be skipped. Nothing requires an issue below the root."
+   },
+   {
+    "claim": "If every candidate is a root type rejection, the shortest branch is still chosen as before.",
+    "holds": "yes",
+    "why": "When `engaged` is empty, the loop iterates `candidates` (named or populated, as before) and picks the shortest."
+   },
+   {
+    "claim": "The motivation is nullable fields like the experiment metrics, where the real error is buried in the array branch.",
+    "holds": "yes",
+    "why": "The added comment describes exactly this `union([array(metric), null])` case on experiment metrics."
+   }
+  ]
+ },
+ "d-p128664-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "New tests check that a malformed metrics_secondary array reports the inner path (metrics_secondary.0.metric_type) and not 'expected null'",
+    "holds": "yes",
+    "why": "The first test passes a bad metric_type in metrics_secondary and asserts the message contains 'metrics_secondary.0.metric_type' and not 'expected null'."
+   },
+   {
+    "claim": "New tests check the same for the primary metrics array (e.g. metrics.0.metric_type)",
+    "holds": "yes",
+    "why": "The second test does this for `metrics` and asserts 'metrics.0.metric_type' with no 'expected null'."
+   },
+   {
+    "claim": "Tests check that null is still accepted",
+    "holds": "yes",
+    "why": "'still accepts an explicit null' parses metrics_secondary: null and expects success."
+   },
+   {
+    "claim": "Tests check that a string gives 'expected array'",
+    "holds": "yes",
+    "why": "With metrics_secondary: 'garbage', the test asserts the message contains 'expected array'."
+   },
+   {
+    "claim": "Tests check that a minimal array-or-null schema behaves the same",
+    "holds": "yes",
+    "why": "The last test builds z.union([z.array(...), z.null()]) and asserts the inner path appears and 'expected null' does not."
+   },
+   {
+    "claim": "These tests are for experiment updates",
+    "holds": "yes",
+    "why": "formatFor uses GENERATED_TOOL_MAP['experiment-update']."
+   }
+  ]
+ },
+ "d-p132090-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "This is a test helper used for startup warmup, so warmup now fills each database pool.",
+    "holds": "not shown",
+    "why": "The callers of test_pool_connection aren't in the diff, so the warmup context can't be confirmed. Nothing shown contradicts it."
+   },
+   {
+    "claim": "The helper now acquires max(min_connections, 1) connections instead of one.",
+    "holds": "yes",
+    "why": "`count = pool.options().get_min_connections().max(1)`, replacing the single `pool.acquire()`."
+   },
+   {
+    "claim": "The connections are acquired at once and held together.",
+    "holds": "yes",
+    "why": "`try_join_all` acquires them concurrently and collects them into `conns`, which stays alive for the rest of the function."
+   },
+   {
+    "claim": "A lazy sqlx pool with an idle timeout otherwise doesn't open its minimum connections.",
+    "holds": "yes",
+    "why": "The new doc comment states this rationale. It's about sqlx behavior, but the code shown is consistent with it."
+   },
+   {
+    "claim": "If any acquire fails, the pool is reported unavailable.",
+    "holds": "yes",
+    "why": "`try_join_all` fails on the first error, which is mapped to \"{name} pool unavailable: {e}\"."
+   },
+   {
+    "claim": "The optional SELECT 1 runs on the first connection.",
+    "holds": "yes",
+    "why": "When `!skip_query`, the query executes on `&mut *conns[0]`."
+   }
+  ]
+ },
+ "d-p132090-s2": {
+  "round": "round4",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The futures crate is now a normal dependency using the workspace version",
+    "holds": "yes",
+    "why": "`futures = { workspace = true }` is added among the regular dependencies, alongside envconfig and governor."
+   },
+   {
+    "claim": "Router code uses futures for try_join_all",
+    "holds": "not shown",
+    "why": "No router source code is included in this step, so its use of futures is not visible."
+   },
+   {
+    "claim": "The separately pinned futures 0.3.30 entry in dev-dependencies is removed",
+    "holds": "yes",
+    "why": "`futures = \"0.3.30\"` is removed from the section with test-only entries such as mock-client and the tokio test-util feature."
+   }
+  ]
+ },
+ "d-p132090-s3": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The test pool is configured with min 3 and max 5 connections",
+    "holds": "yes",
+    "why": "Lines 859-860 set min_connections(3) and max_connections(5), replacing max_connections(1)."
+   },
+   {
+    "claim": "The test pool has a 300-second idle timeout",
+    "holds": "yes",
+    "why": "Line 861 sets idle_timeout(Duration::from_secs(300))."
+   },
+   {
+    "claim": "If the check succeeds, the test asserts the pool holds 3 connections",
+    "holds": "yes",
+    "why": "Line 870: Ok(()) => assert_eq!(pool.size(), 3)."
+   },
+   {
+    "claim": "A failed check must mention the pool name",
+    "holds": "not shown",
+    "why": "The Err branch asserts e.contains(\"test_pool\"). The call that would show \"test_pool\" is the pool's name is not in the diff."
+   }
+  ]
+ },
+ "d-g125871-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The modal is moved off the old form system",
+    "holds": "yes",
+    "why": "The Form and BooleanField imports are removed, and useScrapsForm from '@sentry/scraps/form' is used instead."
+   },
+   {
+    "claim": "Saving is now a react-query mutation",
+    "holds": "yes",
+    "why": "useMutation from '@tanstack/react-query' wraps the save logic in mutationFn."
+   },
+   {
+    "claim": "It sends the superuser/staff update",
+    "holds": "yes",
+    "why": "fetchMutation PUTs {isSuperuser, isStaff} to /users/$userId/."
+   },
+   {
+    "claim": "It sends one POST per newly granted permission",
+    "holds": "yes",
+    "why": "addedPerms (selected and available but not currently held) are each mapped to a POST request."
+   },
+   {
+    "claim": "It sends one DELETE per removed permission",
+    "holds": "yes",
+    "why": "removedPerms (current but not selected) are each mapped to a DELETE request."
+   },
+   {
+    "claim": "On success it calls onSubmit and closes the modal",
+    "holds": "yes",
+    "why": "onSuccess calls onSubmit(newUser) and then closeModal()."
+   },
+   {
+    "claim": "On failure it shows 'Unable to update user permissions.'",
+    "holds": "yes",
+    "why": "onError calls addErrorMessage('Unable to update user permissions.')."
+   },
+   {
+    "claim": "The old loading message is dropped",
+    "holds": "yes",
+    "why": "The addLoadingMessage/clearIndicators import is removed, and no loading message is added in the new code."
+   }
+  ]
+ },
+ "d-g125871-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The old BooleanField fields are replaced by switches for superuser, staff and each extra permission",
+    "holds": "yes",
+    "why": "The removed BooleanFields for isSuperuser, isStaff and each permission are replaced by field.Switch and Switch components."
+   },
+   {
+    "claim": "The new switches are Scraps components",
+    "holds": "not shown",
+    "why": "The imports and component origins are not part of the shown hunk."
+   },
+   {
+    "claim": "The label texts are the same as before",
+    "holds": "yes",
+    "why": "The superuser and staff label strings match the old ones, and each permission is still labelled with its name."
+   },
+   {
+    "claim": "A new footer holds a 'Save Changes' submit button",
+    "holds": "yes",
+    "why": "Lines 199-201 add a Footer containing form.SubmitButton with the text 'Save Changes'."
+   },
+   {
+    "claim": "The old form did not render a submit button in this component",
+    "holds": "not shown",
+    "why": "The old code has no explicit button, but whether the old Form component rendered its own submit footer by default depends on Form's implementation, which is not shown."
+   }
+  ]
+ },
+ "d-g126180-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The section renders for cache spans only when the organization has the 'performance-trace-cache-lifecycle' feature",
+    "holds": "yes",
+    "why": "CacheLifecycleSection returns null without the feature, then picks a get or put view based on the cache operation or span op, and returns null otherwise."
+   },
+   {
+    "claim": "A cache.get span shows a timeline of fill, hit or miss, and expiry",
+    "holds": "yes",
+    "why": "CacheReadLifecycleSection renders a 'Cache filled' item, a hit/miss/read outcome item, and an ExpiresItem; the fill and expiry rows depend on the data being present."
+   },
+   {
+    "claim": "It looks up the linked fill span with an extra fetch",
+    "holds": "yes",
+    "why": "useCacheOrigin calls useTraceItemDetails with the link's itemId and traceId, enabled only when a link exists."
+   },
+   {
+    "claim": "'Open origin span' scrolls to the fill span in the trace or navigates to its trace",
+    "holds": "yes",
+    "why": "openOriginSpan calls onTabScrollToNode when the span is found in the current tree. Otherwise it minimizes the drawer and navigates to the trace view link."
+   },
+   {
+    "claim": "A cache.put span shows fill and expiry from its own attributes",
+    "holds": "yes",
+    "why": "CacheWriteLifecycleSection uses only the attributes passed in, for the key, ttl, duration and source path, and shows the expiry row when a ttl is present."
+   },
+   {
+    "claim": "Without a typed link, a single untyped link is treated as the origin",
+    "holds": "yes",
+    "why": "findCacheOriginLink falls back to links[0] when no link has type 'cache_origin' and links.length === 1."
+   }
+  ]
+ },
+ "d-g126180-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Imports the new CacheLifecycleSection component",
+    "holds": "yes",
+    "why": "Line 54 adds the import."
+   },
+   {
+    "claim": "Renders it in the span details drawer after the existing details block and before the AI input/output sections",
+    "holds": "yes",
+    "why": "It is inserted after the component closing at line 373 and before AIIOAlert and AIInputSection."
+   },
+   {
+    "claim": "It is passed the span's attributes, links, trace, tree and scroll callback",
+    "holds": "yes",
+    "why": "Props include attributes, links, traceId, tree and onTabScrollToNode, along with node, location and organization."
+   },
+   {
+    "claim": "It renders nothing without the feature flag or for non-cache spans",
+    "holds": "not shown",
+    "why": "The component's implementation isn't in the diff; no flag or span-type check is visible here."
+   }
+  ]
+ },
+ "d-g126206-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The purpose is to show colored log output instead of stripping the ANSI codes",
+    "holds": "not shown",
+    "why": "The new component renders colors, but the previous stripping behavior and where the component is used are not in the code shown."
+   },
+   {
+    "claim": "A new component parses ANSI escape codes into segments",
+    "holds": "yes",
+    "why": "LogsAnsiHighlight calls parseAnsiSequences on the text and renders one span per token."
+   },
+   {
+    "claim": "Each segment gets color, background, bold, dim, italic, and line decorations",
+    "holds": "yes",
+    "why": "getTokenStyle sets color, backgroundColor, fontWeight, opacity (for dim), fontStyle, and textDecorationLine (underline/line-through/overline) when the token has them."
+   },
+   {
+    "claim": "Colors are blended with theme colors via color-mix",
+    "holds": "yes",
+    "why": "ANSI color names are mapped to theme colors through getNamedColors, then softened with color-mix against currentColor (text) or transparent (background). Loose wording, but true in substance."
+   },
+   {
+    "claim": "Search terms are highlighted inside each segment",
+    "holds": "yes",
+    "why": "Each token's value is wrapped in LogsHighlight with the terms and caseSensitive props."
+   },
+   {
+    "claim": "Text without an escape character renders as before",
+    "holds": "yes",
+    "why": "When hasAnsi returns false, tokens is undefined and the children are rendered through LogsHighlight directly, with no ANSI styling."
+   }
+  ]
+ },
+ "d-g126206-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The log body now renders through the LogsAnsiHighlight component",
+    "holds": "yes",
+    "why": "In the body renderer, LogsHighlight is replaced by LogsAnsiHighlight wrapping attribute_value."
+   },
+   {
+    "claim": "The log template now renders through LogsAnsiHighlight",
+    "holds": "yes",
+    "why": "LogTemplateRenderer wraps string values in <LogsAnsiHighlight>. Non-string values still fall back to basicRendered."
+   },
+   {
+    "claim": "LogsAnsiHighlight receives the raw text including escape codes",
+    "holds": "yes",
+    "why": "stripAnsi(...) is removed in both places, and the values are passed directly as children."
+   },
+   {
+    "claim": "This shows colored log output instead of stripping it",
+    "holds": "not shown",
+    "why": "The stripping is removed, but whether LogsAnsiHighlight actually renders colors depends on its implementation, which is not shown."
+   },
+   {
+    "claim": "LogsAnsiHighlight is a new component",
+    "holds": "not shown",
+    "why": "The diff only adds an import from 'sentry/views/explore/logs/logsAnsiHighlight'. The component's file is not shown."
+   },
+   {
+    "claim": "The body still passes its case-sensitivity setting and highlight terms",
+    "holds": "yes",
+    "why": "caseSensitive={props.extra.caseSensitiveHighlighting} and terms={highlightTerms} are kept on the new component."
+   },
+   {
+    "claim": "The template passes no case-sensitivity or highlight terms",
+    "holds": "yes",
+    "why": "<LogsAnsiHighlight> in LogTemplateRenderer is rendered with no props besides children."
+   },
+   {
+    "claim": "The stripAnsi call and import and the LogsHighlight import are removed from this file",
+    "holds": "yes",
+    "why": "The stripAnsi import and both stripAnsi calls are removed, and LogsHighlight is removed from the styles import."
+   }
+  ]
+ },
+ "d-g126206-s3": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "Tests check that escape codes are removed from the visible text",
+    "holds": "yes",
+    "why": "The first test asserts the container text is exactly 'failed to connect' after rendering input with \\x1B[31m and \\x1B[0m."
+   },
+   {
+    "claim": "Tests check that colored segments get color-mix (blended) text and background colors",
+    "holds": "yes",
+    "why": "The second test asserts both style.color and style.backgroundColor contain 'color-mix(in srgb,'."
+   },
+   {
+    "claim": "Tests check that search terms still get wrapped in a span",
+    "holds": "yes",
+    "why": "The third test passes terms=['connect'] and asserts getByText('connect').tagName is 'SPAN'."
+   },
+   {
+    "claim": "Tests check that 256-color and truecolor codes become exact RGB values",
+    "holds": "no",
+    "why": "The test only checks that style.color contains the RGB string, using toContain rather than equality. This fits the RGB value sitting inside a color-mix blend, so the test does not show the color becoming that exact RGB value."
+   },
+   {
+    "claim": "Tests check that cursor control codes are dropped",
+    "holds": "yes",
+    "why": "The last test renders '\\x1B[2Kdone\\x1B[?25h' and asserts the text content is exactly 'done'."
+   }
+  ]
+ },
+ "d-g126206-s4": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Adds ansi-sequence-parser ^1.1.3 to package.json",
+    "holds": "yes",
+    "why": "Line 152 adds \"ansi-sequence-parser\": \"^1.1.3\"."
+   },
+   {
+    "claim": "Records version 1.1.3 in the pnpm lockfile",
+    "holds": "yes",
+    "why": "The lockfile adds specifier ^1.1.3 with version 1.1.3, plus the package resolution and snapshot entries."
+   },
+   {
+    "claim": "The diff doesn't show the new component's source, so how it uses this package isn't visible",
+    "holds": "yes",
+    "why": "The step only touches package.json and pnpm-lock.yaml. No component source appears, and the explanation doesn't claim any particular usage."
+   }
+  ]
+ },
+ "d-g126499-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": false,
+  "claims": [
+   {
+    "claim": "The hook builds a triangle from the pointer origin to the submenu's nearest edge",
+    "holds": "yes",
+    "why": "start() picks the submenu's left/right or top/bottom edge facing the origin point and stores {origin, edge} as the corridor."
+   },
+   {
+    "claim": "The triangle's origin is the last pointer position",
+    "holds": "not shown",
+    "why": "start() takes an origin argument; what the caller passes is not shown."
+   },
+   {
+    "claim": "While the mouse stays inside the triangle, hover on a neighbouring item is held back",
+    "holds": "yes",
+    "why": "defer() stores the enter callback as pending instead of calling it when the mouse point is inside the triangle."
+   },
+   {
+    "claim": "The held-back hover is released when the mouse leaves the triangle",
+    "holds": "yes",
+    "why": "move() calls release() when the pointer is outside the triangle and not over the submenu; release() calls the pending enter()."
+   },
+   {
+    "claim": "The held-back hover is released on click",
+    "holds": "yes",
+    "why": "pointerdown is registered (capture phase) to release(), which runs the pending enter()."
+   },
+   {
+    "claim": "The held-back hover is released on key press",
+    "holds": "no",
+    "why": "keydown is wired to cancel(), not release(). cancel() clears pending without calling enter(), so the deferred hover is dropped, not applied."
+   },
+   {
+    "claim": "The held-back hover is released after 300 ms",
+    "holds": "yes",
+    "why": "start() sets timeout = setTimeout(release, 300)."
+   },
+   {
+    "claim": "Touch and pen input skip the delay",
+    "holds": "yes",
+    "why": "defer() immediately calls release() and enter() when pointerType !== 'mouse'."
+   }
+  ]
+ },
+ "d-g126499-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Each menu list creates one safety triangle",
+    "holds": "yes",
+    "why": "DropdownMenuList calls useSafetyTriangle() once per render at line 201."
+   },
+   {
+    "claim": "The safety triangle is passed through the dropdown menu context",
+    "holds": "yes",
+    "why": "safetyTriangle is added to the DropdownMenuContextValue type and to the memoized context value, and it is in the dependency array."
+   },
+   {
+    "claim": "Items in the same menu share the triangle via context",
+    "holds": "not shown",
+    "why": "The context value now carries it, but the item code that reads it from the context, and the provider wrapping, are not shown."
+   }
+  ]
+ },
+ "d-g126499-s3": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Menu items now track the last pointer position",
+    "holds": "yes",
+    "why": "`lastPointerPosition` ref is updated with clientX/clientY in both onPointerEnter and onPointerMove."
+   },
+   {
+    "claim": "On mouse leave they start the safety triangle toward the open submenu",
+    "holds": "yes",
+    "why": "onPointerLeave calls `safetyTriangle?.start(lastPointerPosition.current, submenuRef.current)` when pointerType is 'mouse' and `submenuRef.current` is set, which happens only while the submenu is open."
+   },
+   {
+    "claim": "On pointer enter they route hover through the triangle, which may delay it",
+    "holds": "yes",
+    "why": "onPointerEnter wraps the original handler in `enter` and calls `safetyTriangle.defer(event, enter)` when a triangle exists; the comment notes hover may be deferred."
+   },
+   {
+    "claim": "The submenu passes its overlay element to its parent item only while open",
+    "holds": "yes",
+    "why": "submenu.tsx passes `submenuRef={isOpen ? overlayRef : undefined}`, a ref to the overlay element, to the item that triggers it."
+   }
+  ]
+ },
+ "d-g126499-s4": {
+  "round": "round4",
+  "level": "skim",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Tests mock the submenu's position",
+    "holds": "yes",
+    "why": "Both tests spy on the submenu element's getBoundingClientRect and return a fixed DOMRect."
+   },
+   {
+    "claim": "They check that a right or left submenu stays open while the pointer crosses a sibling",
+    "holds": "yes",
+    "why": "it.each(['right','left']) moves the pointer onto the sibling toward the submenu, then asserts the child is still in the document and the sibling is not focused."
+   },
+   {
+    "claim": "The submenu then closes once the pointer goes to the sibling",
+    "holds": "yes",
+    "why": "After visiting the child, the pointer moves back to the sibling at a non-diagonal x. The test then asserts the child is removed and the sibling has focus."
+   },
+   {
+    "claim": "Other cases check the delay is released on moving away, moving outside, timeout, click and touch",
+    "holds": "yes",
+    "why": "A second it.each runs over 'away', 'outside', 'timeout', 'click' and 'touch'. Each case asserts the submenu closes, or that onAction is called and the menu closes."
+   }
+  ]
+ },
+ "d-g126499-s5": {
+  "round": "round4",
+  "level": "cleared",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Adds a docs section about submenu navigation",
+    "holds": "yes",
+    "why": "A new '### Moving into a submenu' heading with explanatory prose is added at lines 160-162."
+   },
+   {
+    "claim": "Adds an interactive demo",
+    "holds": "yes",
+    "why": "SubmenuNavigationDemo is defined and rendered inside Storybook.Demo at lines 207-209."
+   },
+   {
+    "claim": "The demo has a Left/Right direction toggle",
+    "holds": "yes",
+    "why": "A SegmentedControl with Left ('left-start') and Right ('right-start') items sets the position state, which is passed to each submenu."
+   },
+   {
+    "claim": "The demo lets the diagonal-movement behaviour be tried by hand",
+    "holds": "yes",
+    "why": "The prose tells users to move the pointer diagonally from Export, and the Export submenu has five items so that path can be tried."
+   },
+   {
+    "claim": "The same code is shown as a snippet",
+    "holds": "yes",
+    "why": "The jsx code block at lines 211-254 matches the demo function, apart from the 'export' keyword."
+   }
+  ]
+ },
+ "d-g129032-s1": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "The linter config runs git diff against a base commit and gives rules a per-file diff",
+    "holds": "yes",
+    "why": "`diff()` runs `git diff ... diffBase -- path` and is exposed to rules as `context: {diff}`."
+   },
+   {
+    "claim": "The purpose is so rules can tell new problems from existing ones",
+    "holds": "yes",
+    "why": "The code comment and the CAUSED_BY_THIS_CHANGE prompt text both state this purpose."
+   },
+   {
+    "claim": "The diff includes removed lines and no unchanged context lines",
+    "holds": "yes",
+    "why": "It uses `--unified=0`, which omits context lines; a normal diff still shows removed (-) lines."
+   },
+   {
+    "claim": "It follows renames",
+    "holds": "yes",
+    "why": "`renamedFrom` maps new paths to old paths using `--find-renames`, and the diff passes both paths."
+   },
+   {
+    "claim": "It returns 'No diff available.' when there is no base, no output, git fails, or the file is new",
+    "holds": "yes",
+    "why": "It returns NO_DIFF when `!diffBase`, when stdout is empty, when the output matches `/^new file mode/m`, and in the catch block."
+   },
+   {
+    "claim": "The workflow sets the base to HEAD^1",
+    "holds": "yes",
+    "why": "The workflow sets `DECISION_MODEL_LINT_BASE: HEAD^1`."
+   }
+  ]
+ },
+ "d-g129032-s2": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Adds four API rules with severity 'warn'",
+    "holds": "yes",
+    "why": "Four new rules are added, and each one's flagged value (INTRODUCED or TRUE) has severity: 'warn'."
+   },
+   {
+    "claim": "The rules cover unpaginated growing lists, list fields that replace a whole set of members, numeric IDs returned as integers, and stricter input on existing endpoints",
+    "holds": "yes",
+    "why": "These match returnsUnpaginatedList, replacesMembershipWithList, returnsNumericIdAsInteger and makesExistingInputStricter."
+   },
+   {
+    "claim": "Each rule uses the diff to separate problems this change adds from ones already there",
+    "holds": "yes",
+    "why": "The first three rules have INTRODUCED and PREEXISTING values that depend on added and removed lines in the diff. The fourth compares - and + lines and treats a class or def on an added line as new, so it only flags stricter input this change introduces."
+   },
+   {
+    "claim": "The comment says the rules are temporary until deterministic checks exist",
+    "holds": "yes",
+    "why": "The comment calls them a temporary, warn-only safety net while deterministic checks are built, to be removed once each check is enforced."
+   }
+  ]
+ },
+ "d-g129032-s3": {
+  "round": "round4",
+  "level": "verify",
+  "accurate": true,
+  "claims": [
+   {
+    "claim": "Adds a security rule with severity 'warn'",
+    "holds": "yes",
+    "why": "New rule looksUpObjectWithoutOrgScope is added. Its TRUE value has severity: 'warn', and its report text warns about cross-organization data access."
+   },
+   {
+    "claim": "The rule flags code fetching an object by a request-supplied ID without filtering by the caller's organization or project, or checking access afterwards",
+    "holds": "yes",
+    "why": "The prompt and the TRUE description both describe exactly this, and they exclude lookups that are scoped or access-checked afterwards."
+   },
+   {
+    "claim": "Its comment says it is temporary until a deterministic check is built",
+    "holds": "yes",
+    "why": "Line 503 reads: 'A temporary, warn only safety net while a deterministic check for unscoped lookups is built.'"
+   },
+   {
+    "claim": "The rule does not use the diff",
+    "holds": "not shown",
+    "why": "The rule sets no diff-related option. Whether it uses the diff depends on default behavior defined outside the shown code."
    }
   ]
  }

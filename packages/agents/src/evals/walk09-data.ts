@@ -43,14 +43,16 @@ function lines(text: string): { start: number; lines: Line[] } {
   return { start: Number(m?.[2] ?? 0), lines: out };
 }
 
-const round2 = process.argv[3] === "b";
-const sample = JSON.parse(readFileSync(join(ROOT, `research/studies/09-walkthrough/${round2 ? "sample-b" : "sample"}.json`), "utf8")) as string[];
+const round4 = process.argv[3] === "d"; // Guide v4 on a fresh 15, with the product's second pass
+const round3 = process.argv[3] === "c" || round4; // Guide v3 on round 2's PRs, with the product's second pass
+const round2 = process.argv[3] === "b" || round3;
+const sample = JSON.parse(readFileSync(join(ROOT, `research/studies/09-walkthrough/${round4 ? "sample-d" : round2 ? "sample-b" : "sample"}.json`), "utf8")) as string[];
 const rest = round2 ? [] : (db.prepare("SELECT id FROM sk_prs WHERE split = 'test' ORDER BY id").all() as { id: string }[]).map((r) => r.id).filter((id) => !sample.includes(id));
 const out = [];
 // The 15 sampled PRs: every step is rated. The other 90: only their spots outside the Briefer's places.
 for (const id of [...sample, ...rest]) {
   const rate = sample.includes(id);
-  const system = round2 ? "walk09b" : rate ? "walk09" : "walk09-rest";
+  const system = round4 ? "walk09d" : round3 ? "walk09c" : round2 ? "walk09b" : rate ? "walk09" : "walk09-rest";
   const [repo, num] = id.split("#") as [string, string];
   const title = execFileSync("gh", ["api", `repos/${repo}/pulls/${num}`, "-q", ".title"], { encoding: "utf8" }).trim();
   const rows = db.prepare("SELECT n, path, new_start, new_len, added, deleted, text FROM sk_hunks WHERE pr = ? ORDER BY n").all(id) as
@@ -59,6 +61,11 @@ for (const id of [...sample, ...rest]) {
   const guide = read<{ steps?: { title: string; explain: string; hunks: number[] }[] }>(system, id);
   const skips = read<{ skip?: Skip[] }>("triage-v1-test", id)?.skip ?? null;
   const places = read<{ places?: { file: string; lines: string }[] }>("brief-skip-test", id)?.places ?? [];
+  if (round3 && guide?.steps) {
+    // The product's second pass: steps for what the first answer left out, appended.
+    const more = read<{ steps?: { title: string; explain: string; hunks: number[] }[] }>(`${system}-left`, id)?.steps ?? [];
+    guide.steps = [...guide.steps, ...more];
+  }
   if (!guide?.steps?.length) {
     out.push({ id, title, url: `https://github.com/${repo}/pull/${num}`, rate, failed: true, steps: [], points: [] });
     continue;
@@ -75,7 +82,7 @@ for (const id of [...sample, ...rest]) {
   const byHunk = new Map<number, number>();
   kept.forEach((s, i) => s.hunks.forEach((h) => byHunk.set(h, i)));
   // Grafana and getsentry both start with g; their PR numbers don't collide here, and round 2 has its own prefix.
-  const short = `${round2 ? "b-" : ""}${repo.split("/")[0]!.slice(0, 1).toLowerCase()}${num}`;
+  const short = `${round4 ? "d-" : round3 ? "c-" : round2 ? "b-" : ""}${repo.split("/")[0]!.slice(0, 1).toLowerCase()}${num}`;
   const stepsOut = walk.map((w, i) => ({
     key: `${short}-s${i + 1}`, n: i + 1, title: w.title, explain: w.explain, level: w.level,
     hunks: kept[i]!.hunks.map((h) => rows.find((r) => r.n === h)!).map((r) => ({ path: r.path, ...lines(r.text) })),

@@ -111,3 +111,24 @@ he can make reliably (his words). So:
   judge. Bar unchanged: at least 9 in 10, for v2. Reported as "checked by a
   model", not as a human rating. Its verdicts on round 1 are also compared
   with round 1's ratings, as a rough check on the checker.
+
+## Round 3 and 4: fixing what read unclear (written 28 Nov 2026, before v4's results)
+
+**Round 3 (v3, on round 2's PRs, so tuning data):** v3 added plain words
+with jargon explained, a why sentence, tests described by what they check,
+and a second pass for hunks the Guide leaves ungrouped. The accuracy
+checker found 55 of 62 steps accurate (v2: 54 of 54); 5 of the 7 failures
+were test steps summarising past what the tests show. Nahuel was shown
+before-and-after text for his 7 unclear steps, and Claude gave its own read
+before he answered, so any judgment he gives on those pairs isn't
+independent and is reported that way.
+
+**Round 4 (v4, a fresh 15):** v4 keeps v3's plain words, the why and the
+second pass, and describes tests only by assertions shown in the diff,
+never summing up the rest with "only", and quotes exact values and rules.
+It runs on 15 test PRs not used before (not in rounds 1–2's samples, none
+shown on round 1's page), 5 per repo at random (seed `20261128d-<repo>`),
+in `sample-d.json`. Accuracy is checked by the same model checker. **Bar:
+at least 9 in 10 steps accurate.** If v4 meets it, it becomes the product's
+Guide; if not, the product keeps v2 plus the second pass. Clarity isn't
+re-rated in this round.
