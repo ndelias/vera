@@ -65,12 +65,39 @@ async function requests(job: string, model: string, from?: string): Promise<Req[
     }
     return out;
   }
-  if (job === "judge09") {
-    // Study 09: the accuracy checker on every rated step of both rounds (Guide v1 and v2).
+  if (job === "judge09" || job === "judge09c" || job === "judge09d") {
+    // Study 09: the accuracy checker on every rated step of both rounds (Guide v1 and v2),
+    // or (judge09c) on Guide v3's steps for round 2's PRs.
     const out: Req[] = [];
-    for (const round of ["round1", "round2"]) {
+    for (const round of job === "judge09c" ? ["round3"] : job === "judge09d" ? ["round4"] : ["round1", "round2"]) {
       const prs = JSON.parse(readFileSync(join(DATA, "walk09", `${round}.json`), "utf8")) as { rate: boolean; steps: { key: string; title: string; explain: string; hunks: { path: string; lines: Line[] }[] }[] }[];
       for (const p of prs) if (p.rate) for (const st of p.steps) out.push({ custom_id: cid(st.key), params: judgeRequest(model, st) });
+    }
+    return out;
+  }
+  if (/^walk09[cd](-left)?$/.test(job)) {
+    // Guide v3 on round 2's 15 PRs (walk09c) or v4 on a fresh 15 (walk09d), then a second pass
+    // on the hunks it left out (…-left, from the first run's answers), as the product does.
+    const d = job.startsWith("walk09d");
+    const version = d ? "v4" : "v3";
+    const sample = JSON.parse(readFileSync(join(ROOT, `research/studies/09-walkthrough/${d ? "sample-d" : "sample-b"}.json`), "utf8")) as string[];
+    const hunks = db.prepare("SELECT n, path, text FROM sk_hunks WHERE pr = ? ORDER BY n");
+    const first = job.endsWith("-left") ? saved<{ steps?: { title: string; hunks: number[] }[] } | null>(job.replace("-left", "")) : null;
+    const out: Req[] = [];
+    for (const id of sample) {
+      const [repo, n] = id.split("#") as [string, string];
+      const hs = (hunks.all(id) as { n: number; path: string; text: string }[]).map((h): Hunk => ({ id: h.n, path: h.path, text: h.text }));
+      if (!first) {
+        const title = execFileSync("gh", ["api", `repos/${repo}/pulls/${n}`, "-q", ".title"], { encoding: "utf8" }).trim();
+        out.push({ custom_id: cid(id), params: guideRequest(model, title, hs, version) });
+        continue;
+      }
+      const prev = first.get(cid(id))?.steps ?? [];
+      const took = new Set(prev.flatMap((x) => x.hunks ?? []));
+      const left = hs.filter((h) => !took.has(h.id));
+      if (!prev.length || !left.length) continue;
+      const title = execFileSync("gh", ["api", `repos/${repo}/pulls/${n}`, "-q", ".title"], { encoding: "utf8" }).trim();
+      out.push({ custom_id: cid(id), params: guideRequest(model, title, left, version, prev.map((x) => x.title)) });
     }
     return out;
   }

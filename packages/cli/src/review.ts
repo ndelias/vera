@@ -10,7 +10,7 @@ import { parseVisibility, visibilityRequest, type Visibility } from "@vera/agent
 import { briefRequest, parseBrief, type Brief } from "@vera/agents/briefer";
 import { examRequest, parseJson, type Exam, type Question } from "@vera/agents/examiner";
 import { fileHunks, parseAbout, parseTriage, triageRequest, type FileHunk, type Skip } from "@vera/agents/triage";
-import { guideRequest, parseGuide, type Step } from "@vera/agents/guide";
+import { guideRequest, OTHER, parseGuideParts, type Step } from "@vera/agents/guide";
 import { areasFor, ConfigError, fromCodeowners, fromVeraYml, matches, route, type Ownership, type Plan } from "@vera/rules";
 import { client as github, parsePullUrl, type Pull } from "@vera/tools/github";
 
@@ -131,7 +131,7 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
     // The agents don't depend on each other, so they run at once.
     const hunks = opts.verify ? fileHunks(pull.files.map((f) => ({ path: f.path, patch: f.patch ?? null }))) : [];
     const ids = new Set(hunks.map((h) => h.id));
-    const [areas, design, brief, skips, steps] = await Promise.all([
+    const [areas, design, brief, skips, walk] = await Promise.all([
       call("mapper", "which areas this change touches", mapperRequest(opts.model, directory(ownership, paths), change, "cli"), parseMapper),
       call("visibility", "does this change make a design decision?", visibilityRequest(opts.model, change, "v2"), parseVisibility),
       call("briefer", "where an engineer should look first", briefRequest(opts.model, change, "engineer", "v2"), parseBrief),
@@ -143,9 +143,19 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
           })
         : Promise.resolve(null),
       opts.verify && hunks.length
-        ? call("guide", "the walkthrough: every change in steps, in reading order", guideRequest(opts.model, pull.title, hunks, "v2"), (m) => parseGuide(m, hunks.map((h) => h.id)))
+        ? call("guide", "the walkthrough: every change in steps, in reading order", guideRequest(opts.model, pull.title, hunks), (m) => parseGuideParts(m, hunks.map((h) => h.id)))
         : Promise.resolve(null),
     ]);
+    // Parts the Guide left ungrouped get one more pass of their own, so "Other changes" (which
+    // explains nothing) only holds what's still left after that (study 09, round 2).
+    let steps: Step[] | null = walk?.steps ?? null;
+    if (walk && steps && walk.left.length) {
+      const left = hunks.filter((h) => walk.left.includes(h.id));
+      const more = await call("guide", "the parts the walkthrough left out", guideRequest(opts.model, pull.title, left, "v3", steps.map((x) => x.title)), (m) => parseGuideParts(m, walk.left));
+      steps = [...steps, ...(more?.steps ?? [])];
+      const still = more ? more.left : walk.left;
+      if (still.length) steps.push({ ...OTHER, hunks: still });
+    }
 
     const plan = route(ownership, paths, (areas?.teams ?? []).map((t) => ({ area: t.team, confidence: t.confidence, reason: t.reason })),
       design ? { decision: design.visible, confidence: design.confidence, what: design.what } : null);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type Anthropic from "@anthropic-ai/sdk";
-import { guideRequest, parseGuide } from "../src/guide.ts";
+import { guideRequest, parseGuide, parseGuideParts } from "../src/guide.ts";
 
 const reply = (text: string, stop: Anthropic.Message["stop_reason"] = "end_turn") =>
   ({ stop_reason: stop, content: [{ type: "text", text }] }) as unknown as Anthropic.Message;
@@ -24,4 +24,26 @@ test("an unusable answer gives no walkthrough", () => {
   assert.equal(parseGuide(reply("{", "max_tokens"), [0]), null);
   assert.equal(parseGuide(reply(JSON.stringify({ steps: [] })), [0]), null);
   assert.equal(parseGuide(reply("not json"), [0]), null);
+});
+
+test("v3 is the product's Guide, and asks for plain words, the why, and what tests check", () => {
+  const sys = (r: ReturnType<typeof guideRequest>) => (r.system as { text: string }[])[0]!.text;
+  const v3 = sys(guideRequest("m", "t", [{ id: 0, path: "a", text: "@@ -1 +1 @@" }]));
+  assert.match(v3, /Say why\./);
+  assert.match(v3, /a 401 \(not signed in\)/);
+  assert.match(v3, /Don't list test names/);
+  assert.ok(!v3.includes("not \"makes the state persist\""), "v2's test rule is replaced, not repeated");
+  assert.ok(!sys(guideRequest("m", "t", [], "v2")).includes("Say why."), "v2 stays as it was rated");
+});
+
+test("asked again for what it left out, the Guide sees the steps it already wrote", () => {
+  const r = guideRequest("m", "Coupons", [{ id: 4, path: "b.ts", text: "@@ -1 +1 @@" }], "v3", ["Applies the coupon", "Tests it"]);
+  assert.match(String(r.messages[0]!.content), /^The walkthrough already has these steps: 1\. Applies the coupon; 2\. Tests it\. Group and explain only the hunks below/);
+  assert.match(String(r.messages[0]!.content), /\[h4\]/);
+});
+
+test("the parts it left out come back separately, for a second pass", () => {
+  const parts = parseGuideParts(reply(JSON.stringify({ steps: [{ title: "Applies the coupon", explain: "x", hunks: [0] }] })), [0, 1, 2]);
+  assert.deepEqual(parts?.left, [1, 2]);
+  assert.deepEqual(parts?.steps.map((s) => s.title), ["Applies the coupon"]);
 });
