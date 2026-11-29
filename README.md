@@ -123,6 +123,11 @@ jobs:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
+   **Upgrading from v0.8.0 or earlier?** Those versions' instructions
+   didn't have the `pull_request_review_comment` trigger, which brings
+   replies in Vera's threads to it. Add it under `on:` and as the last line
+   of the job's `if:`, as above. Without it, Vera never answers questions
+   asked in a thread, and a ✓ only counts at the next push or review.
 3. Optionally pin the exact commit instead of the tag, so what runs with
    your key can't change under you. Each release's notes give its commit.
 4. Optionally add a `.vera.yml` naming your areas and people (see
