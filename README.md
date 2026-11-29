@@ -48,6 +48,9 @@ that can write to the repo).
 
 ## Use it on your repo: the GitHub Action
 
+**Setting it up for the first time? [`SETUP.md`](SETUP.md) does it in
+5 minutes,** without Slack. What follows is the full reference.
+
 Vera can review every pull request on your repo and keep one comment up to
 date on each, with a **Vera: sign-off** check showing who has signed off. It
 reads the PR through GitHub's API and never runs its code.
@@ -115,14 +118,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.8.0
+      - uses: ndelias/vera@v0.9.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
 3. Optionally pin the exact commit instead of the tag, so what runs with
-   your key can't change under you:
-   `ndelias/vera@a71f9f6d5c6f721bb1e5d5b769df86a3e9e15bc3 # v0.8.0`.
+   your key can't change under you. Each release's notes give its commit.
 4. Optionally add a `.vera.yml` naming your areas and people (see
    [`examples/vera.yml`](examples/vera.yml)); without it Vera uses CODEOWNERS.
 5. Optionally, have Vera post under your team's own name and logo instead
