@@ -36,7 +36,7 @@ export function route(o: Ownership, paths: string[], areas: AreaGuess[], design:
     else notes.push(`${why.replace(/\.$/, "")}. No lead is declared to ask.`);
   };
 
-  if (o.source === "none") notes.push("No .vera.yml or CODEOWNERS: Vera can name the areas but not the people.");
+  if (o.source === "none") notes.push("No .vera.yml or CODEOWNERS, so nobody is asked to sign off. To be asked, add a .vera.yml naming your reviewers: https://github.com/ndelias/vera/blob/main/SETUP.md#3-say-who-reviews-1-minute-optional");
   const sure = areas.filter((a) => a.confidence === "high" && o.areas.some((x) => x.name === a.area));
   const top = areas[0];
 

@@ -6,7 +6,7 @@
 //   Updates the sign-off check from the PR's approvals and `/vera sign-off` comments. Its only
 //   model calls grade answers to the understanding check, once each (needs ANTHROPIC_API_KEY).
 //
-// review needs ANTHROPIC_API_KEY (your own key; a review costs about 15 cents, up to about 50 on big pull requests).
+// review needs ANTHROPIC_API_KEY (your own key; a review costs a few cents to about 50, depending on size).
 // GITHUB_TOKEN is optional for reading and raises GitHub's limit from 60 requests an hour;
 // posting the comment and the check needs one that can write to the repo.
 

@@ -60,6 +60,12 @@ test("when Triage gives no answer, nothing is cleared and the headline says so",
   assert.ok(!md.includes("Cleared by Vera"));
 });
 
+test("with nothing cleared, the headline gives the spots' share of the change, not 0 cleared", () => {
+  const md = toMarkdown({ ...base, triage: { hunks, skips: [] } }, SEAL);
+  assert.match(md, /^\*\*Verify 1 spot\*\* \(3 of 11 changed lines\)$/m);
+  assert.ok(!md.includes("0 of 11"));
+});
+
 test("the comment: Vera's header, the headline, what it does, the engineer's spots, then Also changed and Cleared", () => {
   const md = toMarkdown({ ...base, triage: { hunks, skips, about: "Adds coupons to the cart. Totals can't go below zero." } }, SEAL);
   assert.match(md, /^<picture>.*vera-lockup\.png" height="26" alt="Vera"><\/picture>$/m);

@@ -25,8 +25,8 @@ that chose the problem is in `research/findings/08-decision.md`.
 
 Reviews one GitHub pull request: what it does, who should be asked, the
 spots an engineer should verify, and a walkthrough of every change. Runs on
-your own Anthropic API key (about 15 cents a review on Claude Sonnet 5.5;
-big PRs cost more, up to about 50 cents on Vera's own): the PR's title, file list and diff go to
+your own Anthropic API key (a few cents to about 50 cents a review on Claude Sonnet 5.5,
+depending on the PR's size): the PR's title, file list and diff go to
 Anthropic's API under that key, and the PR is read from GitHub. Nothing is
 sent anywhere else.
 

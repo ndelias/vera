@@ -12,7 +12,7 @@ branding:
 
 inputs:
   anthropic-api-key:
-    description: Your Anthropic API key (store it as a repository secret). A review costs about 15 cents on Claude Sonnet 5.5; big pull requests cost more, up to about 50 cents.
+    description: Your Anthropic API key (store it as a repository secret). A review costs a few cents to about 50 cents on Claude Sonnet 5.5, depending on the pull request's size.
     required: false
   github-token:
     description: Token used to read the PR and post the comment, threads and check. The default works when the job has pull-requests and checks write permission. A GitHub App's token (actions/create-github-app-token) makes Vera post under that app's name and logo; see the README.
