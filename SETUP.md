@@ -10,7 +10,8 @@ have to read. It posts one comment with:
   closely), Skim, or Cleared (safe to skip, with the reason).
 
 It never approves, blocks, or runs your code. You need a GitHub repo you can
-change settings on, and an Anthropic API key. No Slack, no server.
+change settings on, and an Anthropic API key. Slack is optional, and
+the basic setup needs no server.
 
 ## 1. Add your Anthropic key (1 minute)
 
@@ -98,6 +99,67 @@ comment appears, with a **Vera: sign-off** check.
   commenting `/vera sign-off`, still works too.
 - **The check** turns green when everyone asked has signed off. Until then
   it's grey, not red: it never blocks merging.
+
+## Optional: get it in Slack (about 10 minutes)
+
+Each person Vera asks gets their part of the review as a Slack message:
+their spots, each linked to its thread, and how many steps the walkthrough
+has to verify, skim, or skip. It's updated as people push and sign off. You need to be able to add apps to
+your Slack workspace, and step 3's `.vera.yml`, since Slack IDs go there.
+
+1. **Make the app.** Go to [api.slack.com/apps](https://api.slack.com/apps)
+   → **Create New App** → **From a manifest** → pick your workspace → paste
+   this → **Create** → **Install to Workspace** → **Allow**:
+
+   ```yaml
+   display_information:
+     name: Vera
+     description: Your part of each code review, sent to you.
+     background_color: "#0b0b0b"
+   features:
+     app_home:
+       home_tab_enabled: false
+       messages_tab_enabled: true
+       messages_tab_read_only_enabled: true
+     bot_user:
+       display_name: Vera
+       always_online: true
+   oauth_config:
+     scopes:
+       bot:
+         - chat:write
+   settings:
+     org_deploy_enabled: false
+     socket_mode_enabled: false
+     token_rotation_enabled: false
+   ```
+
+2. **Copy its token.** In the app's settings: **OAuth & Permissions** → copy
+   the **Bot User OAuth Token** (it starts with `xoxb-`). In your repo, add
+   it as a secret named `SLACK_BOT_TOKEN`, the same way as step 1.
+3. **Give it to Vera.** In `.github/workflows/vera.yml`, add one line under
+   `anthropic-api-key`, lined up with it:
+
+   ```yaml
+             slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
+   ```
+
+4. **Say who's who.** For each person in `.vera.yml`: in Slack, open their
+   profile → **⋮** → **Copy member ID**, and add it to their line:
+
+   ```yaml
+     - { handle: "@ana", role: engineer, areas: [App], slack: U0123ABCD }
+   ```
+
+   Merge this before opening the pull request you want messaged: Vera reads
+   `.vera.yml` from the branch a pull request merges into.
+
+People without a `slack` ID still get everything on the pull request.
+
+**Answering from Slack** (✓, ask, or suggest a change with buttons, and
+asking Vera questions in chat) needs Vera's small server and a GitHub App
+for it to post as: about 30 minutes more, in
+[`apps/slack/README.md`](apps/slack/README.md#replies-the-server).
 
 ## Good to know
 
