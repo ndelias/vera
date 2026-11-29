@@ -1,15 +1,16 @@
 # Vera
 
-An agent that speeds up code review for teams shipping AI-written code.
+An agent that shrinks what reviewers have to read, for teams shipping
+AI-written code.
 Live at https://vera-agent.vercel.app. The research chose the problem,
 not the other way round. "Blast Radius" was
 the working name for the original idea, which the data ruled out.
 
-Status: installable as a GitHub Action (v0.8.0), with understanding checks
-for engineers, and an optional Slack app: each person gets their part as a
-message, can ask Vera about the change, and can sign off there. Signing off
-in Slack is new and still being tried on Vera's own pull requests; the
-order from here is in [`BUILD-PLAN.md`](BUILD-PLAN.md). The research
+Status: installable as a GitHub Action. On each pull request Vera marks the
+few spots that need a person, as threads on their lines, and walks through
+every change in steps. An optional Slack app sends each person their part,
+with the same three answers as buttons. Being tried by a few teams before
+it's announced; the order from here is in [`BUILD-PLAN.md`](BUILD-PLAN.md). The research
 that chose the problem is in `research/findings/08-decision.md`.
 
 - `research/PLAN.md`: the claims we're testing, the data sources, the methods
@@ -22,10 +23,10 @@ that chose the problem is in `research/findings/08-decision.md`.
 
 ## Try it: `vera review`
 
-Reviews one GitHub pull request: which areas it touches, whether it makes a
-design decision, who should be asked, and where an engineer should look
-first. Runs on your own Anthropic API key (about 2–4 cents a review on Claude
-Sonnet 5.5, more on big PRs): the PR's title, file list and diff go to
+Reviews one GitHub pull request: what it does, who should be asked, the
+spots an engineer should verify, and a walkthrough of every change. Runs on
+your own Anthropic API key (about 15 cents a review on Claude Sonnet 5.5;
+big PRs cost more, up to about 50 cents on Vera's own): the PR's title, file list and diff go to
 Anthropic's API under that key, and the PR is read from GitHub. Nothing is
 sent anywhere else.
 
@@ -51,19 +52,27 @@ Vera can review every pull request on your repo and keep one comment up to
 date on each, with a **Vera: sign-off** check showing who has signed off. It
 reads the PR through GitHub's API and never runs its code.
 
-The comment has a sentence on what the change does, a flag when it looks
-AI-written, then one block per person asked:
+The comment has three parts:
 
-- **Their roles,** and whether each is signed off yet, updated as people
-  sign off.
-- **Where to look:** for engineers, the 3–5 places that most need a
-  person's judgment, each marked by risk and linked to its lines; for
-  designers, the design call; for docs people, the changed docs.
-- **Before you sign off:** questions for the engineer, when the change is
-  likely AI-written or has a high-risk place.
+- **What this change does,** in plain words.
+- **Verify:** the 3–5 spots that most need a person's judgment, each
+  posted as a thread on its lines. Reply ✓ when you've checked it, ask a
+  question and Vera answers (or asks the author), or suggest a change with
+  GitHub's suggestion button. ✓ on all of yours signs you off as engineer.
+  Designers get the design call, docs people the changed docs.
+- **Walkthrough:** every change, grouped into steps in reading order, each
+  with a short explanation and marked Verify (look closely), Skim, or
+  Cleared (safe to skip, with the reason).
 
-**How Vera decided** is folded away below: the areas, the design call, and
-the cost.
+Who's asked and who has signed off sits above them, updated as people sign
+off. **How Vera decided** is folded away below: the areas, the design call,
+and the cost. Measured on 105 real pull requests, the spots and the
+walkthrough together point to about 96% of what reviewers there caught, and
+the walkthrough's explanations are at least 9 in 10 accurate, checked by a
+model (`research/findings/12-skip.md`, `13-walkthrough.md`).
+
+Before v0.9 this flow was opt-in. To keep the earlier one (understanding
+questions answered where you sign off), give Vera `verify: false`.
 
 **In Slack (optional):** with a Slack app's token, each person also gets
 their part as a Slack message, kept up to date. With the small server in
@@ -150,15 +159,11 @@ Everyone Vera asks has to sign off, one way or the other:
   (GitHub won't let you approve those). Name a role to sign off for just
   that one: `/vera sign-off design`. Vera reacts 👍 when it counted, 😕
   when you weren't asked for that role.
-- **Press Sign off in Vera's Slack message**, when your team has set that
-  up. Vera posts your sign-off and answers on the pull request for you.
-- **Answer the spots on the code** (preview, with `verify: true`). Vera
-  posts each spot to verify as a thread on its lines. Reply ✓ when you've
-  checked it, ask a question and Vera answers (or asks the author), or
-  suggest the change with GitHub's suggestion button so the author can
-  apply it. ✓ on all of yours signs you off as engineer. What else changed
-  and what Vera cleared, with a reason each, are folded away in Vera's
-  comment.
+- **Answer the spots on the code.** ✓ on every spot Vera posted for you
+  signs you off as engineer.
+- **Press the buttons in Vera's Slack message**, when your team has set
+  that up: ✓, ask, or suggest a change, for each spot. Vera posts them on
+  the pull request for you.
 
 Requesting changes takes your sign-off back.
 
@@ -170,9 +175,9 @@ Changing the key resets sign-off on open pull requests until their next
 push. A sign-off or a spot answer from Slack counts only when it comes from
 the Slack conversation Vera messaged that person in.
 
-### Understanding checks
+### Understanding checks (with `verify: false`)
 
-When a change is likely AI-written, or its brief marks a place high risk,
+In the earlier flow, when a change is likely AI-written, or its brief marks a place high risk,
 Vera adds 1–3 questions for the engineer to its comment: questions only
 someone who read the change could answer. Answer them where you sign off,
 in your approval's text or under `/vera sign-off`, numbered:
