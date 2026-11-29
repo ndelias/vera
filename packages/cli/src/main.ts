@@ -6,7 +6,7 @@
 //   Updates the sign-off check from the PR's approvals and `/vera sign-off` comments. Its only
 //   model calls grade answers to the understanding check, once each (needs ANTHROPIC_API_KEY).
 //
-// review needs ANTHROPIC_API_KEY (your own key; a review costs about 2-4 cents).
+// review needs ANTHROPIC_API_KEY (your own key; a review costs about 15 cents, up to about 50 on big pull requests).
 // GITHUB_TOKEN is optional for reading and raises GitHub's limit from 60 requests an hour;
 // posting the comment and the check needs one that can write to the repo.
 
@@ -250,7 +250,7 @@ if (configPath) {
 try {
   // Verify spots, the walkthrough and Cleared: the default since v0.9 (studies 08 and 09
   // passed). --no-verify, or the Action's verify: false, keeps the earlier flow with questions.
-  const verify = !args.includes("--no-verify") && process.env.VERA_VERIFY !== "false";
+  const verify = !args.includes("--no-verify") && !/^(false|no|off|0)$/i.test((process.env.VERA_VERIFY ?? "").trim());
   const r = await review(args[1], { apiKey, model: flag("--model", "claude-sonnet-5-5"), ...(githubToken ? { githubToken } : {}), ...(config !== undefined ? { config } : {}), verify });
   mkdirSync(out, { recursive: true });
   const path = join(out, `${r.trace.events[0]?.type === "run.start" ? r.trace.events[0].runId : Date.now()}.jsonl`);

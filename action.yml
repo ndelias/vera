@@ -25,7 +25,7 @@ inputs:
     description: Optional. The name (slug) of your GitHub App for Vera's Slack server, e.g. vera-slack. With it, Slack messages get a Sign off button, and sign-offs that app posts from Slack count for the person who signed off. See apps/slack/README.md.
     required: false
   verify:
-    description: "On by default. Vera's comment leads with the spots to verify, each posted as a thread on its lines: reviewers answer ✓, ask a question Vera answers, or suggest a change for the author, and ✓ on all of yours signs you off as engineer. Below them, a walkthrough of every change in steps, each marked Verify, Skim or Cleared. Needs pull_request_review_comment in the workflow's triggers (see the README). 'false' keeps the earlier flow: understanding questions answered where you sign off."
+    description: "On by default. Vera's comment leads with the spots to verify, each posted as a thread on its lines: reviewers answer ✓, ask a question Vera answers, or suggest a change for the author, and ✓ on all of yours signs you off as engineer. Below them, a walkthrough of every change in steps, each marked Verify, Skim or Cleared. Needs pull_request_review_comment in the workflow's triggers (see the README). 'false' (or 'no', 'off') keeps the earlier flow: understanding questions answered where you sign off."
     required: false
     default: "true"
   model:
