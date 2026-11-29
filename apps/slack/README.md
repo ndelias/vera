@@ -102,8 +102,9 @@ on GitHub: Vera grades the answers, updates the check and the comment, and
 updates the Slack message. Their answers are visible on the pull request,
 as they would be in an approval.
 
-With the Action's `verify: true` (a preview), the message lists the
-person's spots to verify instead, each with three buttons. **Verified**
+By default (since v0.9) the message also lists the person's spots to
+verify, each with three buttons. (Vera's questions in the Sign off form
+come only with the Action's `verify: false`.) **Verified**
 posts ✓ in the spot's thread on the pull request. **Explain this** opens a
 box for a question; Vera answers in Slack and copies the question and its
 answer into the thread, asking the author there when only they can tell.

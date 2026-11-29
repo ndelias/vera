@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// vera review <pull request URL> [--config .vera.yml] [--markdown | --comment] [--model claude-sonnet-5-5] [--out .vera/runs]
+// vera review <pull request URL> [--config .vera.yml] [--markdown | --comment] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
 //   --markdown prints the review as a GitHub comment; --comment posts it (or updates Vera's earlier
 //   one) and the "Vera: sign-off" check.
 // vera sign-off <pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]
@@ -27,7 +27,7 @@ import { gradeRequest, parseJson, type Grade } from "@vera/agents/examiner";
 import { counts, parseSignoff, signoff, slackIds, type Signoff } from "@vera/rules";
 import { client as github, parsePullUrl, type Comment, type LineComment, type PullRef, type PullReview } from "@vera/tools/github";
 
-const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment] [--model claude-sonnet-5-5] [--out .vera/runs]
+const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
        vera sign-off <GitHub pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]`;
 
 function optional(name: string): string | undefined {
@@ -248,8 +248,9 @@ if (configPath) {
   }
 }
 try {
-  // Verify, Also changed and Cleared: off unless asked for, until study 08 passes.
-  const verify = args.includes("--verify") || process.env.VERA_VERIFY === "true";
+  // Verify spots, the walkthrough and Cleared: the default since v0.9 (studies 08 and 09
+  // passed). --no-verify, or the Action's verify: false, keeps the earlier flow with questions.
+  const verify = !args.includes("--no-verify") && process.env.VERA_VERIFY !== "false";
   const r = await review(args[1], { apiKey, model: flag("--model", "claude-sonnet-5-5"), ...(githubToken ? { githubToken } : {}), ...(config !== undefined ? { config } : {}), verify });
   mkdirSync(out, { recursive: true });
   const path = join(out, `${r.trace.events[0]?.type === "run.start" ? r.trace.events[0].runId : Date.now()}.jsonl`);

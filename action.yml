@@ -1,11 +1,10 @@
 name: Vera review
 description: >
-  Reviews each pull request: which areas it touches, whether it makes a
-  design decision, and who should be asked. Posts one comment and keeps it
-  up to date, with a "Vera: sign-off" check showing who has signed off. On
-  likely-AI or high-risk changes it asks the engineer 1-3 questions, answered
-  where they sign off, and shows whether they understood the change.
-  Never approves, blocks or runs the PR's code.
+  Shrinks what reviewers have to read. On each pull request Vera posts the
+  few spots that need a person as threads on their lines (answer ✓, ask, or
+  suggest a change), and a walkthrough of every change marked Verify, Skim
+  or Cleared. A "Vera: sign-off" check shows who has signed off. Never
+  approves, blocks or runs the PR's code.
 author: Nahuel D'Elias
 branding:
   icon: eye
@@ -13,7 +12,7 @@ branding:
 
 inputs:
   anthropic-api-key:
-    description: Your Anthropic API key (store it as a repository secret). A review costs about 2-4 cents, more on big pull requests.
+    description: Your Anthropic API key (store it as a repository secret). A review costs about 15 cents on Claude Sonnet 5.5; big pull requests cost more, up to about 50 cents.
     required: false
   github-token:
     description: Token used to read the PR and post the comment, threads and check. The default works when the job has pull-requests and checks write permission. A GitHub App's token (actions/create-github-app-token) makes Vera post under that app's name and logo; see the README.
@@ -26,9 +25,9 @@ inputs:
     description: Optional. The name (slug) of your GitHub App for Vera's Slack server, e.g. vera-slack. With it, Slack messages get a Sign off button, and sign-offs that app posts from Slack count for the person who signed off. See apps/slack/README.md.
     required: false
   verify:
-    description: "Preview, off by default. 'true' leads Vera's comment with the spots to verify, each posted as a thread on its lines: reviewers answer ✓, ask a question Vera answers, or suggest a change for the author, and ✓ on all of yours signs you off as engineer. What else changed and what Vera cleared are folded away. The understanding questions are left out. Add pull_request_review_comment to the workflow's triggers (see the README)."
+    description: "On by default. Vera's comment leads with the spots to verify, each posted as a thread on its lines: reviewers answer ✓, ask a question Vera answers, or suggest a change for the author, and ✓ on all of yours signs you off as engineer. Below them, a walkthrough of every change in steps, each marked Verify, Skim or Cleared. Needs pull_request_review_comment in the workflow's triggers (see the README). 'false' keeps the earlier flow: understanding questions answered where you sign off."
     required: false
-    default: "false"
+    default: "true"
   model:
     description: The Claude model to use.
     required: false
