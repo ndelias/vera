@@ -118,8 +118,10 @@ a **Vera: sign-off** check.
     a spot is for can skip it, and never the author.
 - **Want a closer look somewhere Vera didn't flag?** Comment **verify:** and
   why on that line (`verify: this changes who can refund`). It becomes a
-  spot for whoever owns that file. Anyone asked to review, or the author,
-  can add one.
+  spot for whoever owns that file (on the whole file works too). Anyone
+  asked to review, or the author, can add one. Use **Add single comment**,
+  or submit your review: comments in an unsubmitted review are only visible
+  to you, so Vera can't see them yet.
 - **ok on all of your spots signs you off.** Approving the pull request, or
   commenting `/vera sign-off`, still works too.
 - **The check** turns green when everyone asked has signed off. Until then

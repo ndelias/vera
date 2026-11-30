@@ -96,3 +96,11 @@ test("the comment's line says who moved what, and why", () => {
     "**Moved by reviewers** · @ana cleared `a.ts` L10-12 (just a rename) · @ana cleared `b.ts` L4 over Vera's note (fine) · @mira added `c.ts` L38-40 (who can &lt;refund>)");
   assert.equal(movedLine([spot(4)]), null);
 });
+
+test("verify: on the whole file (Comment on file) adds a spot over its changed lines", () => {
+  const onFile = c("mira", "verify: does this cover an expired coupon", null, 10, { path: "b.ts", line: null, onFile: true });
+  const outdated = c("mira", "verify: gone", null, 11, { path: "b.ts", line: null });
+  const r = moves([], [onFile, outdated], { ...ctx, changed: (f) => (f === "b.ts" ? "1-18" : null) });
+  assert.deepEqual(r.spots.map((s) => [s.file, s.lines, s.who]), [["b.ts", "1-18", ["@raj"]]]);
+  assert.deepEqual(moves([], [onFile], ctx).spots.map((s) => s.lines), ["1"], "without the walkthrough, its first line");
+});

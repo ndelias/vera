@@ -25,7 +25,9 @@ export type Check = { conclusion: "success" | "neutral" | "failure"; title: stri
 /** A comment on a pull request's code. `line` is null once a push has moved the code it was on. */
 export type LineComment = { id: number; who: string; body: string; path: string; line: number | null; replyTo: number | null; trusted: boolean; at: string; url: string;
   /** The first line, when the comment covers more than one. */
-  start?: number | null };
+  start?: number | null;
+  /** On the whole file rather than on lines (GitHub's "Comment on file"): `line` is null, as when outdated. */
+  onFile?: boolean };
 /** A new comment on lines of the latest version of a file (`start` for more than one line). */
 export type NewLineComment = { path: string; line: number; start?: number; body: string };
 
@@ -150,9 +152,9 @@ export function client(token: string | undefined, onCall: OnCall = () => {}) {
 
     /** Comments on the code, oldest first: threads and their replies. */
     async lineComments(ref: PullRef): Promise<LineComment[]> {
-      const raw = await all<{ id: number; user: { login: string } | null; body: string | null; path: string; line: number | null; start_line?: number | null; in_reply_to_id?: number; author_association: string; created_at: string; html_url: string }>(
+      const raw = await all<{ id: number; user: { login: string } | null; body: string | null; path: string; line: number | null; start_line?: number | null; in_reply_to_id?: number; subject_type?: string; author_association: string; created_at: string; html_url: string }>(
         "github.line-comments", `/repos/${ref.owner}/${ref.repo}/pulls/${ref.number}/comments`);
-      return raw.map((c) => ({ id: c.id, who: c.user?.login ?? "ghost", body: c.body ?? "", path: c.path, line: c.line, start: c.start_line ?? null, replyTo: c.in_reply_to_id ?? null, trusted: TRUSTED.has(c.author_association), at: c.created_at, url: c.html_url }));
+      return raw.map((c) => ({ id: c.id, who: c.user?.login ?? "ghost", body: c.body ?? "", path: c.path, line: c.line, start: c.start_line ?? null, ...(c.subject_type === "file" ? { onFile: true } : {}), replyTo: c.in_reply_to_id ?? null, trusted: TRUSTED.has(c.author_association), at: c.created_at, url: c.html_url }));
     },
 
     /** Starts threads on lines of the given commit, as one review that only comments. */

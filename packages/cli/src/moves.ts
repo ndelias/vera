@@ -48,6 +48,8 @@ export type Context = {
   owners: Record<string, string[]>;
   fallback: string[];
   label: (file: string) => string;
+  /** A file's changed lines ("12-40"), for a verify: on the whole file. */
+  changed?: (file: string) => string | null;
 };
 
 /** The spots with each move applied (cleared ones marked, added ones at the end), and the
@@ -100,7 +102,8 @@ export function moves(spots: Spot[], comments: LineComment[], ctx: Context): { s
   // Up: "verify:" comments on lines, each its own thread.
   const asked = new Set(ctx.asked.map(handle));
   const label = new Map<string, string>();
-  for (const c of comments.filter((x) => !x.replyTo && !isBot(x.who) && x.line !== null && /^verify\b/i.test(firstLine(x.body))).sort((a, b) => a.at.localeCompare(b.at))) {
+  // On lines, or on the whole file ("Comment on file"); an outdated comment (no line) is left alone.
+  for (const c of comments.filter((x) => !x.replyTo && !isBot(x.who) && (x.line !== null || x.onFile) && /^verify\b/i.test(firstLine(x.body))).sort((a, b) => a.at.localeCompare(b.at))) {
     const who = handle(c.who), reason = reasonOf(c.body, "verify");
     if (!reason) {
       reply(c, c.id, "reason", "Add a reason after **verify:**, like `verify: this changes who can refund`, so the reviewer knows what to look for.");
@@ -112,7 +115,8 @@ export function moves(spots: Spot[], comments: LineComment[], ctx: Context): { s
     }
     const owners = ctx.owners[c.path] ?? ctx.fallback;
     if (!label.has(c.path)) label.set(c.path, ctx.label(c.path));
-    const lines = c.start && c.start < c.line! ? `${c.start}-${c.line}` : String(c.line);
+    // The whole file: its changed lines, as far as Vera knows them.
+    const lines = c.line === null ? ctx.changed?.(c.path) ?? "1" : c.start && c.start < c.line ? `${c.start}-${c.line}` : String(c.line);
     out.push({
       file: c.path, label: label.get(c.path)!, lines, url: null, what: reason, why: `Added by ${at(who)}`, risk: "medium", who: owners,
       thread: c.id, threadUrl: c.url, added: { by: at(who), reason, at: c.at },
@@ -147,6 +151,12 @@ export function live(brief: Brief, comments: LineComment[], author: string, asks
     owners,
     fallback: [...new Set(asks.filter((a) => a.role === "engineer").map((a) => a.who))],
     label: (f) => named.get(f) ?? f,
+    // A file's changed lines from the stored walkthrough ("L12–20, L40" → "12-40").
+    changed: (f) => {
+      const ranges = (brief.steps ?? []).flatMap((s) => s.p).filter(([file]) => file === f).map(([, , r]) => r).join(",");
+      const all = (ranges.match(/\d+/g) ?? []).map(Number);
+      return all.length ? (Math.min(...all) === Math.max(...all) ? String(all[0]) : `${Math.min(...all)}-${Math.max(...all)}`) : null;
+    },
   });
   return { brief: { ...brief, spots: r.spots }, todos: r.todos };
 }
