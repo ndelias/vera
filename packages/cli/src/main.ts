@@ -176,7 +176,7 @@ async function settle(gh: ReturnType<typeof github>, ref: PullRef, pull: Awaited
     const v = m && parseRecheck(m);
     if (!v) continue; // looked at again on the next run
     const body = v.agree
-      ? `Agreed, this spot is cleared: ${t.reason}. @${pull.author}, ${t.by} cleared it.`
+      ? `Agreed, this spot is cleared: ${t.reason}.${t.by.endsWith("(author)") ? "" : ` @${pull.author}, ${t.by} cleared it.`}`
       : `${v.note} If it still doesn't need you, reply **skip:** again and it's cleared anyway.`;
     await gh.reply(ref, t.thread, `${body}\n\n${moveMark(v.agree ? "agree" : "hold", t.id)}`).then(() => (posted = true)).catch((e) => warn("Vera's reply to a skip wasn't posted", e));
   }

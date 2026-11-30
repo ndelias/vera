@@ -75,6 +75,10 @@ export type Context = {
 export function moves(spots: Spot[], comments: LineComment[], ctx: Context): { spots: Spot[]; todos: Todo[] } {
   const todos: Todo[] = [];
   const author = handle(ctx.author);
+  // A team of one: when the author is the only person asked, they can clear their own spots
+  // (still re-checked by Vera, and marked as the author's) rather than be stuck (Nahuel's call, 30 Nov 2026).
+  const askedHandles = new Set(ctx.asked.map(handle));
+  const solo = askedHandles.size === 1 && askedHandles.has(author);
   const answered = (thread: number, kind: MoveReply, id: number) =>
     comments.some((c) => (c.id === thread || c.replyTo === thread) && isBot(c.who) && c.body.includes(moveMark(kind, id)));
   const reply = (c: LineComment, thread: number, kind: MoveReply, body: string) => {
@@ -94,16 +98,17 @@ export function moves(spots: Spot[], comments: LineComment[], ctx: Context): { s
         reply(c, s.thread, "reason", "Add a reason after **skip:**, like `skip: just a rename`, so Vera can look again.");
         continue;
       }
-      if (!mine.has(who) || who === author) {
+      if (!mine.has(who) || (who === author && !solo)) {
         reply(c, s.thread, "deny", who === author
           ? "Spots on your own change are cleared by the reviewer they're for. Anyone can still ask about it or suggest a change."
           : `Only ${s.who.map(at).join(", ") || "the reviewer it's for"} can clear this spot. Anyone can still ask about it or suggest a change.`);
         continue;
       }
-      const cleared = (over: boolean) => ({ ...s, cleared: { by: at(who), reason, over, at: c.at } });
+      const by = who === author ? `${at(who)} (author)` : at(who);
+      const cleared = (over: boolean) => ({ ...s, cleared: { by, reason, over, at: c.at } });
       if (answered(s.thread, "agree", c.id)) return cleared(false);
       if (held) {
-        reply(c, s.thread, "over", `@${author}, ${at(who)} cleared this spot over Vera's note: ${reason}`);
+        reply(c, s.thread, "over", who === author ? `Cleared over Vera's note: ${reason}` : `@${author}, ${at(who)} cleared this spot over Vera's note: ${reason}`);
         return cleared(true);
       }
       if (answered(s.thread, "hold", c.id)) {
@@ -111,7 +116,7 @@ export function moves(spots: Spot[], comments: LineComment[], ctx: Context): { s
         continue;
       }
       // Not looked at yet: one re-check a spot at a time.
-      todos.push({ kind: "recheck", spot: i, id: c.id, thread: s.thread, by: at(who), reason });
+      todos.push({ kind: "recheck", spot: i, id: c.id, thread: s.thread, by, reason });
       return s;
     }
     return s;

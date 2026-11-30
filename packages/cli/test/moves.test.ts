@@ -121,3 +121,16 @@ test("once Vera has looked, the added spot moves to the place that settles it, a
   assert.deepEqual(moves([], [add, plain], { ...ctx, changed: () => "1-18" }).spots.map((s) => [s.file, s.lines, s.risk]), [["b.ts", "1-18", "medium"]]);
   assert.equal(readFound("<!-- vera-found:not-base64!! -->"), null);
 });
+
+test("a team of one: the author, as the only person asked, can clear their own spots, marked as theirs", () => {
+  const root = c(BOT, "<!-- vera-spot -->", null, 9);
+  const skip = c("mira", "skip: only a rename", root.id, 10);
+  const solo = { ...ctx, asked: ["@mira"] };
+  const r = moves([spot(root.id, ["@mira"])], [root, skip], solo);
+  assert.deepEqual(r.todos, [{ kind: "recheck", spot: 0, id: skip.id, thread: root.id, by: "@mira (author)", reason: "only a rename" }], "still re-checked by Vera");
+  const agree = c(BOT, `Agreed. ${moveMark("agree", skip.id)}`, root.id, 11);
+  assert.equal(moves([spot(root.id, ["@mira"])], [root, skip, agree], solo).spots[0]!.cleared?.by, "@mira (author)");
+  // With anyone else asked, the author still can't.
+  const team = moves([spot(root.id, ["@mira", "@ana"])], [root, skip], { ...ctx, asked: ["@mira", "@ana"] });
+  assert.match(team.todos[0]!.kind === "reply" ? team.todos[0]!.body : "", /^Spots on your own change are cleared by the reviewer they're for/);
+});

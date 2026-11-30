@@ -115,7 +115,8 @@ a **Vera: sign-off** check.
   - **skip:** and why, if it doesn't need you (`skip: just a rename`). Vera
     looks again: if it agrees, the spot is cleared; if not, it says what
     still looks risky, and a second skip clears it anyway. Only the reviewer
-    a spot is for can skip it, and never the author.
+    a spot is for can skip it, not the author (unless they're the only
+    one asked).
 - **Want a closer look somewhere Vera didn't flag?** Comment **verify:** and
   why on that line (`verify: this changes who can refund`). It becomes a
   spot for whoever owns that file (on the whole file works too). Anyone
