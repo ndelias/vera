@@ -199,7 +199,10 @@ export function walkthroughSection(steps: WalkStep[], spots: { threadUrl?: strin
     const threads = s.spots.map((x) => spots[x]?.threadUrl).filter((u): u is string => !!u);
     const how = s.level === "verify"
       ? `**Verify**${threads.length ? ` in ${threads.length === 1 ? `[its thread](${threads[0]})` : threads.map((u, k) => `[thread ${k + 1}](${u})`).join(", ")}` : ""}`
-      : s.level === "cleared" ? `Cleared: ${s.why.map((w) => (s.why.length > 1 ? `\`${w.label}\` ${w.reason.toLowerCase()}` : w.reason)).join("; ")}` : "Skim";
+      : s.level === "cleared"
+        // Cleared by a reviewer (moves.ts) reads "Cleared by @ana: why"; by Vera, "Cleared: lockfile".
+        ? s.why.length === 1 && !s.why[0]!.label && s.why[0]!.reason.startsWith("by ") ? `Cleared ${s.why[0]!.reason}`
+        : `Cleared: ${s.why.map((w) => (s.why.length > 1 ? `\`${w.label}\` ${w.reason.toLowerCase()}` : w.reason)).join("; ")}` : "Skim";
     out.push(
       `**${i + 1}. ${cell(s.title)}** · ${how}`,
       cell(s.explain),
@@ -243,7 +246,7 @@ export function movedSteps(steps: WalkStep[], spots: Spot[]): WalkStep[] {
     if (st.level !== "verify" || !st.spots.length) return st;
     const left = st.spots.filter((i) => !spots[i]?.cleared);
     if (left.length) return { ...st, spots: left };
-    const why = st.spots.map((i) => spots[i]!.cleared!).map((c) => ({ label: "", reason: `cleared by ${c.by}${c.over ? " over Vera's note" : ""}: ${c.reason}` }));
+    const why = st.spots.map((i) => spots[i]!.cleared!).map((c) => ({ label: "", reason: `by ${c.by}${c.over ? " over Vera's note" : ""}: ${c.reason}` }));
     return { ...st, level: "cleared", spots: [], why };
   });
   spots.forEach((s, i) => {

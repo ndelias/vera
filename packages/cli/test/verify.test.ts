@@ -152,7 +152,7 @@ test("reviewers' moves show in the comment: the headline, who moved what, the wa
   assert.match(after, /<!-- vera-head -->\n\*\*Verify 1 spot\*\* \(1 cleared and 1 added by reviewers\) · 4 of 11 changed lines cleared by Vera/);
   assert.match(after, /\*\*Moved by reviewers\*\* · @ana cleared `cart\.ts` L10-12 \(only a rounding helper moved\) · @ben added `cart\.test\.ts` L2 \(does this test the negative total\)/);
   assert.match(after, /\*\*cleared by @ana\*\*/);
-  assert.match(after, /^\*\*1\. Applies the coupon\*\* · Cleared: cleared by @ana: only a rounding helper moved$/m);
+  assert.match(after, /^\*\*1\. Applies the coupon\*\* · Cleared by @ana: only a rounding helper moved$/m);
   assert.match(after, /^\*\*2\. Tests the discount\*\* · \*\*Verify\*\* in \[its thread\]\(https:\/\/github\.com\/o\/r\/pull\/1#discussion_r10\)$/m);
   assert.deepEqual(readBrief(after, SEAL)!.spots.map((s) => s.file), ["src/cart.ts"], "the record keeps the Briefer's spots; moves are read from GitHub each time");
 
