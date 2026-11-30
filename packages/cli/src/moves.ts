@@ -1,0 +1,152 @@
+// Reviewers move things between levels (Nahuel's calls, 30 Nov 2026):
+//
+// - Down: the reviewer a spot is for replies "skip: <why>" in its thread.
+//   Vera looks again with their reason (the Recheck agent). If it agrees, the
+//   spot is cleared with their reason; if not, it says in one line what still
+//   looks risky, and a second skip clears it anyway, marked as over Vera's
+//   note. The author can't clear spots on their own change.
+// - Up: anyone asked to review, or the author, comments "verify: <why>" on a
+//   line. That comment's thread becomes a spot for whoever owns the file, and
+//   their sign-off waits for their ok on it.
+//
+// Like the answers in threads.ts, every move is a comment GitHub vouches for,
+// read again on every run: nothing Vera keeps hidden decides who moved what,
+// a push keeps the moves, and Vera's replies carry a marker naming the
+// comment they answer, so each is made once.
+
+import type { Ask } from "@vera/rules";
+import type { LineComment } from "@vera/tools/github";
+import { labels, type Brief, type Spot } from "./people.ts";
+import { verdict } from "./threads.ts";
+
+const handle = (who: string) => who.replace(/^@/, "").toLowerCase();
+const at = (who: string) => `@${handle(who)}`;
+const isBot = (who: string) => who.endsWith("[bot]");
+const firstLine = (body: string) => body.trim().split("\n")[0]!.trim();
+
+/** The marker on Vera's reply to a move, naming the comment it answers. */
+export const moveMark = (kind: MoveReply, id: number) => `<!-- vera-move:${kind}:${id} -->`;
+export type MoveReply = "agree" | "hold" | "over" | "added" | "deny" | "reason";
+
+/** The reason after "skip" or "verify", on one line, at most 200 characters. */
+export function reasonOf(body: string, word: "skip" | "verify"): string {
+  const text = body.trim().replace(new RegExp(`^${word}\\b\\s*[:\\-–—]?\\s*`, "i"), "");
+  return text.replace(/\s+/g, " ").trim().slice(0, 200);
+}
+
+export type Todo =
+  /** A skip to look at again, with the model (main.ts), then reply "agree" or "hold". */
+  | { kind: "recheck"; spot: number; id: number; thread: number; by: string; reason: string }
+  /** A reply Vera owes in a thread: `mark` is moveMark(kind, id). */
+  | { kind: "reply"; id: number; thread: number; mark: string; body: string };
+
+export type Context = {
+  author: string;
+  /** Everyone asked to review, any role. */
+  asked: string[];
+  /** Who checks each changed file (the brief's owners), and who checks one it doesn't list. */
+  owners: Record<string, string[]>;
+  fallback: string[];
+  label: (file: string) => string;
+};
+
+/** The spots with each move applied (cleared ones marked, added ones at the end), and the
+ * replies and re-checks Vera still owes. `comments`: every comment on the code. */
+export function moves(spots: Spot[], comments: LineComment[], ctx: Context): { spots: Spot[]; todos: Todo[] } {
+  const todos: Todo[] = [];
+  const author = handle(ctx.author);
+  const answered = (thread: number, kind: MoveReply, id: number) =>
+    comments.some((c) => (c.id === thread || c.replyTo === thread) && isBot(c.who) && c.body.includes(moveMark(kind, id)));
+  const reply = (c: LineComment, thread: number, kind: MoveReply, body: string) => {
+    if (!answered(thread, kind, c.id)) todos.push({ kind: "reply", id: c.id, thread, mark: moveMark(kind, c.id), body });
+  };
+
+  // Down: skips in each spot's thread, in order.
+  const out = spots.map((s, i): Spot => {
+    if (!s.thread || s.cleared) return s;
+    const mine = new Set(s.who.map(handle));
+    const thread = comments.filter((c) => c.replyTo === s.thread).sort((a, b) => a.at.localeCompare(b.at));
+    let held = false;
+    for (const c of thread) {
+      if (isBot(c.who) || verdict(c.body) !== "skip") continue;
+      const who = handle(c.who), reason = reasonOf(c.body, "skip");
+      if (!reason) {
+        reply(c, s.thread, "reason", "Add a reason after **skip:**, like `skip: just a rename`, so Vera can look again.");
+        continue;
+      }
+      if (!mine.has(who) || who === author) {
+        reply(c, s.thread, "deny", who === author
+          ? "Spots on your own change are cleared by the reviewer they're for. Anyone can still ask about it or suggest a change."
+          : `Only ${s.who.map(at).join(", ") || "the reviewer it's for"} can clear this spot. Anyone can still ask about it or suggest a change.`);
+        continue;
+      }
+      const cleared = (over: boolean) => ({ ...s, cleared: { by: at(who), reason, over, at: c.at } });
+      if (answered(s.thread, "agree", c.id)) return cleared(false);
+      if (held) {
+        reply(c, s.thread, "over", `@${author}, ${at(who)} cleared this spot over Vera's note: ${reason}`);
+        return cleared(true);
+      }
+      if (answered(s.thread, "hold", c.id)) {
+        held = true;
+        continue;
+      }
+      // Not looked at yet: one re-check a spot at a time.
+      todos.push({ kind: "recheck", spot: i, id: c.id, thread: s.thread, by: at(who), reason });
+      return s;
+    }
+    return s;
+  });
+
+  // Up: "verify:" comments on lines, each its own thread.
+  const asked = new Set(ctx.asked.map(handle));
+  const label = new Map<string, string>();
+  for (const c of comments.filter((x) => !x.replyTo && !isBot(x.who) && x.line !== null && /^verify\b/i.test(firstLine(x.body))).sort((a, b) => a.at.localeCompare(b.at))) {
+    const who = handle(c.who), reason = reasonOf(c.body, "verify");
+    if (!reason) {
+      reply(c, c.id, "reason", "Add a reason after **verify:**, like `verify: this changes who can refund`, so the reviewer knows what to look for.");
+      continue;
+    }
+    if (!asked.has(who) && who !== author) {
+      reply(c, c.id, "deny", "Only the people asked to review, or the author, can add a spot. Anyone can still ask about it here.");
+      continue;
+    }
+    const owners = ctx.owners[c.path] ?? ctx.fallback;
+    if (!label.has(c.path)) label.set(c.path, ctx.label(c.path));
+    const lines = c.start && c.start < c.line! ? `${c.start}-${c.line}` : String(c.line);
+    out.push({
+      file: c.path, label: label.get(c.path)!, lines, url: null, what: reason, why: `Added by ${at(who)}`, risk: "medium", who: owners,
+      thread: c.id, threadUrl: c.url, added: { by: at(who), reason, at: c.at },
+    });
+    const tag = [...new Set([...owners.map(handle), ...(who === author ? [] : [author])])].filter((h) => h !== who).map((h) => `@${h}`);
+    reply(c, c.id, "added", `${tag.length ? `${tag.join(", ")}, ` : ""}${at(who)} added this as a spot to verify: ${reason}. ${owners.length ? `It's for ${owners.map(at).join(", ")}: reply **ok** here when you've checked it.` : "Nobody is named to review this file, so it's for whoever signs off as engineer."}`);
+  }
+  return { spots: out, todos };
+}
+
+/** One line for each move, for the top of Vera's comment: who, which way, where, and why. */
+export function movedLine(spots: Spot[]): string | null {
+  const line = (s: Spot) => {
+    const where = `\`${s.label}\` ${s.lines.startsWith("L") ? s.lines : `L${s.lines}`}`;
+    if (s.cleared) return `${s.cleared.by} cleared ${where}${s.cleared.over ? " over Vera's note" : ""} (${s.cleared.reason})`;
+    if (s.added) return `${s.added.by} added ${where} (${s.added.reason})`;
+    return null;
+  };
+  const all = spots.map(line).filter((x): x is string => !!x);
+  return all.length ? `**Moved by reviewers** · ${all.join(" · ").replace(/</g, "&lt;")}` : null;
+}
+
+/** A stored brief with the moves applied, and what Vera still owes. Used by both runs: the
+ * review on a push, and the sign-off on a reply. Without Verify, nothing moves. */
+export function live(brief: Brief, comments: LineComment[], author: string, asks: Ask[]): { brief: Brief; todos: Todo[] } {
+  if (!brief.verify) return { brief, todos: [] };
+  const owners = brief.owners ?? {};
+  const named = labels([...Object.keys(owners), ...brief.spots.map((s) => s.file), ...comments.map((c) => c.path)]);
+  const r = moves(brief.spots, comments, {
+    author,
+    asked: [...new Set(asks.map((a) => a.who))],
+    owners,
+    fallback: [...new Set(asks.filter((a) => a.role === "engineer").map((a) => a.who))],
+    label: (f) => named.get(f) ?? f,
+  });
+  return { brief: { ...brief, spots: r.spots }, todos: r.todos };
+}

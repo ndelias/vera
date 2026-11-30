@@ -14,7 +14,8 @@ import { briefMarker, labels, type Brief } from "./people.ts";
 import { planMarker, spotRow, statusBlock } from "./signoff.ts";
 import { examMarker, type Understanding } from "./understanding.ts";
 import type { Seal } from "./sealed.ts";
-import { headline, sections, verifyView, walkthrough, walkthroughSection } from "./verify.ts";
+import { headlineFor, movedSteps, sections, storeSteps, verifyView, walkthrough, walkthroughSection } from "./verify.ts";
+import { live } from "./moves.ts";
 import { answers } from "./threads.ts";
 import type { Sent } from "./slack.ts";
 import type { LineComment } from "@vera/tools/github";
@@ -31,10 +32,25 @@ const plain = (s: string) => s.split(/(`[^`]*`)/).map((part, i) => (i % 2 ? part
  * file by the SHA-256 of its path and each line by R<number>. */
 function linesLink(r: Review, file: string, lines: string): string | null {
   if (!r.pull.files.some((f) => f.path === file)) return null;
-  const { owner, repo, number } = r.pull.ref;
-  const first = /\d+/.exec(lines)?.[0];
-  return `https://github.com/${owner}/${repo}/pull/${number}/files#diff-${createHash("sha256").update(file).digest("hex")}${first ? `R${first}` : ""}`;
+  return fileLink(r.pull.ref, file, Number(/\d+/.exec(lines)?.[0] ?? 0));
 }
+
+/** A file's lines in the pull request's diff (GitHub names each file's diff by its path's hash). */
+export function fileLink(ref: { owner: string; repo: string; number: number }, file: string, line: number): string {
+  return `https://github.com/${ref.owner}/${ref.repo}/pull/${ref.number}/files#diff-${createHash("sha256").update(file).digest("hex")}${line ? `R${line}` : ""}`;
+}
+
+/** Parts of Vera's comment a reply redraws without the agents (moves.ts): the headline and the
+ * walkthrough, each between its markers, as the sign-off block is between its own. */
+const open = (name: string) => `<!-- vera-${name} -->`;
+const close = (name: string) => `<!-- /vera-${name} -->`;
+export const section = (name: "head" | "walk", content: string[]) => [open(name), ...content, close(name)];
+export function withSection(body: string, name: "head" | "walk", content: string[]): string {
+  const a = body.indexOf(open(name)), b = body.indexOf(close(name));
+  return a >= 0 && b > a ? body.slice(0, a) + section(name, content).join("\n") + body.slice(b + close(name).length) : body;
+}
+/** A stored walkthrough bigger than this isn't kept: a GitHub comment holds 65,536 characters. */
+const MAX_STEPS = 24_000;
 
 /** With Verify: the comments on the code, and each spot's thread (by the brief's order). */
 /** `sent`: which Slack message went to whom (slack.ts), so an answer from Slack counts only from there. */
@@ -54,6 +70,8 @@ export function briefOf(r: Review, threads?: Threads): Brief {
     ...(r.brief?.summary ? { summary: r.brief.summary } : {}),
     ...(r.ai.length ? { ai: r.ai } : {}),
     ...(r.triage ? { verify: true, ...(r.triage.about ? { about: r.triage.about } : {}) } : {}),
+    // Who checks each changed file, so a spot a reviewer adds later goes to its owner (moves.ts).
+    ...(r.triage ? { owners: Object.fromEntries(r.pull.files.map((f) => [f.path, checkerFor(r.ownership, r.plan.asks, f.path)])) } : {}),
   };
 }
 
@@ -76,21 +94,29 @@ export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.as
     const c = (l: string) => walk.filter((s) => s.level === l).length;
     brief.walk = { steps: walk.length, verify: c("verify"), skim: c("skim"), cleared: c("cleared") };
   }
+  // What a reply needs to redraw the headline and walkthrough after a move (moves.ts).
+  if (v) {
+    brief.head = { total: v.total, spotLines: v.spotLines, clearedLines: v.clearedLines, triaged: v.triaged };
+    const stored = walk?.length ? storeSteps(walk) : null;
+    if (stored && JSON.stringify(stored).length <= MAX_STEPS) brief.steps = stored;
+  }
+  // The brief as stored is the Briefer's; what's shown has reviewers' moves applied.
+  const lv = threads ? live(brief, threads.comments, r.pull.author, r.plan.asks).brief : brief;
   const lines = [MARKER, planMarker(r.plan.asks, seal), ...(exam ? [examMarker(exam.questions, exam.why, seal)] : []), briefMarker(brief, seal), ""];
 
   if (v) lines.push(HEADER, "");
   if (!r.brief) lines.push("_The Briefer gave no answer this time._");
   else if (r.brief.summary) lines.push(`_${plain(r.brief.summary)}_`);
-  if (v) lines.push("", headline(v, brief.spots.length));
+  if (v) lines.push("", ...section("head", [headlineFor(v, lv.spots)]));
   if (brief.about) lines.push("", `**What this change does:** ${plain(brief.about)}`);
   if (r.ai.length) lines.push("", `> ${aiFlag()} ${plain(sentence(r.ai.join(", ")))}`);
 
-  const view = { brief, exam: exam ? { questions: exam.questions.map((q) => q.question), why: exam.why } : null, ...(threads ? { status: answers(brief.spots, threads.comments, threads.app, threads.sent).status } : {}) };
+  const view = { brief: lv, exam: exam ? { questions: exam.questions.map((q) => q.question), why: exam.why } : null, ...(threads ? { status: answers(lv.spots, threads.comments, threads.app, threads.sent).status } : {}) };
   lines.push("", statusBlock(s, r.plan.asks, seal, u, {}, view), "");
   // With no engineer asked, the places have nobody's block to sit in.
-  const unclaimed = brief.spots.filter((p) => !p.who.length);
+  const unclaimed = lv.spots.filter((p) => !p.who.length && !p.cleared);
   if (unclaimed.length) lines.push("###### WHERE TO LOOK", "", "| Look at | Why |", "|---|---|", ...unclaimed.map(spotRow), "");
-  if (v && r.plan.asks.some((a) => a.role === "engineer") && brief.spots.length) lines.push("<sub>Answer each spot in its thread on the code: ok (or ✓) when you've checked it, a question for Vera, or a suggested change for the author. ok on all of yours signs you off as engineer. Approving, or commenting `/vera sign-off`, still works.</sub>");
+  if (v && r.plan.asks.some((a) => a.role === "engineer") && brief.spots.length) lines.push("<sub>Answer each spot in its thread on the code: ok (or ✓) when you've checked it, a question for Vera, or a suggested change for the author. ok on all of yours signs you off as engineer. If one doesn't need you, reply **skip:** and why; to add one, comment **verify:** and why on a line. Approving, or commenting `/vera sign-off`, still works.</sub>");
   else if (r.plan.asks.length) lines.push("<sub>Sign off by approving, or comment `/vera sign-off` (add a role, like `/vera sign-off design`, for just that one).</sub>");
   else lines.push(...(r.plan.notes.length ? r.plan.notes : ["Vera couldn't name anyone for this change."]).map((n) => `> ${n}`));
 
@@ -101,7 +127,7 @@ export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.as
   }
 
   // The walkthrough replaces Also changed and Cleared; without it (the Guide gave no answer), they're back.
-  if (walk?.length) lines.push("", ...walkthroughSection(walk, brief.spots).slice(0, -1));
+  if (walk?.length) lines.push("", ...section("walk", walkthroughSection(movedSteps(walk, lv.spots), lv.spots).slice(0, -1)));
   else if (v) lines.push("", ...sections(v).slice(0, -1));
   lines.push(
     "",

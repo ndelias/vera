@@ -14,7 +14,7 @@ import { span } from "./verify.ts";
 import { sentHere } from "./signoff.ts";
 import type { Sent } from "./slack.ts";
 
-export type Verdict = "verified" | "change" | "question" | null;
+export type Verdict = "verified" | "change" | "question" | "skip" | null;
 export type SpotStatus = { verified: string[]; change: string[]; asked: boolean };
 
 const MARK = "<!-- vera-spot -->";
@@ -51,7 +51,7 @@ export function threadBody(spot: Spot, k: number, n: number): string {
   ].join("\n");
 }
 
-const HINT = "<sub>Reply **ok** (or ✓) when you've checked it · ask a question and Vera answers · or suggest the change (the ± button) for the author.</sub>";
+const HINT = "<sub>Reply **ok** (or ✓) when you've checked it · ask a question and Vera answers · suggest the change (the ± button) for the author · or reply **skip:** and why, if it doesn't need you.</sub>";
 const STALE = "**No longer flagged** in Vera's latest review";
 /** The last line of Vera's answer to a question in a thread: how a later run knows it was answered. */
 export const ANSWER_NOTE = "<sub>Vera explains from the diff and the thread; whether it's right is your call.</sub>";
@@ -133,6 +133,8 @@ export function verdict(body: string): Verdict {
   const first = text.split("\n")[0]!.trim().toLowerCase();
   // A question asked in Slack, copied here with Vera's answer: a question, whatever the answer quotes.
   if (/^\*\*[\w-]+\*\* asked in slack:/.test(first)) return "question";
+  // "skip: <why>": the spot doesn't need them (moves.ts), whatever the reason says.
+  if (/^skip\b/.test(first)) return "skip";
   if (/```suggestion/.test(text)) return "change";
   if (/^(✓|✔|✅|👍|\+1\b|verified\b|checked\b|done\b|lgtm\b|looks good\b|looks right\b|ok\b|okay\b)/u.test(first) && !text.includes("?")) return "verified";
   if (/^(needs a change|please change|change (this|it|to)\b|should be\b)/.test(first)) return "change";
@@ -167,6 +169,8 @@ export function answers(spots: Spot[], all: LineComment[], app?: string, sent: S
       if (v === "question") out.asked = true;
       if ((v === "verified" || v === "change") && mine.has(handle(c.who))) latest.set(`${i}:${handle(c.who)}`, { v, at: c.at });
     }
+    // Cleared by its reviewer (moves.ts): done for everyone it was for, as of the move.
+    if (s.cleared) for (const who of mine) latest.set(`${i}:${who}`, { v: "verified", at: s.cleared.at });
     for (const who of mine) {
       const l = latest.get(`${i}:${who}`);
       if (l?.v === "verified") out.verified.push(who);

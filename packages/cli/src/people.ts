@@ -11,7 +11,11 @@ export type Risk = "high" | "medium" | "low";
 /** A place from the engineer's brief, with who checks it and its link. */
 export type Spot = { file: string; label: string; lines: string; url: string | null; what: string; why: string; risk: Risk; who: string[];
   /** With Verify: the thread Vera started on the spot's lines, and its link. */
-  thread?: number; threadUrl?: string };
+  thread?: number; threadUrl?: string;
+  /** Moved down by its reviewer ("skip: <reason>"), with Vera agreeing or overruled (moves.ts). */
+  cleared?: { by: string; reason: string; over: boolean; at: string };
+  /** Added by someone asked, or the author ("verify: <reason>" on a line; moves.ts). */
+  added?: { by: string; reason: string; at: string } };
 /** Everything the blocks show besides the sign-offs. `design` is the design call's description when there is one;
  * `summary` and `ai` are the change in a sentence and the likely-AI signals, for Slack. */
 export type Brief = { spots: Spot[]; design: string | null; docs: string[]; summary?: string; ai?: string[];
@@ -20,7 +24,14 @@ export type Brief = { spots: Spot[]; design: string | null; docs: string[]; summ
   /** With Verify: what the change does, in a few plain sentences. */
   about?: string;
   /** With Verify: the walkthrough's steps, counted by how much care they need (for Slack). */
-  walk?: { steps: number; verify: number; skim: number; cleared: number } };
+  walk?: { steps: number; verify: number; skim: number; cleared: number };
+  /** With Verify: who checks each changed file, so a spot added later goes to its owner (moves.ts). */
+  owners?: Record<string, string[]>;
+  /** With Verify: the walkthrough and the headline's numbers, so a move redraws them without the agents. */
+  steps?: StoredStep[];
+  head?: { total: number; spotLines: number; clearedLines: number; triaged: boolean } };
+/** A walkthrough step, kept small in Vera's comment: each place's link is rebuilt from its file. */
+export type StoredStep = { t: string; e: string; l: "verify" | "skim" | "cleared"; n: number; p: [file: string, label: string, ranges: string, lines: number][]; s: number[]; w: [label: string, reason: string][] };
 export type Person = { who: string; asks: Ask[]; spots: Spot[]; design: string | null; docs: string[]; questions: string[] };
 
 export const briefMarker = (b: Brief, seal: Seal) => record("vera-brief", b, seal);

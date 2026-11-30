@@ -112,6 +112,14 @@ a **Vera: sign-off** check.
     can tell).
   - **A suggested change**, with GitHub's suggestion button, so the author
     can apply it.
+  - **skip:** and why, if it doesn't need you (`skip: just a rename`). Vera
+    looks again: if it agrees, the spot is cleared; if not, it says what
+    still looks risky, and a second skip clears it anyway. Only the reviewer
+    a spot is for can skip it, and never the author.
+- **Want a closer look somewhere Vera didn't flag?** Comment **verify:** and
+  why on that line (`verify: this changes who can refund`). It becomes a
+  spot for whoever owns that file. Anyone asked to review, or the author,
+  can add one.
 - **ok on all of your spots signs you off.** Approving the pull request, or
   commenting `/vera sign-off`, still works too.
 - **The check** turns green when everyone asked has signed off. Until then
