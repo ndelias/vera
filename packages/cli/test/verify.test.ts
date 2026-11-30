@@ -126,3 +126,41 @@ test("without a walkthrough (the Guide gave no answer), Also changed and Cleared
   const md = toMarkdown({ ...base, triage: { hunks, skips, steps: null } }, SEAL);
   assert.ok(md.includes("<b>Also changed</b>") && !md.includes("#### Walkthrough"));
 });
+
+test("reviewers' moves show in the comment: the headline, who moved what, the walkthrough, and a reply redraws them", async () => {
+  const { withSection, fileLink } = await import("../src/markdown.ts");
+  const { live } = await import("../src/moves.ts");
+  const { headlineFor, loadSteps, movedSteps, walkthroughSection } = await import("../src/verify.ts");
+  const { moveMark } = await import("../src/moves.ts");
+  const root = { id: 7, who: "vera-ndelias[bot]", body: "<!-- vera-spot -->", path: "src/cart.ts", line: 12, replyTo: null, trusted: false, at: "1", url: "https://github.com/o/r/pull/1#discussion_r7" };
+  const r = { ...base, triage: { hunks, skips, steps } };
+  // Before any move: the stored record has what a reply needs to redraw.
+  const md = toMarkdown(r, SEAL, undefined, undefined, { comments: [root], ids: [7] });
+  const stored = readBrief(md, SEAL)!;
+  assert.deepEqual(stored.owners, { "src/cart.ts": ["@ana"], "src/cart.test.ts": ["@ana"], "yarn.lock": ["@ana"], "docs/coupons.md": ["@ana"] });
+  assert.deepEqual(stored.head, { total: 11, spotLines: 3, clearedLines: 4, triaged: true });
+  assert.equal(stored.steps?.length, 3);
+  assert.match(md, /<!-- vera-head -->\n\*\*Verify 1 spot\*\* \(3 lines\) · 4 of 11 changed lines cleared by Vera\n<!-- \/vera-head -->/);
+  assert.match(md, /<!-- vera-walk -->\n#### Walkthrough/);
+
+  // Ana skips her spot, Vera agrees; ben adds one on the test file.
+  const skip = { ...root, id: 8, who: "ana", body: "skip: only a rounding helper moved", replyTo: 7, at: "2" };
+  const agree = { ...root, id: 9, body: `Agreed. ${moveMark("agree", 8)}`, replyTo: 7, at: "3" };
+  const add = { ...root, id: 10, who: "ben", body: "verify: does this test the negative total", path: "src/cart.test.ts", line: 2, at: "4", url: "https://github.com/o/r/pull/1#discussion_r10" };
+  const comments = [root, skip, agree, add];
+  const after = toMarkdown(r, SEAL, undefined, undefined, { comments, ids: [7] });
+  assert.match(after, /<!-- vera-head -->\n\*\*Verify 1 spot\*\* \(1 cleared and 1 added by reviewers\) · 4 of 11 changed lines cleared by Vera/);
+  assert.match(after, /\*\*Moved by reviewers\*\* · @ana cleared `cart\.ts` L10-12 \(only a rounding helper moved\) · @ben added `cart\.test\.ts` L2 \(does this test the negative total\)/);
+  assert.match(after, /\*\*cleared by @ana\*\*/);
+  assert.match(after, /^\*\*1\. Applies the coupon\*\* · Cleared by @ana: only a rounding helper moved$/m);
+  assert.match(after, /^\*\*2\. Tests the discount\*\* · \*\*Verify\*\* in \[its thread\]\(https:\/\/github\.com\/o\/r\/pull\/1#discussion_r10\)$/m);
+  assert.deepEqual(readBrief(after, SEAL)!.spots.map((s) => s.file), ["src/cart.ts"], "the record keeps the Briefer's spots; moves are read from GitHub each time");
+
+  // A reply redraws the same parts from the record alone, without the agents.
+  const lv = live(stored, comments, "ben", base.plan.asks).brief;
+  let redrawn = withSection(md, "head", [headlineFor(stored.head!, lv.spots)]);
+  redrawn = withSection(redrawn, "walk", walkthroughSection(movedSteps(loadSteps(stored.steps!, (f, l) => fileLink({ owner: "o", repo: "r", number: 1 }, f, l)), lv.spots), lv.spots).slice(0, -1));
+  const part = (s: string, name: string) => s.slice(s.indexOf(`<!-- vera-${name} -->`), s.indexOf(`<!-- /vera-${name} -->`));
+  assert.equal(part(redrawn, "head"), part(after, "head"));
+  assert.equal(part(redrawn, "walk").replace(/\(https:[^)]*files#diff-[^)]*\)/g, "(link)"), part(after, "walk").replace(/\(https:[^)]*files#diff-[^)]*\)/g, "(link)"));
+});

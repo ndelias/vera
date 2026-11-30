@@ -14,7 +14,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { secret, toJsonl, totals } from "@vera/core";
 import { review, type Review } from "./review.ts";
-import { briefOf, MARKER, toMarkdown, type Threads } from "./markdown.ts";
+import { briefOf, fileLink, MARKER, toMarkdown, withSection, type Threads } from "./markdown.ts";
+import { foundMark, live, moveMark, type Todo } from "./moves.ts";
+import { lookRequest, parseLook } from "@vera/agents/investigate";
+import { headlineFor, loadSteps, movedSteps, walkthroughSection } from "./verify.ts";
+import { parseRecheck, recheckRequest } from "@vera/agents/recheck";
 import { people, readBrief } from "./people.ts";
 import { message, readSent, sendAll, withSent } from "./slack.ts";
 import { CHECK, fromSlack, readPlan, status, statusBlock, toCheck, withStatus } from "./signoff.ts";
@@ -128,6 +132,57 @@ async function understanding(body: string, seal: Seal, s: Signoff, reviews: Pull
   return { u, grades };
 }
 
+/** What Vera owes on reviewers' moves (moves.ts): its replies (who can move what, a missing
+ * reason, a spot added, a skip over its note), and a second look at each new skip, at most
+ * three a run so a burst can't run up the bill. Returns whether it posted anything, so the
+ * caller reads the threads again and the moves take effect in this run. */
+async function settle(gh: ReturnType<typeof github>, ref: PullRef, pull: Awaited<ReturnType<ReturnType<typeof github>["pull"]>>, brief: NonNullable<ReturnType<typeof readBrief>>, todos: Todo[]): Promise<boolean> {
+  const warn = (what: string, err: unknown) => console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}${what}: ${(err as Error).message}`);
+  let posted = false;
+  for (const t of todos) {
+    if (t.kind !== "reply") continue;
+    await gh.reply(ref, t.thread, `${t.body}\n\n${t.mark}`).then(() => (posted = true)).catch((e) => warn("Vera's reply to a move wasn't posted", e));
+  }
+  const apiKey = optional("ANTHROPIC_API_KEY");
+  const model = flag("--model", "claude-sonnet-5-5");
+  // A verify: is looked into before it's handed over: what the code shows, the lines that settle it,
+  // and how much it matters. Without an answer this time, it's looked at again on the next run.
+  for (const t of todos.filter((x): x is Extract<Todo, { kind: "look" }> => x.kind === "look").slice(0, 3)) {
+    // When whoever asked is the one it's for, it's theirs to check, without naming them twice.
+    const self = t.owners.length === 1 && t.owners[0]!.replace(/^@/, "").toLowerCase() === t.by.replace(/^@/, "").toLowerCase();
+    const handoff = self
+      ? "It's yours to check: reply **ok** here when you have."
+      : `${t.tag.length ? `${t.tag.join(", ")}, ` : ""}${t.by} asked for a closer look here. ${t.owners.length ? `It's for ${t.owners.join(", ")}: reply **ok** here when you've checked it.` : "Nobody is named to review this file, so it's for whoever signs off as engineer."}`;
+    let body = `${t.by} added this as a spot to verify: ${t.reason}. ${handoff}\n\n${moveMark("added", t.id)}`;
+    if (apiKey) {
+      const diff = pull.files.find((f) => f.path === t.file)?.patch ?? "";
+      const others = pull.files.filter((f) => f.path !== t.file && f.patch).map((f) => ({ path: f.path, patch: f.patch! }));
+      const m = await new Anthropic({ apiKey }).messages.create(lookRequest(model, { title: pull.title, about: brief.about ?? null, file: t.file, lines: t.lines, by: t.by, concern: t.reason, diff, others })).catch((e) => (warn("Vera couldn't look into a verify:", e), null));
+      const f = m && parseLook(m, pull.files.map((x) => x.path));
+      if (!f) continue;
+      const places = f.places.length ? f.places : [{ file: t.file, lines: t.lines }];
+      const check = places.map((p) => `[\`${p.file.split("/").pop()}\` L${p.lines}](${fileLink(ref, p.file, Number(/\d+/.exec(p.lines)?.[0] ?? 0))} "${p.file}")`).join(" · ");
+      const risk = { high: "High risk", medium: "Medium risk", low: "Low risk" }[f.risk];
+      body = `**${risk}** · ${f.answer}\n\n**Check:** ${check}\n\n${handoff}\n\n${moveMark("added", t.id)}${foundMark({ places, risk: f.risk })}`;
+    }
+    await gh.reply(ref, t.thread, body).then(() => (posted = true)).catch((e) => warn("Vera's reply to a verify: wasn't posted", e));
+  }
+  if (!apiKey) return posted;
+  for (const t of todos.filter((x): x is Extract<Todo, { kind: "recheck" }> => x.kind === "recheck").slice(0, 3)) {
+    const spot = brief.spots[t.spot]!;
+    const diff = pull.files.find((f) => f.path === spot.file)?.patch ?? "";
+    const others = pull.files.filter((f) => f.path !== spot.file && f.patch).map((f) => ({ path: f.path, patch: f.patch! }));
+    const m = await new Anthropic({ apiKey }).messages.create(recheckRequest(model, { title: pull.title, about: brief.about ?? null, spot, by: t.by, reason: t.reason, diff, others })).catch((e) => (warn("Vera couldn't look again at a skipped spot", e), null));
+    const v = m && parseRecheck(m);
+    if (!v) continue; // looked at again on the next run
+    const body = v.agree
+      ? `Agreed, this spot is cleared: ${t.reason}.${t.by.endsWith("(author)") ? "" : ` @${pull.author}, ${t.by} cleared it.`}`
+      : `${v.note} If it still doesn't need you, reply **skip:** again and it's cleared anyway.`;
+    await gh.reply(ref, t.thread, `${body}\n\n${moveMark(v.agree ? "agree" : "hold", t.id)}`).then(() => (posted = true)).catch((e) => warn("Vera's reply to a skip wasn't posted", e));
+  }
+  return posted;
+}
+
 /** Vera answers a question asked in a spot's thread, and asks the author when only they can tell. */
 async function explain(gh: ReturnType<typeof github>, ref: PullRef, pull: Awaited<ReturnType<ReturnType<typeof github>["pull"]>>, brief: NonNullable<ReturnType<typeof readBrief>>, at: number, lines: LineComment[], asker: string, question: number): Promise<void> {
   const apiKey = optional("ANTHROPIC_API_KEY");
@@ -190,16 +245,30 @@ if (args[0] === "sign-off") {
     if (unmatched) console.log(`${WARN}${unmatched} Slack ${unmatched === 1 ? "sign-off didn't" : "sign-offs didn't"} count: ${unmatched === 1 ? "it didn't come" : "they didn't come"} from the Slack conversation Vera has on record for that person. A Slack server deployed before this check doesn't say which conversation; redeploy it.`);
     const reviews = await gh.reviews(ref);
     // A comment from before the blocks per person has no brief, and shows its questions elsewhere.
-    const brief = readBrief(vera.body, seal);
+    const stored = readBrief(vera.body, seal);
     // With Verify, each spot's answers are replies in its thread on the code, and GitHub says who wrote them.
-    const lines = brief?.verify ? await gh.lineComments(ref).catch(() => null) : null;
+    let lines = stored?.verify ? await gh.lineComments(ref).catch(() => null) : null;
+    // Reviewers' moves first (moves.ts): Vera's owed replies and second looks, then the moves read
+    // again, so a skip it agrees with counts in this run. The stored brief stays the Briefer's.
+    let brief = stored;
+    if (stored && lines) {
+      let lv = live(stored, lines, pull.author, asks);
+      if (lv.todos.length && (await settle(gh, ref, pull, lv.brief, lv.todos))) {
+        lines = (await gh.lineComments(ref).catch(() => null)) ?? lines;
+        lv = live(stored, lines, pull.author, asks);
+      }
+      brief = lv.brief;
+    }
     const answered = brief && lines ? answers(brief.spots, lines, SLACK_APP, sent) : null;
     const s = status(asks, pull.author, reviews, comments, MARKER, answered && lines ? verifiedEvents(answered.verified, lines) : []);
     const { u, grades } = await understanding(vera.body, seal, s, reviews, comments);
     await writeCheck(token, ref, pull.headSha, s, u);
     // The comment's status block too, so it doesn't say "waiting" after someone signed off.
     const exam = brief && readExam(vera.body, seal);
-    const body = withStatus(vera.body, statusBlock(s, asks, seal, u, grades, brief ? { brief, exam: exam ? { questions: exam.questions, why: exam.why } : null, ...(answered ? { status: answered.status } : {}) } : undefined));
+    let body = withStatus(vera.body, statusBlock(s, asks, seal, u, grades, brief ? { brief, exam: exam ? { questions: exam.questions, why: exam.why } : null, ...(answered ? { status: answered.status } : {}) } : undefined));
+    // The headline and walkthrough too, with the moves (a comment from before v0.10 has neither stored).
+    if (body && brief && stored?.head) body = withSection(body, "head", [headlineFor(stored.head, brief.spots)]);
+    if (body && brief && stored?.steps) body = withSection(body, "walk", walkthroughSection(movedSteps(loadSteps(stored.steps, (f, l) => fileLink(ref, f, l)), brief.spots), brief.spots).slice(0, -1));
     // Each person's Slack message too, when they were sent one.
     const slackToken = optional("SLACK_BOT_TOKEN");
     if (slackToken && brief && Object.keys(sent).length) {
@@ -288,15 +357,19 @@ try {
         await gh.editLine(r.pull.ref, e.id, e.body).catch((err) => console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}A thread from an earlier review wasn't updated: ${(err as Error).message}`));
       }
     }
-    // Engineers who already answered ✓ on all their spots stay signed off, as approvals do.
-    const done = threads ? verifiedEvents(answers(briefOf(r, threads).spots, threads.comments, SLACK_APP, prior).verified, threads.comments) : [];
+    // Engineers who already answered ok on all their spots stay signed off, as approvals do,
+    // with reviewers' moves (moves.ts) applied: a cleared spot is done, an added one waits.
+    const moved = threads ? live(briefOf(r, threads), threads.comments, r.pull.author, r.plan.asks).brief : null;
+    const done = threads && moved ? verifiedEvents(answers(moved.spots, threads.comments, SLACK_APP, prior).verified, threads.comments) : [];
     const s = read && status(r.plan.asks, r.pull.author, read[0], fromSlack(read[1], SLACK_APP, prior).comments, MARKER, done);
     // New questions mean earlier answers don't count; the engineer answers these ones.
     const u: Understanding | undefined = r.exam ? { questions: r.exam.questions.length, answered: 0, passed: 0, graded: false, reasons: [] } : undefined;
     let body = toMarkdown(r, seal, s ?? undefined, u, threads);
     const slackToken = optional("SLACK_BOT_TOKEN");
     if (slackToken) {
-      const brief = readBrief(body, seal)!;
+      // The stored brief with reviewers' moves applied, so Slack shows what the comment shows.
+      const stored = readBrief(body, seal)!;
+      const brief = threads ? live(stored, threads.comments, r.pull.author, r.plan.asks).brief : stored;
       const everyone = people(r.plan.asks, brief, r.exam?.questions.map((q) => q.question) ?? []);
       const pr = { url: r.pull.ref.url, repo: `${r.pull.ref.owner}/${r.pull.ref.repo}`, number: r.pull.ref.number, title: r.pull.title, author: r.pull.author };
       const now = s ?? signoff(r.plan.asks, r.pull.author, []);

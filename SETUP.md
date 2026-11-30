@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.9.4
+      - uses: ndelias/vera@v0.10.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -112,6 +112,17 @@ a **Vera: sign-off** check.
     can tell).
   - **A suggested change**, with GitHub's suggestion button, so the author
     can apply it.
+  - **skip:** and why, if it doesn't need you (`skip: just a rename`). Vera
+    looks again: if it agrees, the spot is cleared; if not, it says what
+    still looks risky, and a second skip clears it anyway. Only the reviewer
+    a spot is for can skip it, not the author (unless they're the only
+    one asked).
+- **Want a closer look somewhere Vera didn't flag?** Comment **verify:** and
+  why on that line (`verify: this changes who can refund`). It becomes a
+  spot for whoever owns that file (on the whole file works too). Anyone
+  asked to review, or the author, can add one. Click **Comment** (or **Add single comment**,
+  depending on GitHub's layout), or submit your review: comments in an unsubmitted review are only visible
+  to you, so Vera can't see them yet.
 - **ok on all of your spots signs you off.** Approving the pull request, or
   commenting `/vera sign-off`, still works too.
 - **The check** turns green when everyone asked has signed off. Until then

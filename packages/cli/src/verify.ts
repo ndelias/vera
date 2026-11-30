@@ -9,6 +9,7 @@
 // says so next to them.
 
 import { clearedFor, type FileHunk, type Skip, type SkipReason } from "@vera/agents/triage";
+import type { Spot, StoredStep } from "./people.ts";
 
 export type Range = { file: string; label: string; ranges: string; lines: number; url: string | null };
 export type Cleared = Range & { reason: SkipReason; note: string; engineersOnly: boolean };
@@ -107,7 +108,7 @@ const where = (r: Range) => (r.url ? `[\`${r.label}\`](${r.url} "${r.file}") ${r
 const more = (rows: unknown[]) => (rows.length > MAX_ROWS ? [`- and ${n(rows.length - MAX_ROWS, "more file")}`] : []);
 
 /** The line under the summary: what to verify, and how much Vera cleared. */
-export function headline(v: VerifyView, spots: number): string {
+export function headline(v: Pick<VerifyView, "total" | "spotLines" | "clearedLines" | "triaged">, spots: number): string {
   // Nothing cleared isn't a failure: say how much of the change the spots are, not "0 cleared".
   if (v.triaged && !v.clearedLines) return spots ? `**Verify ${n(spots, "spot")}** (${v.spotLines.toLocaleString("en-US")} of ${n(v.total, "changed line")})` : `**Nothing flagged to verify** · ${n(v.total, "changed line")}`;
   const verify = spots ? `**Verify ${n(spots, "spot")}** (${n(v.spotLines, "line")})` : "**Nothing flagged to verify**";
@@ -198,7 +199,10 @@ export function walkthroughSection(steps: WalkStep[], spots: { threadUrl?: strin
     const threads = s.spots.map((x) => spots[x]?.threadUrl).filter((u): u is string => !!u);
     const how = s.level === "verify"
       ? `**Verify**${threads.length ? ` in ${threads.length === 1 ? `[its thread](${threads[0]})` : threads.map((u, k) => `[thread ${k + 1}](${u})`).join(", ")}` : ""}`
-      : s.level === "cleared" ? `Cleared: ${s.why.map((w) => (s.why.length > 1 ? `\`${w.label}\` ${w.reason.toLowerCase()}` : w.reason)).join("; ")}` : "Skim";
+      : s.level === "cleared"
+        // Cleared by a reviewer (moves.ts) reads "Cleared by @ana: why"; by Vera, "Cleared: lockfile".
+        ? s.why.length === 1 && !s.why[0]!.label && s.why[0]!.reason.startsWith("by ") ? `Cleared ${s.why[0]!.reason}`
+        : `Cleared: ${s.why.map((w) => (s.why.length > 1 ? `\`${w.label}\` ${w.reason.toLowerCase()}` : w.reason)).join("; ")}` : "Skim";
     out.push(
       `**${i + 1}. ${cell(s.title)}** · ${how}`,
       cell(s.explain),
@@ -207,4 +211,60 @@ export function walkthroughSection(steps: WalkStep[], spots: { threadUrl?: strin
     );
   });
   return out;
+}
+
+/* ---------- Moves (moves.ts): the walkthrough and headline, redrawn ---------- */
+
+/** The walkthrough, small enough to keep in Vera's comment: links are rebuilt from each place's file. */
+export function storeSteps(walk: WalkStep[]): StoredStep[] {
+  return walk.map((s) => ({ t: s.title, e: s.explain, l: s.level, n: s.lines, p: s.places.map((r) => [r.file, r.label, r.ranges, r.lines]), s: s.spots, w: s.why.map((w) => [w.label, w.reason]) }));
+}
+
+/** The first line a place's ranges start at ("L10–12, L40" → 10). */
+const firstOf = (ranges: string) => Number(/\d+/.exec(ranges)?.[0] ?? 0);
+
+export function loadSteps(stored: StoredStep[], link: (file: string, line: number) => string | null): WalkStep[] {
+  return stored.map((s) => ({
+    title: s.t, explain: s.e, level: s.l, lines: s.n, spots: s.s,
+    places: s.p.map(([file, label, ranges, lines]) => ({ file, label, ranges, lines, url: link(file, firstOf(ranges)) })),
+    why: s.w.map(([label, reason]) => ({ label, reason })),
+  }));
+}
+
+/** Whether a place's ranges ("L10–12, L40") cover a line. */
+function covers(ranges: string, line: number): boolean {
+  return ranges.split(",").some((r) => {
+    const [a, b] = (r.match(/\d+/g) ?? []).map(Number);
+    return a !== undefined && line >= a && line <= (b ?? a);
+  });
+}
+
+/** The steps with reviewers' moves: a Verify step whose spots were all cleared is Cleared, with
+ * who and why; a step holding a spot someone added is Verify. `spots`: the brief's, moves applied. */
+export function movedSteps(steps: WalkStep[], spots: Spot[]): WalkStep[] {
+  const out = steps.map((st): WalkStep => {
+    if (st.level !== "verify" || !st.spots.length) return st;
+    const left = st.spots.filter((i) => !spots[i]?.cleared);
+    if (left.length) return { ...st, spots: left };
+    const why = st.spots.map((i) => spots[i]!.cleared!).map((c) => ({ label: "", reason: `by ${c.by}${c.over ? " over Vera's note" : ""}: ${c.reason}` }));
+    return { ...st, level: "cleared", spots: [], why };
+  });
+  spots.forEach((s, i) => {
+    if (!s.added) return;
+    const line = span(s.lines)?.[0];
+    const k = out.findIndex((st) => st.places.some((p) => p.file === s.file && line !== undefined && covers(p.ranges, line)));
+    if (k >= 0) out[k] = { ...out[k]!, level: "verify", why: [], spots: [...(out[k]!.level === "verify" ? out[k]!.spots : []), i] };
+  });
+  return out;
+}
+
+/** The headline once reviewers have moved spots: how many are left to verify, and what moved. */
+export function headlineFor(head: Pick<VerifyView, "total" | "spotLines" | "clearedLines" | "triaged">, spots: Spot[]): string {
+  const live = spots.filter((s) => !s.cleared).length;
+  const cleared = spots.filter((s) => s.cleared).length, added = spots.filter((s) => s.added).length;
+  if (!cleared && !added) return headline(head, live);
+  const moved = `${[cleared ? `${cleared} cleared` : "", added ? `${added} added` : ""].filter(Boolean).join(" and ")} by reviewers`;
+  const verify = live ? `**Verify ${n(live, "spot")}** (${moved})` : `**Nothing left to verify** (${moved})`;
+  const vera = !head.triaged ? "Vera couldn't clear anything this time" : head.clearedLines ? `${head.clearedLines.toLocaleString("en-US")} of ${n(head.total, "changed line")} cleared by Vera` : n(head.total, "changed line");
+  return `${verify} · ${vera}`;
 }

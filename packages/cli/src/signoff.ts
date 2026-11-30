@@ -11,6 +11,7 @@ import { describe, gradesMarker, type Grades, type Understanding } from "./under
 import { record, readRecord, type Seal } from "./sealed.ts";
 import type { Sent } from "./slack.ts";
 import type { SpotStatus } from "./threads.ts";
+import { movedLine } from "./moves.ts";
 
 export const CHECK = "Vera: sign-off";
 export const planMarker = (asks: Ask[], seal: Seal) => record("vera-plan", asks, seal);
@@ -120,8 +121,9 @@ export function spotLine(p: Spot, who: string, st?: SpotStatus): string {
   const at = p.lines.startsWith("L") ? p.lines : `L${p.lines}`;
   const link = p.threadUrl ?? p.url;
   const where = link ? `[\`${p.label}\` ${text(at)}](${link} "${p.file}")` : `\`${p.label}\` ${text(at)}`;
-  const state = st?.verified.includes(h) ? "✓ verified" : st?.change.includes(h) ? "change asked" : "to verify";
-  return `- ${dot(p.risk, RISK[p.risk])} ${where} · ${text(sentence(p.what))} **${state}**${st?.asked ? " · a question in the thread" : ""}`;
+  const state = p.cleared ? `cleared by ${p.cleared.by}${p.cleared.over ? " over Vera's note" : ""}` : st?.verified.includes(h) ? "✓ verified" : st?.change.includes(h) ? "change asked" : "to verify";
+  const added = p.added ? ` · added by ${p.added.by}` : "";
+  return `- ${dot(p.risk, RISK[p.risk])} ${where} · ${text(sentence(p.what))} **${state}**${added}${st?.asked ? " · a question in the thread" : ""}`;
 }
 
 export function spotRow(p: Spot): string {
@@ -171,7 +173,8 @@ export function statusBlock(s: Signoff, asks: Ask[], seal: Seal, u?: Understandi
     return ["", `#### ${p.who}`, "", ...roles, ...parts, ...(rows.length ? ["", "| Look at | Why |", "|---|---|", ...rows] : []), ...exam];
   });
   const kept = Object.keys(grades).length ? [gradesMarker(grades, seal)] : [];
-  return [OPEN, ...kept, `###### WHO SIGNS OFF · ${heading.toUpperCase()}`, ...blocks.flat(), CLOSE].join("\n");
+  const moved = brief.verify ? movedLine(brief.spots) : null;
+  return [OPEN, ...kept, `###### WHO SIGNS OFF · ${heading.toUpperCase()}`, ...(moved ? ["", moved] : []), ...blocks.flat(), CLOSE].join("\n");
 }
 
 /** Vera's comment with its status block swapped for a fresh one, or null if it has none. */
