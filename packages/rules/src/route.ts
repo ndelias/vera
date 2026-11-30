@@ -65,14 +65,17 @@ export function route(o: Ownership, paths: string[], areas: AreaGuess[], design:
     const touched = sure.length ? sure.map((a) => a.area) : top ? [top.area] : [];
     const area = touched[0];
     const designers = [...new Map(touched.flatMap((a) => inArea(o, a, "design")).map((p) => [p.handle, p])).values()];
-    // A team that declares designers, but none for these areas, has said
-    // design doesn't cover them: when Vera is unsure, it says so instead of
-    // asking (Nahuel's call, 4 Nov 2026).
-    const notCovered = !designers.length && design.confidence !== "high" && o.people.some((p) => p.role === "design");
+    // No designer for these areas and Vera unsure: nobody is asked, and the comment shows the
+    // design call to everyone instead, since someone on the team still shaped it. Sure of it:
+    // the lead signs off on design (Nahuel's calls, 4 and 30 Nov 2026).
+    const notCovered = !designers.length && design.confidence !== "high";
+    const anyDesigner = o.people.some((p) => p.role === "design");
     if (design.confidence === "high" && designers.length) {
       for (const p of designers) add({ who: p.handle, role: "design", action: "ask", why: `design decision (${design.confidence})` });
     } else if (notCovered) {
-      notes.push(`Might be a design decision (${design.confidence}), but no designer covers ${touched.join(" or ") || "these files"}, so nobody was asked.`);
+      notes.push(anyDesigner
+        ? `Might be a design decision (${design.confidence}), but no designer covers ${touched.join(" or ") || "these files"}, so nobody was asked.`
+        : `Might be a design decision (${design.confidence}), and no designer is named, so nobody was asked. The comment shows the design call to everyone.`);
     } else if (o.source !== "none") {
       askLead("design", designers.length ? `Might be a design decision (${design.confidence})` : `Design decision (${design.confidence}), but no designer is declared${area ? ` for ${area}` : ""}`, area);
     }

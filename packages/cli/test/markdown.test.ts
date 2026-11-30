@@ -101,3 +101,12 @@ test("the blocks can be redrawn from the comment alone", () => {
   assert.deepEqual(brief.spots.map((p) => [p.label, p.who]), [["a.ts", ["@ana"]], ["gone.ts", ["@ana"]]]);
   assert.equal(brief.spots[1]!.url, null);
 });
+
+test("a design call nobody signs off on is still shown to everyone", () => {
+  const md = toMarkdown({ ...base, design: { visible: true, confidence: "medium", what: "New wording for an invalid coupon" }, plan: { asks: [], notes: [] } }, SEAL);
+  assert.match(md, /###### DESIGN CALL\n\nPossibly a design call: New wording for an invalid coupon\. Nobody was asked to sign off on design, so whoever shaped it should take a look\./);
+  assert.ok(md.indexOf("###### DESIGN CALL") < md.indexOf("How Vera decided"), "not folded away");
+  const asked = toMarkdown({ ...base, design: { visible: true, confidence: "high", what: "New wording" }, plan: { asks: [{ who: "@lena", role: "design", action: "ask-lead", why: "no designer" }], notes: [] } }, SEAL);
+  assert.ok(!asked.includes("###### DESIGN CALL"), "when someone is asked, the call is in their part instead");
+  assert.ok(!toMarkdown(base, SEAL).includes("###### DESIGN CALL"), "no design decision, no section");
+});

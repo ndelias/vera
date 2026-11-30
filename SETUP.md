@@ -91,6 +91,11 @@ too (`"@your-org/engineers"`): then anyone with write access, other than
 the author, can sign off. For areas, designers, and more, see
 [`examples/vera.yml`](examples/vera.yml).
 
+No designer listed? When Vera is sure a change makes a design call (new
+wording or a new step for users), it asks the `lead` to sign off on design
+too. When it's only possibly one, it shows the design call to everyone
+instead, without a sign-off.
+
 ## 4. Open a pull request (1 minute)
 
 Open any pull request: **Pull requests → New pull request**, pick a

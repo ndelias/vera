@@ -65,10 +65,13 @@ test("unsure of a design decision where no designer covers the area: a note, nob
   assert.ok(plan.notes.some((n) => /no designer covers Search, so nobody was asked/.test(n)));
 });
 
-test("unsure of a design decision and no designers declared at all: still the lead", () => {
+test("no designers declared at all: the lead signs off on design only when Vera is sure", () => {
   const o = fromVeraYml(`lead: "@lena"\nareas:\n  - { name: Search, paths: ["src/search/"] }\npeople:\n  - { handle: "@ana", role: engineer, areas: [Search] }\n`);
-  const plan = route(o, ["src/search/ui.vue"], [{ area: "Search", confidence: "high", reason: "search UI" }], { decision: true, confidence: "medium", what: "new filter chips" });
-  assert.ok(plan.asks.some((a) => a.who === "@lena" && a.role === "design" && a.action === "ask-lead"));
+  const unsure = route(o, ["src/search/ui.vue"], [{ area: "Search", confidence: "high", reason: "search UI" }], { decision: true, confidence: "medium", what: "new filter chips" });
+  assert.ok(!unsure.asks.some((a) => a.role === "design"), "unsure: shown to everyone, nobody asked");
+  assert.ok(unsure.notes.some((n) => /no designer is named, so nobody was asked/.test(n)));
+  const sure = route(o, ["src/search/ui.vue"], [{ area: "Search", confidence: "high", reason: "search UI" }], { decision: true, confidence: "high", what: "new filter chips" });
+  assert.ok(sure.asks.some((a) => a.who === "@lena" && a.role === "design" && a.action === "ask-lead"), "sure: the lead");
 });
 
 test("a design decision in several areas asks each area's designers", () => {

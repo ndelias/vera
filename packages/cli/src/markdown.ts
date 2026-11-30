@@ -94,6 +94,12 @@ export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.as
   else if (r.plan.asks.length) lines.push("<sub>Sign off by approving, or comment `/vera sign-off` (add a role, like `/vera sign-off design`, for just that one).</sub>");
   else lines.push(...(r.plan.notes.length ? r.plan.notes : ["Vera couldn't name anyone for this change."]).map((n) => `> ${n}`));
 
+  // A design call nobody was asked to sign off on is still shown to everyone: someone on the
+  // team shaped it, designer or not (Nahuel's call, 30 Nov 2026).
+  if (r.design?.visible && !r.plan.asks.some((a) => a.role === "design")) {
+    lines.push("###### DESIGN CALL", "", `${r.design.confidence === "high" ? "" : "Possibly a design call: "}${sentence(plain(r.design.what))} Nobody was asked to sign off on design, so whoever shaped it should take a look.`, "");
+  }
+
   // The walkthrough replaces Also changed and Cleared; without it (the Guide gave no answer), they're back.
   if (walk?.length) lines.push("", ...walkthroughSection(walk, brief.spots).slice(0, -1));
   else if (v) lines.push("", ...sections(v).slice(0, -1));
