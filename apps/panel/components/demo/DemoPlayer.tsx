@@ -6,49 +6,54 @@ import { Arrow } from "../Arrow";
 import { DotNumber } from "../DotNumber";
 import { Mark } from "../Mark";
 import {
-  ASK,
-  ASK_CHANNEL,
+  ABOUT,
+  ADDED,
   BEFORE_REVIEW,
   CHANGE,
-  QUESTIONS,
+  CHANGED,
+  CLEARED_LINES,
+  DESIGN_CALL,
+  REMOVED,
+  SPOTS,
+  SPOT_LINES,
+  WALK,
   afterReview,
   askEvents,
-  type BrieferOutput,
-  type ExaminerOutput,
-  type MapperOutput,
+  okEvent,
+  suggestEvents,
+  threadOf,
+  type Level,
   type Risk,
+  type Spot,
 } from "@/lib/demo/run";
 
-// Replays the scripted run as the run viewer will replay real ones: events
-// arrive in order, spaced by their own timings (long waits for people are
-// compressed), and everything on screen is derived from the events so far.
-// The run stops at the reviewer's turn: the visitor answers, approves, and
-// the rest of the run (grading, then sign-off) is generated from the answers.
+// Replays the scripted run the way a real run plays: events arrive in order,
+// spaced by their own timings (long waits for people are compressed), and
+// everything on screen is derived from the events so far. The run stops at
+// the reviewer's turn: the visitor answers each spot (ok, a question for
+// Vera, or a suggested change), and their last ok plays the rest.
 
 type Phase = "idle" | "watch" | "review" | "signoff" | "done";
+type Chat = Extract<TraceEvent, { type: "chat" }>;
 
-const AGENTS: { id: AgentName; name: string }[] = [
-  { id: "mapper", name: "Mapper" },
-  { id: "briefer", name: "Briefer" },
-  { id: "examiner", name: "Examiner" },
-  { id: "signoff", name: "Sign-off" },
+const AGENTS: { id: AgentName; name: string; job: string }[] = [
+  { id: "briefer", name: "Briefer", job: "Verify" },
+  { id: "triage", name: "Triage", job: "Cleared" },
+  { id: "guide", name: "Guide", job: "Walkthrough" },
+  { id: "explainer", name: "Explainer", job: "Answers" },
 ];
 const MAX_GAP_MS = 1500; // waits longer than this (people, mostly) play in this long
-const RISK_LABEL: Record<Risk, string> = { high: "high risk", mid: "medium risk", low: "low risk" };
+const RISK_LABEL: Record<Risk, string> = { high: "High risk", mid: "Medium risk", low: "Low risk" };
+const LEVEL_LABEL: Record<Level, string> = { verify: "Verify", skim: "Skim", cleared: "Cleared" };
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
 const usd = (n: number) => `$${n.toFixed(n < 0.1 ? 3 : 2)}`;
-type Chat = Extract<TraceEvent, { type: "chat" }>;
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const clock = (ms: number) => {
   const m = Math.round(ms / 60_000);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
 };
-
-function outputOf<T>(events: TraceEvent[], agent: AgentName, has: (o: unknown) => boolean): T | undefined {
-  const e = events.findLast((x) => x.type === "agent.output" && x.agent === agent && has(x.output));
-  return e && e.type === "agent.output" ? (e.output as T) : undefined;
-}
+const levelOf = (path: string) => WALK.find((s) => s.files.includes(path))?.level;
 
 export function DemoPlayer() {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -57,11 +62,9 @@ export function DemoPlayer() {
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [reviewStart, setReviewStart] = useState(0);
-  const [asked, setAsked] = useState<string[]>([]);
   const logRef = useRef<HTMLOListElement>(null);
-  const reviewRef = useRef<HTMLDivElement>(null);
+  const spotsRef = useRef<HTMLDivElement>(null);
 
   // Play the next event after its own gap (compressed), while playing.
   useEffect(() => {
@@ -72,14 +75,14 @@ export function DemoPlayer() {
       if (phase === "signoff") setPhase("done");
       return;
     }
-    const prev = cursor === 0 ? (queue === BEFORE_REVIEW ? 0 : reviewStart) : queue[cursor - 1]!.at;
+    const prev = cursor === 0 ? 0 : queue[cursor - 1]!.at;
     const gap = Math.min(MAX_GAP_MS, Math.max(120, queue[cursor]!.at - prev));
     const id = window.setTimeout(() => {
       setEvents((es) => [...es, queue[cursor]!]);
       setCursor((c) => c + 1);
     }, gap / speed);
     return () => window.clearTimeout(id);
-  }, [cursor, phase, playing, queue, reviewStart, speed]);
+  }, [cursor, phase, playing, queue, speed]);
 
   // Keep the newest step in view inside the run log (not the page).
   useEffect(() => {
@@ -87,11 +90,11 @@ export function DemoPlayer() {
     if (log) log.scrollTop = log.scrollHeight;
   }, [events.length]);
 
-  // When it's the reviewer's turn, bring the questions into view.
+  // When it's the reviewer's turn, bring the spots into view.
   useEffect(() => {
     if (phase !== "review") return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    reviewRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    spotsRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }, [phase]);
 
   const trace = useMemo(() => {
@@ -101,28 +104,24 @@ export function DemoPlayer() {
   }, [events]);
   const sums = totals(trace);
 
-  const map = outputOf<MapperOutput>(events, "mapper", (o) => typeof o === "object" && o !== null && "areas" in o);
-  const briefs = outputOf<BrieferOutput>(events, "briefer", (o) => typeof o === "object" && o !== null && "briefs" in o);
-  const questions = outputOf<ExaminerOutput>(events, "examiner", (o) => typeof o === "object" && o !== null && "questions" in o);
-  const grade = outputOf<{ right: number; of: number }>(events, "examiner", (o) => typeof o === "object" && o !== null && "right" in o);
-  const rules = events.filter((e) => e.type === "rule.eval" && e.rule !== "Vera: sign-off");
-  const passed = events.some((e) => e.type === "rule.eval" && e.rule === "Vera: sign-off" && e.matched);
-  const signoffs = new Map<string, Extract<TraceEvent, { type: "signoff" }>>();
-  for (const e of events) if (e.type === "signoff") signoffs.set(e.role, e);
-  const last = events.at(-1);
-  const elapsed = last ? last.at : 0;
-  // An agent can run more than once (the Briefer answers questions), so its
-  // state follows its latest start and end.
+  const done = (agent: AgentName) => events.some((e) => e.type === "agent.output" && e.agent === agent);
   const status = (agent: AgentName) => {
     const started = events.findLastIndex((e) => e.type === "agent.start" && e.agent === agent);
     const ended = events.findLastIndex((e) => e.type === "agent.end" && e.agent === agent);
     return started < 0 ? "waiting" : started > ended ? "running" : "done";
   };
   const chats = events.filter((e): e is Chat => e.type === "chat");
-  const mine = chats.filter((c) => c.channel === ASK_CHANNEL);
-  const threads = new Map<string, Chat[]>();
-  for (const c of chats) if (c.channel !== ASK_CHANNEL) threads.set(c.channel, [...(threads.get(c.channel) ?? []), c]);
+  const thread = (spot: Spot) => chats.filter((c) => c.channel === threadOf(spot.id));
+  const isOk = (spot: Spot) => thread(spot).some((c) => c.who === "@you" && c.text === "ok");
+  const suggested = (spot: Spot) => thread(spot).some((c) => c.who === "@you" && c.text.startsWith(spot.suggest?.text ?? "\u0000"));
+  const asked = (spot: Spot, q: string) => thread(spot).some((c) => c.who === "@you" && c.text === q);
+  const okCount = SPOTS.filter(isOk).length;
+  const signoffs = new Map<string, Extract<TraceEvent, { type: "signoff" }>>();
+  for (const e of events) if (e.type === "signoff") signoffs.set(e.role, e);
+  const passed = events.some((e) => e.type === "rule.eval" && e.rule === "Vera: sign-off" && e.matched);
+  const slack = chats.filter((c) => c.via === "slack");
   const current = AGENTS.find((a) => status(a.id) === "running");
+  const elapsed = events.at(-1)?.at ?? 0;
 
   const start = () => {
     setPhase("watch");
@@ -132,41 +131,31 @@ export function DemoPlayer() {
     setEvents([]);
     setQueue(BEFORE_REVIEW);
     setCursor(0);
-    setAnswers({});
-    setAsked([]);
     setReviewStart(0);
     setPhase("watch");
     setPlaying(true);
   };
-  const approve = () => {
-    const at = (events.at(-1)?.at ?? 0) + 2_000;
-    setReviewStart(at);
-    // If Vera held back an answer because the check was open, it keeps its
-    // word once you've answered.
-    const held = ASK.filter((a) => a.check && asked.includes(a.id)).map(
-      (a): TraceEvent => ({
-        type: "chat",
-        at: at + 1_750,
-        via: "github",
-        channel: ASK_CHANNEL,
-        who: "@vera",
-        text: `Now that you've answered: ${a.answer}`,
-        refs: a.refs,
-      }),
-    );
-    setQueue([...afterReview(at, answers), ...held].sort((x, y) => x.at - y.at));
-    setCursor(0);
-    setPhase("signoff");
+  const next = () => (events.at(-1)?.at ?? 0) + 300;
+  const play = (more: TraceEvent[]) => {
+    setQueue((q) => [...q, ...more]);
     setPlaying(true);
   };
-  const answeredAll = QUESTIONS.questions.every((q) => answers[q.id]);
-  const askVera = (id: string) => {
-    const ask = ASK.find((a) => a.id === id);
-    if (!ask || playing) return;
-    const at = (events.at(-1)?.at ?? 0) + 300;
-    setAsked((a) => [...a, id]);
-    setQueue((q) => [...q, ...askEvents(at, ask, true)]);
-    setPlaying(true);
+  const ask = (spot: Spot, id: string) => {
+    const a = spot.asks.find((x) => x.id === id);
+    if (a && !playing) play(askEvents(next(), spot, a));
+  };
+  const suggest = (spot: Spot) => {
+    if (spot.suggest && !playing) play(suggestEvents(next(), spot));
+  };
+  const ok = (spot: Spot) => {
+    if (playing || isOk(spot)) return;
+    const at = next();
+    // The last ok signs you off as engineer, and the rest of the run plays.
+    if (okCount + 1 === SPOTS.length) {
+      setReviewStart(at);
+      play([okEvent(at, spot), ...afterReview(at)]);
+      setPhase("signoff");
+    } else play([okEvent(at, spot)]);
   };
 
   return (
@@ -204,15 +193,15 @@ export function DemoPlayer() {
         {phase === "idle"
           ? "Larkspur is a made-up online shop. One of its engineers opened a pull request written with a coding agent. Start the demo to watch Vera work on it, then review it yourself."
           : phase === "review"
-            ? "Your turn: you're the reviewer. Answer two questions about the change, then approve."
+            ? `Your turn: you're the engineer asked to review. Answer each spot: ok, ask Vera, or suggest a change. ${okCount} of ${SPOTS.length} ok.`
             : phase === "done"
-              ? `Signed off: every role approved ${clock(elapsed - reviewStart)} after your review (the waits played compressed).`
-              : phase === "signoff" && signoffs.size >= 5
-                ? "Waiting for people to sign off. Each long wait plays in a second."
+              ? `Signed off: everyone was done ${clock(elapsed - reviewStart)} after your review (the waits played compressed).`
+              : phase === "signoff"
+                ? "You're signed off. Waiting for design, in Slack. Each long wait plays in a second."
                 : current
-                  ? `${current.name} is working.`
-                  : last?.type === "rule.eval"
-                    ? "Checking the team's rules in .vera.yml."
+                  ? `${current.name} is working: ${current.job.toLowerCase()}.`
+                  : events.at(-1)?.type === "rule.eval" || events.at(-1)?.type === "signoff"
+                    ? "Reading .vera.yml: who is asked."
                     : "Starting…"}
       </p>
 
@@ -224,26 +213,24 @@ export function DemoPlayer() {
             </p>
             <h2>{CHANGE.title}</h2>
             <p className="muted demo-meta">
-              {CHANGE.author}, with a coding agent · <span className="mono">+412 −88</span> · {CHANGE.files.length} files ·{" "}
-              <span className="demo-label">{CHANGE.labels[0]}</span>
+              {CHANGE.author}, with a coding agent · <span className="mono">+{ADDED} −{REMOVED}</span> · {CHANGE.files.length} files
             </p>
             <p className={`demo-check${passed ? " is-passed" : ""}`}>
               <span className="demo-check-dot" aria-hidden="true" />
-              Vera: sign-off · {passed ? "all approved" : events.length ? "pending" : "not started"}
+              Vera: sign-off · {passed ? "all signed off" : signoffs.size ? `waiting on ${[...signoffs.values()].filter((s) => s.status !== "approved").length} of ${signoffs.size}` : "not started"}
             </p>
           </header>
 
           <ul className="demo-files" aria-label="Changed files">
             {CHANGE.files.map((f) => {
-              const area = map?.areas.find((a) => a.files.includes(f.path));
+              const level = done("guide") ? levelOf(f.path) : undefined;
               return (
                 <li key={f.path}>
-                  <span className={`risk${area ? ` is-${area.risk}` : ""}`} aria-hidden="true" />
                   <span className="mono demo-path">{f.path}</span>
                   <span className="mono muted demo-lines">
                     +{f.added} −{f.removed}
                   </span>
-                  {area ? <span className="sr-only">{RISK_LABEL[area.risk]}</span> : null}
+                  {level ? <span className={`level is-${level}`}>{LEVEL_LABEL[level]}</span> : <span />}
                 </li>
               );
             })}
@@ -255,159 +242,26 @@ export function DemoPlayer() {
                 <Mark size={18} />
               </span>
               <strong>vera</strong>
-              <span className="muted">
-                {passed ? "reviewed this pull request" : events.length ? "is reviewing this pull request" : "will comment here"}
-              </span>
+              <span className="muted">{passed ? "reviewed this pull request" : events.length ? "is reviewing this pull request" : "will comment here"}</span>
             </div>
             <div className="demo-comment-body">
-              {map ? (
+              {done("briefer") ? (
                 <div className="demo-block">
-                  <h3 className="pr-mock-label">What this touches</h3>
-                  <ul className="demo-areas">
-                    {map.areas.map((a) => (
-                      <li key={a.name}>
-                        <span className={`risk is-${a.risk}`} aria-hidden="true" />
-                        <span>
-                          <strong>{a.name}</strong> <span className="muted">· {a.why}</span>
-                          <span className="sr-only"> ({RISK_LABEL[a.risk]})</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="pr-mock-flag">
-                    <span className="pr-mock-flag-label">Likely AI-written</span>
-                    {map.likelyAi.reasons.join(", ")}.
+                  <p className="pr-mock-headline">
+                    <strong>Verify {SPOTS.length} spots</strong>{" "}
+                    <span className="muted">
+                      ({SPOT_LINES} of {CHANGED} changed lines){done("triage") ? ` · ${CLEARED_LINES} cleared by Vera` : ""}
+                    </span>
                   </p>
-                </div>
-              ) : (
-                <p className="muted demo-empty">The map appears here when the Mapper is done.</p>
-              )}
-
-              {rules.length ? (
-                <div className="demo-block">
-                  <h3 className="pr-mock-label">Rules (.vera.yml)</h3>
-                  <ul className="demo-rules">
-                    {rules.map((r) =>
-                      r.type === "rule.eval" ? (
-                        <li key={r.rule} className={r.matched ? "is-matched" : undefined}>
-                          <span className="mono">{r.rule}</span>
-                          <span className="muted">{r.matched ? r.detail : `no: ${r.detail}`}</span>
-                        </li>
-                      ) : null,
-                    )}
-                  </ul>
-                </div>
-              ) : null}
-
-              {briefs ? (
-                <div className="demo-block">
-                  <h3 className="pr-mock-label">One brief per role</h3>
-                  <div className="demo-briefs">
-                    {briefs.briefs.map((b) => (
-                      <div key={b.role} className="demo-brief">
-                        <p className="demo-brief-head">
-                          <strong>{b.role}</strong>
-                          <span className="muted mono">
-                            {b.to} · {b.via === "slack" ? "Slack" : "GitHub"}
-                          </span>
-                        </p>
-                        <p>{b.summary}</p>
-                        <ul className="muted">
-                          {b.points.map((p) => (
-                            <li key={p}>{p}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {questions ? (
-                <div className="demo-block demo-review" ref={reviewRef}>
-                  <div className="demo-ask">
-                    <h3 className="pr-mock-label">Ask Vera about the change</h3>
-                    {mine.length ? (
-                      <ol className="demo-chat">
-                        {mine.map((c, i) => (
-                          <ChatLine key={i} chat={c} />
-                        ))}
-                      </ol>
-                    ) : (
-                      <p className="muted">
-                        Vera reads the code and answers with the lines it used. It won&apos;t give away the answers to your check
-                        while it&apos;s open.
-                      </p>
-                    )}
-                    {phase === "review" ? (
-                      <div className="demo-chips" role="group" aria-label="Questions you can ask">
-                        {ASK.filter((a) => !asked.includes(a.id)).map((a) => (
-                          <button key={a.id} type="button" className="demo-chip" onClick={() => askVera(a.id)} disabled={playing}>
-                            {a.question}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                  <h3 className="pr-mock-label">Before you approve</h3>
-                  {questions.questions.map((q, i) => {
-                    const chosen = answers[q.id];
-                    const graded = Boolean(grade);
-                    return (
-                      <fieldset key={q.id} className="demo-question" disabled={phase !== "review"}>
-                        <legend>
-                          {i + 1}. {q.prompt}
-                        </legend>
-                        <pre className="demo-diff" aria-label={`From ${q.file}`}>
-                          <span className="demo-diff-file">{q.file}</span>
-                          {q.diff.map((line) => (
-                            <span key={line} className={line.startsWith("+") ? "is-add" : line.startsWith("-") ? "is-del" : undefined}>
-                              {line}
-                            </span>
-                          ))}
-                        </pre>
-                        <div className="demo-options">
-                          {q.options.map((o) => (
-                            <label
-                              key={o.id}
-                              className={`demo-option${graded && o.id === q.answer ? " is-answer" : ""}${graded && chosen === o.id && o.id !== q.answer ? " is-wrong" : ""}`}
-                            >
-                              <input
-                                type="radio"
-                                name={q.id}
-                                value={o.id}
-                                checked={chosen === o.id}
-                                onChange={() => setAnswers((a) => ({ ...a, [q.id]: o.id }))}
-                              />
-                              {o.text}
-                            </label>
-                          ))}
-                        </div>
-                        {graded ? (
-                          <p className={`demo-explain${chosen === q.answer ? " is-right" : ""}`}>
-                            <strong>{chosen === q.answer ? "Right." : "Not quite."}</strong> {q.explain}
-                          </p>
-                        ) : null}
-                      </fieldset>
-                    );
-                  })}
-                  {phase === "review" ? (
-                    <button type="button" className="pill" disabled={!answeredAll || playing} onClick={approve}>
-                      Approve with these answers
-                    </button>
-                  ) : null}
-                  {phase === "signoff" && !grade ? <p className="muted">Grading your answers…</p> : null}
-                  {grade ? (
-                    <p className="pr-mock-flag">
-                      <span className="pr-mock-flag-label">Understanding</span>
-                      {grade.right} of {grade.of} recorded on your approval.{" "}
-                      {grade.right < grade.of
-                        ? "Your approval still counts: the gate is off by default, and the record shows what was missed."
-                        : "It shows next to your name on the approval."}
+                  {done("triage") ? (
+                    <p className="pr-mock-about">
+                      <strong>What this change does:</strong> {ABOUT}
                     </p>
                   ) : null}
                 </div>
-              ) : null}
+              ) : (
+                <p className="muted demo-empty">Vera&apos;s comment appears here as the agents finish.</p>
+              )}
 
               {signoffs.size ? (
                 <div className="demo-block">
@@ -418,37 +272,118 @@ export function DemoPlayer() {
                         <span className={`signoff${s.status === "approved" ? " is-done" : ""}`} aria-hidden="true" />
                         <strong>{s.role}</strong> <span className="muted">{s.who}</span>{" "}
                         <span className="muted">
-                          · {s.status === "approved" ? "approved" : s.status === "reminded" ? "reminded" : "asked"} in{" "}
-                          {s.via === "slack" ? "Slack" : "GitHub"}
-                          {s.status !== "asked" && s.at > reviewStart + 10_000 ? `, after ${clock(s.at - reviewStart)}` : ""}
-                          {s.note ? ` · "${s.note}"` : ""}
+                          {s.status === "approved"
+                            ? `· signed off in ${s.via === "slack" ? "Slack" : "GitHub"}${s.note ? ` · ${s.note}` : ""}`
+                            : s.role === "Engineer"
+                              ? `· ${okCount} of ${SPOTS.length} spots ok`
+                              : `· waiting · ${DESIGN_CALL}`}
                         </span>
                       </li>
                     ))}
                   </ul>
                 </div>
               ) : null}
-            </div>
-          </div>
 
-          {threads.size ? (
-            <div className="demo-threads">
-              <div className="pr-mock-head">
-                <strong>Conversations</strong>
-                <span className="muted">Vera answering reviewers in Slack and on the PR</span>
-              </div>
-              {[...threads.entries()].map(([channel, msgs]) => (
-                <div key={channel} className="demo-thread">
-                  <p className="demo-thread-head mono">
-                    {channel} · {msgs[0]!.via === "slack" ? "Slack" : "GitHub"}
-                  </p>
-                  <ol className="demo-chat">
-                    {msgs.map((c, i) => (
-                      <ChatLine key={i} chat={c} />
+              {done("guide") ? (
+                <div className="demo-block">
+                  <h3 className="pr-mock-label">
+                    Walkthrough · {WALK.length} steps · {WALK.filter((s) => s.level === "verify").length} to verify ·{" "}
+                    {WALK.filter((s) => s.level === "skim").length} to skim · {WALK.filter((s) => s.level === "cleared").length} cleared
+                  </h3>
+                  <ol className="demo-walk">
+                    {WALK.map((s) => (
+                      <li key={s.title}>
+                        <p>
+                          <strong>{s.title}</strong> <span className={`level is-${s.level}`}>{LEVEL_LABEL[s.level]}</span>
+                        </p>
+                        <p className="muted">
+                          {s.explain}
+                          {s.reason ? ` Cleared: ${s.reason}.` : ""}
+                        </p>
+                      </li>
                     ))}
                   </ol>
                 </div>
-              ))}
+              ) : null}
+            </div>
+          </div>
+
+          {done("briefer") ? (
+            <div className="demo-spots" ref={spotsRef}>
+              <div className="pr-mock-head">
+                <strong>Spots to verify</strong>
+                <span className="muted">each a thread on its lines, for @you</span>
+              </div>
+              {SPOTS.map((spot, i) => {
+                const msgs = thread(spot);
+                const okd = isOk(spot);
+                return (
+                  <div key={spot.id} className={`demo-spot${okd ? " is-ok" : ""}`}>
+                    <p className="demo-spot-head">
+                      <span className={`risk is-${spot.risk}`} aria-hidden="true" />
+                      <strong>
+                        Verify {i + 1} of {SPOTS.length}
+                      </strong>{" "}
+                      <span className="muted">
+                        · {RISK_LABEL[spot.risk]} · <span className="mono">{spot.file}</span> L{spot.lines}
+                      </span>
+                      {okd ? <span className="level is-ok">ok</span> : null}
+                    </p>
+                    <p>
+                      {spot.what}. <span className="muted">{spot.why}</span>
+                    </p>
+                    <pre className="demo-diff" aria-label={`From ${spot.file}`}>
+                      {spot.diff.map((line) => (
+                        <span key={line} className={line.startsWith("+") ? "is-add" : line.startsWith("-") ? "is-del" : undefined}>
+                          {line}
+                        </span>
+                      ))}
+                    </pre>
+                    {msgs.length ? (
+                      <ol className="demo-chat">
+                        {msgs.map((c, j) => (
+                          <ChatLine key={j} chat={c} />
+                        ))}
+                      </ol>
+                    ) : null}
+                    {phase === "review" && !okd ? (
+                      <div className="demo-actions" role="group" aria-label={`Answer spot ${i + 1}`}>
+                        <button type="button" className="pill" onClick={() => ok(spot)} disabled={playing}>
+                          ok
+                        </button>
+                        {spot.asks
+                          .filter((a) => !asked(spot, a.question))
+                          .map((a) => (
+                            <button key={a.id} type="button" className="demo-chip" onClick={() => ask(spot, a.id)} disabled={playing}>
+                              Ask: {a.question}
+                            </button>
+                          ))}
+                        {spot.suggest && !suggested(spot) ? (
+                          <button type="button" className="demo-chip" onClick={() => suggest(spot)} disabled={playing}>
+                            Suggest a change: {spot.suggest.text.replace(/:$/, "")}
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {slack.length ? (
+            <div className="demo-threads">
+              <div className="pr-mock-head">
+                <strong>Slack</strong>
+                <span className="muted">Vera answering @ines about the design call</span>
+              </div>
+              <div className="demo-thread">
+                <ol className="demo-chat">
+                  {slack.map((c, i) => (
+                    <ChatLine key={i} chat={c} />
+                  ))}
+                </ol>
+              </div>
             </div>
           ) : null}
         </section>
@@ -456,13 +391,13 @@ export function DemoPlayer() {
         <aside className="demo-run" aria-label="The run">
           <div className="demo-run-head">
             <p className="pr-mock-label">Run · demo-482</p>
-            <p className="mono muted">Claude Opus 5.5 · read-only tools</p>
+            <p className="mono muted">Claude Sonnet 5.5 · read-only tools</p>
           </div>
           <ul className="demo-agents">
             {AGENTS.map((a) => (
               <li key={a.id} className={`demo-agent is-${status(a.id)}`}>
                 <span className="demo-agent-dot" aria-hidden="true" />
-                {a.name}
+                {a.name} <span className="muted">· {a.job}</span>
                 <span className="sr-only"> ({status(a.id)})</span>
               </li>
             ))}
@@ -473,7 +408,7 @@ export function DemoPlayer() {
               if (e.type === "agent.start")
                 return (
                   <li key={i} className="demo-log-agent">
-                    {AGENTS.find((a) => a.id === e.agent)?.name}: {e.task}
+                    {AGENTS.find((a) => a.id === e.agent)?.name ?? "Sign-off"}: {e.task}
                   </li>
                 );
               if (e.type === "tool.call")
@@ -505,7 +440,7 @@ export function DemoPlayer() {
                     <span className="mono">rule</span>
                     <span className="muted">
                       {" "}
-                      {e.rule}: {e.matched ? "yes" : "no"}
+                      {e.rule}: {e.detail}
                     </span>
                   </li>
                 );
@@ -513,19 +448,16 @@ export function DemoPlayer() {
                 return (
                   <li key={i}>
                     <span className="mono">{e.via}</span>
-                    <span className="muted">
-                      {" "}
-                      {e.who === "@vera" ? `@vera answered in ${e.channel}` : `${e.who} asked in ${e.channel}`}
-                    </span>
+                    <span className="muted"> {e.who === "@vera" ? "@vera answered" : `${e.who === "@you" ? "you" : e.who}: ${e.text.split("\n")[0]!.slice(0, 48)}`}</span>
                   </li>
                 );
-              if (e.type === "signoff" && e.status !== "asked")
+              if (e.type === "signoff")
                 return (
                   <li key={i}>
-                    <span className="mono">{e.via}</span>
+                    <span className="mono">sign-off</span>
                     <span className="muted">
                       {" "}
-                      {e.who} {e.status}
+                      {e.role} {e.who} {e.status === "approved" ? "signed off" : "asked"}
                     </span>
                   </li>
                 );
@@ -564,8 +496,8 @@ export function DemoPlayer() {
       {phase === "done" ? (
         <div className="demo-done">
           <p>
-            <strong>Signed off.</strong> 5 of 5 approvals, understanding {grade?.right ?? 0} of {grade?.of ?? 2} recorded, and
-            Vera&apos;s part cost {usd(sums.costUsd)} across {sums.modelCalls} model calls and {sums.toolCalls} tool calls.
+            <strong>Signed off.</strong> You checked {SPOTS.length} spots, {SPOT_LINES} of {CHANGED} changed lines, and the walkthrough covered the
+            rest. Vera&apos;s part cost {usd(sums.costUsd)} across {sums.modelCalls} model calls.
           </p>
           <button type="button" className="pill is-quiet" onClick={restart}>
             Watch it again
@@ -578,6 +510,7 @@ export function DemoPlayer() {
 
 function ChatLine({ chat }: { chat: Chat }) {
   const vera = chat.who === "@vera";
+  const [first, ...code] = chat.text.split("\n");
   return (
     <li className={`demo-msg${vera ? " is-vera" : ""}`}>
       <span className="demo-msg-avatar" aria-hidden="true">
@@ -585,7 +518,16 @@ function ChatLine({ chat }: { chat: Chat }) {
       </span>
       <div>
         <p className="demo-msg-who">{chat.who === "@you" ? "You" : chat.who}</p>
-        <p>{chat.text}</p>
+        <p>{first}</p>
+        {code.length ? (
+          <pre className="demo-diff demo-suggestion" aria-label="Suggested change">
+            {code.map((line) => (
+              <span key={line} className="is-add">
+                {line}
+              </span>
+            ))}
+          </pre>
+        ) : null}
         {chat.refs?.length ? (
           <p className="demo-refs">
             {chat.refs.map((r) => (
