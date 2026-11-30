@@ -19,7 +19,7 @@ import { people, readBrief } from "./people.ts";
 import { message, readSent, sendAll, withSent } from "./slack.ts";
 import { CHECK, fromSlack, readPlan, status, statusBlock, toCheck, withStatus } from "./signoff.ts";
 import { latestAnswers, open, readExam, readGrades, type Grades, type Understanding } from "./understanding.ts";
-import { answers, newThreads, pending, refresh, reuse, verifiedEvents } from "./threads.ts";
+import { ANSWER_NOTE, answers, newThreads, pending, refresh, reuse, verifiedEvents } from "./threads.ts";
 import { explainRequest, parseExplanation } from "@vera/agents/explainer";
 import { refused, sealFor, type Seal } from "./sealed.ts";
 import Anthropic from "@anthropic-ai/sdk";
@@ -144,7 +144,7 @@ async function explain(gh: ReturnType<typeof github>, ref: PullRef, pull: Awaite
   const e = parseExplanation(m);
   if (!e) return console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Vera had no answer for the question in the thread on ${spot.file}.`);
   const author = e.needsAuthor && asker.toLowerCase() !== pull.author.toLowerCase() ? [`@${pull.author}, can you fill in what Vera can't tell from the code?`] : [];
-  await gh.reply(ref, spot.thread, [e.answer, "", ...author, ...(author.length ? [""] : []), "<sub>Vera explains from the diff and the thread; whether it's right is your call.</sub>"].join("\n"))
+  await gh.reply(ref, spot.thread, [e.answer, "", ...author, ...(author.length ? [""] : []), ANSWER_NOTE].join("\n"))
     .catch((err) => console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Vera's answer wasn't posted: ${(err as Error).message}`));
 }
 

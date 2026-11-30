@@ -53,6 +53,8 @@ export function threadBody(spot: Spot, k: number, n: number): string {
 
 const HINT = "<sub>Reply **ok** (or ✓) when you've checked it · ask a question and Vera answers · or suggest the change (the ± button) for the author.</sub>";
 const STALE = "**No longer flagged** in Vera's latest review";
+/** The last line of Vera's answer to a question in a thread: how a later run knows it was answered. */
+export const ANSWER_NOTE = "<sub>Vera explains from the diff and the thread; whether it's right is your call.</sub>";
 
 /** A thread whose spot Vera no longer flags: its label says so, the text and replies stay. */
 export function staleBody(body: string): string {
@@ -79,7 +81,7 @@ export function refresh(spots: Spot[], comments: LineComment[], ids: (number | n
 
 /** Replies Vera hasn't acted on yet, across every spot's thread: ✓ from the person asked
  * (for a 👍), suggested changes (for a 👀), and questions with no answer from Vera after
- * them. A run started for one reply can be cancelled when people reply quickly (GitHub keeps
+ * them (another bot reply, like a ✓ pressed in Slack, isn't an answer). A run started for one reply can be cancelled when people reply quickly (GitHub keeps
  * only the newest waiting run), so each run catches up on all of them. Which reactions
  * already exist is for the caller to check. A question from Slack arrives with its answer. */
 export function pending(spots: Spot[], comments: LineComment[]): { react: { id: number; content: "+1" | "eyes" }[]; questions: { spot: number; id: number; who: string }[] } {
@@ -94,7 +96,7 @@ export function pending(spots: Spot[], comments: LineComment[]): { react: { id: 
       const v = verdict(c.body);
       if (v === "verified" && mine.has(handle(c.who))) react.push({ id: c.id, content: "+1" });
       if (v === "change") react.push({ id: c.id, content: "eyes" });
-      if (v === "question" && !thread.slice(k + 1).some((x) => isBot(x.who))) questions.push({ spot: i, id: c.id, who: c.who });
+      if (v === "question" && !thread.slice(k + 1).some((x) => isBot(x.who) && x.body.includes(ANSWER_NOTE))) questions.push({ spot: i, id: c.id, who: c.who });
     });
   });
   return { react, questions };

@@ -4,7 +4,7 @@ import { fileHunks } from "@vera/agents/triage";
 import type { LineComment } from "@vera/tools/github";
 import type { Spot } from "../src/people.ts";
 import { status } from "../src/signoff.ts";
-import { answers, newThreads, pending, placement, refresh, reuse, staleBody, threadBody, verdict, verifiedEvents } from "../src/threads.ts";
+import { ANSWER_NOTE, answers, newThreads, pending, placement, refresh, reuse, staleBody, threadBody, verdict, verifiedEvents } from "../src/threads.ts";
 
 const hunks = fileHunks([{ path: "a.ts", patch: "@@ -8,4 +8,6 @@\n a\n-b\n+c\n+d\n+e\n f\n@@ -60,2 +62,2 @@\n-x\n+y" }]);
 const spot = (lines: string, who: string[], thread?: number): Spot => ({ file: "a.ts", label: "a.ts", lines, url: null, what: "Applies the discount", why: "Totals can go negative", risk: "high", who, ...(thread ? { thread } : {}) });
@@ -92,11 +92,14 @@ test("each run catches up on replies whose own run was cancelled", () => {
   const ok = c("ana", "ok", root.id);
   const notAsked = c("raj", "✓", root.id);
   const q1 = c("ana", "why can it go negative?", root.id);
-  const answered = c("vera-ndelias[bot]", "Because…", root.id);
+  const answered = c("vera-ndelias[bot]", `Because…\n\n${ANSWER_NOTE}`, root.id);
   const q2 = c("raj", "what about refunds?", root.id);
   const change = c("raj", "```suggestion\nx\n```", root.id);
   const fromSlack = c("vera-ndelias[bot]", "**ana** asked in Slack:\n\n> why?", root.id);
-  const todo = pending([spot("10-12", ["@ana"], root.id), spot("62", ["@ana"])], [root, ok, notAsked, q1, answered, q2, change, fromSlack]);
+  const q3 = c("raj", "is this covered by a test?", root.id, { at: "2026-11-25T20:00:00Z" });
+  const slackOk = c("vera-ndelias[bot]", "<!-- vera-slack-answer:ana:D1 -->\n✓ verified in Slack", root.id, { at: "2026-11-25T21:00:00Z" });
+  const todo = pending([spot("10-12", ["@ana"], root.id), spot("62", ["@ana"])], [root, ok, notAsked, q1, answered, q2, change, fromSlack, q3, slackOk]);
   assert.deepEqual([...todo.react].sort((a, b) => a.id - b.id), [{ id: ok.id, content: "+1" }, { id: change.id, content: "eyes" }], "👍 only for the person asked");
-  assert.deepEqual(todo.questions, [{ spot: 0, id: q2.id, who: "raj" }], "a question Vera already answered, or one from Slack, isn't asked again");
+  assert.deepEqual(todo.questions.map((q) => q.id), [q2.id, q3.id], "a question Vera already answered, or one from Slack, isn't asked again");
+  assert.ok(todo.questions.some((q) => q.id === q3.id), "a ✓ pressed in Slack after a question isn't an answer to it");
 });
