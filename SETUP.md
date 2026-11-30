@@ -1,7 +1,7 @@
 # Set up Vera in 5 minutes
 
-Vera reviews each pull request on your repo and shrinks what your reviewers
-have to read. It posts one comment with:
+Vera reviews each pull request on your repo and brings your reviewers the
+parts that matter, so review goes faster. It posts one comment with:
 
 - **What this change does,** in plain words.
 - **Verify:** the 3–5 spots that most need a person, each as a thread on

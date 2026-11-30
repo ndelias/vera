@@ -1,5 +1,5 @@
 // Verify, Also changed and Cleared (Nahuel's calls, 25 Nov 2026): Vera
-// shrinks what people read. The Briefer's spots are what a reviewer verifies,
+// brings reviewers the parts that matter. The Briefer's spots are what a reviewer verifies,
 // one tick each; what Triage cleared is folded away with a reason; everything
 // else is listed as also changed, to read as they see fit.
 //

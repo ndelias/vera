@@ -95,7 +95,7 @@ export const MILESTONES: { id: string; title: string; status: Status; body: stri
   },
   {
     id: "v0.9",
-    title: "Shrink what people read",
+    title: "Bring reviewers what matters",
     status: "done",
     body: "The spots as threads on the code, a walkthrough of every change, and cleared parts with a reason. Tested on 105 real pull requests before it shipped.",
   },
