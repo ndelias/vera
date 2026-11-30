@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.10.0
+      - uses: ndelias/vera@v0.10.1
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -184,7 +184,7 @@ your Slack workspace, and step 3's `.vera.yml`, since Slack IDs go there.
 
 People without a `slack` ID still get everything on the pull request.
 
-**Answering from Slack** (✓, ask, or suggest a change with buttons, and
+**Answering from Slack** (✓, ask, suggest a change, or not needed, with buttons, and
 asking Vera questions in chat) needs Vera's small server and a GitHub App
 for it to post as: about 30 minutes more, in
 [`apps/slack/README.md`](apps/slack/README.md#replies-the-server).

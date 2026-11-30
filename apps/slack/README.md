@@ -25,7 +25,7 @@ before (BUILD-PLAN, M6):
 4. **The workflow.** Pass it to Vera:
 
    ```yaml
-   - uses: ndelias/vera@v0.10.0
+   - uses: ndelias/vera@v0.10.1
      with:
        anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
        slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -110,8 +110,10 @@ box for a question; Vera answers in Slack and copies the question and its
 answer into the thread, asking the author there when only they can tell.
 **Needs a change** opens a box for what should change and, if they have
 it, the code, which goes in the thread as a suggestion the author can
-apply. ✓ on all of their spots signs them off as engineer. Nothing extra
-to set up: it uses the same app and the same Slack settings.
+apply. **Not needed** opens a box for why the spot doesn't need them; it
+goes in the thread as their `skip:`, and Vera looks again there, as for a
+skip typed on GitHub. ✓ on all of their spots signs them off as engineer.
+Nothing extra to set up: it uses the same app and the same Slack settings.
 
 Why an app: Vera only counts what GitHub vouches for. GitHub records who
 wrote each comment, and Vera counts a Slack sign-off only when the app
@@ -142,7 +144,7 @@ asked for.
    address (`github.com/apps/<name>`):
 
    ```yaml
-   - uses: ndelias/vera@v0.10.0
+   - uses: ndelias/vera@v0.10.1
      with:
        anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
        slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}

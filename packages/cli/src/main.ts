@@ -252,10 +252,10 @@ if (args[0] === "sign-off") {
     // again, so a skip it agrees with counts in this run. The stored brief stays the Briefer's.
     let brief = stored;
     if (stored && lines) {
-      let lv = live(stored, lines, pull.author, asks);
+      let lv = live(stored, lines, pull.author, asks, SLACK_APP, sent);
       if (lv.todos.length && (await settle(gh, ref, pull, lv.brief, lv.todos))) {
         lines = (await gh.lineComments(ref).catch(() => null)) ?? lines;
-        lv = live(stored, lines, pull.author, asks);
+        lv = live(stored, lines, pull.author, asks, SLACK_APP, sent);
       }
       brief = lv.brief;
     }
@@ -359,7 +359,7 @@ try {
     }
     // Engineers who already answered ok on all their spots stay signed off, as approvals do,
     // with reviewers' moves (moves.ts) applied: a cleared spot is done, an added one waits.
-    const moved = threads ? live(briefOf(r, threads), threads.comments, r.pull.author, r.plan.asks).brief : null;
+    const moved = threads ? live(briefOf(r, threads), threads.comments, r.pull.author, r.plan.asks, SLACK_APP, prior).brief : null;
     const done = threads && moved ? verifiedEvents(answers(moved.spots, threads.comments, SLACK_APP, prior).verified, threads.comments) : [];
     const s = read && status(r.plan.asks, r.pull.author, read[0], fromSlack(read[1], SLACK_APP, prior).comments, MARKER, done);
     // New questions mean earlier answers don't count; the engineer answers these ones.
@@ -369,7 +369,7 @@ try {
     if (slackToken) {
       // The stored brief with reviewers' moves applied, so Slack shows what the comment shows.
       const stored = readBrief(body, seal)!;
-      const brief = threads ? live(stored, threads.comments, r.pull.author, r.plan.asks).brief : stored;
+      const brief = threads ? live(stored, threads.comments, r.pull.author, r.plan.asks, SLACK_APP, prior).brief : stored;
       const everyone = people(r.plan.asks, brief, r.exam?.questions.map((q) => q.question) ?? []);
       const pr = { url: r.pull.ref.url, repo: `${r.pull.ref.owner}/${r.pull.ref.repo}`, number: r.pull.ref.number, title: r.pull.title, author: r.pull.author };
       const now = s ?? signoff(r.plan.asks, r.pull.author, []);

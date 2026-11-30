@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LineComment } from "@vera/tools/github";
 import type { Spot } from "../src/people.ts";
-import { foundMark, moveMark, moves, movedLine, readFound, reasonOf, type Context } from "../src/moves.ts";
+import { foundMark, live, moveMark, moves, movedLine, readFound, reasonOf, type Context } from "../src/moves.ts";
 import { answers } from "../src/threads.ts";
 
 let n = 0;
@@ -133,4 +133,17 @@ test("a team of one: the author, as the only person asked, can clear their own s
   // With anyone else asked, the author still can't.
   const team = moves([spot(root.id, ["@mira", "@ana"])], [root, skip], { ...ctx, asked: ["@mira", "@ana"] });
   assert.match(team.todos[0]!.kind === "reply" ? team.todos[0]!.body : "", /^Spots on your own change are cleared by the reviewer they're for/);
+});
+
+test("a skip from Slack (Not needed) is the person's own, from the conversation Vera messaged them in", () => {
+  const root = c(BOT, "<!-- vera-spot -->", null, 9);
+  const fromSlack = c("vera-app[bot]", "<!-- vera-slack-answer:ana:D1 -->\nskip: only a rename\n\n_From **ana** in Slack._", root.id, 10);
+  assert.equal(reasonOf(fromSlack.body, "skip"), "only a rename");
+  const brief = { spots: [spot(root.id)], design: null, docs: [], verify: true };
+  const asks = [{ who: "@ana", role: "engineer" as const, action: "ask" as const, why: "" }];
+  const r = live(brief, [root, fromSlack], "mira", asks, "vera-app", { "@ana": { channel: "D1", ts: "1" } });
+  assert.deepEqual(r.todos, [{ kind: "recheck", spot: 0, id: fromSlack.id, thread: root.id, by: "@ana", reason: "only a rename" }]);
+  // From another conversation, or without the app named, it's the app's own reply: no skip.
+  assert.deepEqual(live(brief, [root, fromSlack], "mira", asks, "vera-app", { "@ana": { channel: "D9", ts: "1" } }).todos, []);
+  assert.deepEqual(live(brief, [root, fromSlack], "mira", asks).todos, []);
 });

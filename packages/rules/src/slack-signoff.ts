@@ -49,6 +49,8 @@ export function slackSigner(author: string, body: string, app: string): { who: s
 export const SPOT_VERIFIED = "vera_spot_verified";
 export const SPOT_EXPLAIN = "vera_spot_explain";
 export const SPOT_CHANGE = "vera_spot_change";
+/** "Not needed": a skip from Slack, with the reason (moves.ts reads it as the person's own). */
+export const SPOT_SKIP = "vera_spot_skip";
 
 const ANSWER = /<!-- vera-slack-answer:([A-Za-z0-9-]+)(?::([A-Za-z0-9]+))? -->/;
 const quote = (s: string) => s.trim().split("\n").map((l) => `> ${l}`).join("\n");
@@ -59,12 +61,14 @@ const quote = (s: string) => s.trim().split("\n").map((l) => `> ${l}`).join("\n"
 export function slackAnswer(
   who: string,
   channel: string,
-  kind: "verified" | "change" | "explain",
-  t: { what?: string; code?: string; question?: string; answer?: string } = {},
+  kind: "verified" | "change" | "explain" | "skip",
+  t: { what?: string; code?: string; question?: string; answer?: string; why?: string } = {},
 ): string {
   const h = handle(who);
   const head = `<!-- vera-slack-answer:${h}:${channel.replace(/[^A-Za-z0-9]/g, "")} -->`;
   if (kind === "verified") return `${head}\n✓ Verified by **${h}** in Slack.`;
+  // The line the Action reads is the skip itself, as if typed in the thread.
+  if (kind === "skip") return `${head}\nskip: ${(t.why ?? "").replace(/\s+/g, " ").trim()}\n\n_From **${h}** in Slack._`;
   if (kind === "change") {
     return [head, `Needs a change, from **${h}** in Slack:`, "", quote(t.what ?? ""), ...(t.code?.trim() ? ["", "```suggestion", t.code.replace(/\n+$/, ""), "```"] : [])].join("\n");
   }

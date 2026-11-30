@@ -124,7 +124,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.10.0
+      - uses: ndelias/vera@v0.10.1
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -178,7 +178,7 @@ Everyone Vera asks has to sign off, one way or the other:
 - **Answer the spots on the code.** ✓ on every spot Vera posted for you
   signs you off as engineer.
 - **Press the buttons in Vera's Slack message**, when your team has set
-  that up: ✓, ask, or suggest a change, for each spot. Vera posts them on
+  that up: ✓, ask, suggest a change, or not needed, for each spot. Vera posts them on
   the pull request for you.
 
 Requesting changes takes your sign-off back.

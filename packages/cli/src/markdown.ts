@@ -101,7 +101,7 @@ export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.as
     if (stored && JSON.stringify(stored).length <= MAX_STEPS) brief.steps = stored;
   }
   // The brief as stored is the Briefer's; what's shown has reviewers' moves applied.
-  const lv = threads ? live(brief, threads.comments, r.pull.author, r.plan.asks).brief : brief;
+  const lv = threads ? live(brief, threads.comments, r.pull.author, r.plan.asks, threads.app, threads.sent).brief : brief;
   const lines = [MARKER, planMarker(r.plan.asks, seal), ...(exam ? [examMarker(exam.questions, exam.why, seal)] : []), briefMarker(brief, seal), ""];
 
   if (v) lines.push(HEADER, "");
