@@ -73,7 +73,7 @@ test("the comment: Vera's header, the headline, what it does, the engineer's spo
   assert.match(md, /^\*\*What this change does:\*\* Adds coupons to the cart\. Totals can't go below zero\.$/m);
   assert.match(md, /\*\*Engineering · verify in each thread\*\*\n\n- <picture>.*alt="High"><\/picture> \[`cart\.ts` L10-12\]\(.*\) · Applies the discount\. \*\*to verify\*\*$/m);
   assert.ok(!md.includes("| Look at | Why |"), "no table when the spots are threads");
-  assert.match(md, /✓ on all of yours signs you off as engineer/);
+  assert.match(md, /ok on all of yours signs you off as engineer/);
   const order = ["#### @ana", "<summary><b>Also changed</b> · 3 lines in 2 files", "<summary><b>Cleared by Vera</b> · 4 lines in 2 files", "How Vera decided"].map((x) => md.indexOf(x));
   assert.ok(!order.includes(-1), String(order));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));

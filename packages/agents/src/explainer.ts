@@ -12,6 +12,8 @@ export type Question = {
   spot: { file: string; lines: string; what: string; why: string };
   /** The file's diff in this pull request. */
   diff: string;
+  /** The pull request's other changed files, so an answer can follow a call into them. */
+  others?: { path: string; patch: string }[];
   /** The thread so far, oldest first, ending with the question. */
   thread: { who: string; body: string }[];
 };
@@ -19,7 +21,7 @@ export type Explanation = { answer: string; needsAuthor: boolean };
 
 const INSTRUCTIONS = `You are Vera, a code review assistant. A reviewer asked a question in the thread on a spot Vera told them to verify. Answer it from the change itself: what the code does, what it affects, and what could go wrong.
 
-Answer in at most 120 words, plainly, as a colleague who has read the diff. Point at line numbers when it helps. Only claim what the diff and the thread show; if something isn't in them, say so.
+Answer in at most 120 words, plainly, as a colleague who has read the diff. Point at line numbers when it helps. Only claim what the diff and the thread show; if something isn't in them, say so. The pull request's other changed files are there too: use them when the answer depends on code they change.
 
 Set "needsAuthor" to true when the answer depends on what the author intended or on something outside the diff (a decision, a ticket, how it's deployed). Then answer what you can and say what only the author can tell them.
 
@@ -31,6 +33,19 @@ const OUTPUT_SCHEMA = {
   required: ["answer", "needsAuthor"],
   additionalProperties: false,
 } as const;
+
+/** The other files' changes, in the pull request's order, up to about 30,000 characters in all. */
+function otherFiles(others: { path: string; patch: string }[]): string[] {
+  const out: string[] = [];
+  let left = 30000;
+  for (const f of others) {
+    if (left <= 0) break;
+    out.push(`--- ${f.path}`, f.patch.slice(0, left));
+    left -= f.patch.length;
+  }
+  const cut = others.length - out.length / 2;
+  return out.length ? ["The pull request's other changed files:", "```diff", ...out, "```", ...(cut > 0 ? [`(${cut} more ${cut === 1 ? "file" : "files"} not shown.)`] : []), ""] : [];
+}
 
 export function explainRequest(model: string, q: Question): Anthropic.MessageCreateParamsNonStreaming {
   const content = [
@@ -44,6 +59,7 @@ export function explainRequest(model: string, q: Question): Anthropic.MessageCre
     q.diff.slice(0, 30000),
     "```",
     "",
+    ...otherFiles(q.others ?? []),
     "The thread:",
     ...q.thread.map((c) => `${c.who}: ${c.body}`),
   ].join("\n");

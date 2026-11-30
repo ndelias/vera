@@ -172,6 +172,17 @@ export function client(token: string | undefined, onCall: OnCall = () => {}) {
       await send("github.react", "POST", `/repos/${ref.owner}/${ref.repo}/pulls/comments/${commentId}/reactions`, { content }, "Reacting to the reply");
     },
 
+    /** Rewrites one of Vera's own comments on the code (a thread's first comment). */
+    async editLine(ref: PullRef, commentId: number, body: string): Promise<void> {
+      await send("github.line-comment.edit", "PATCH", `/repos/${ref.owner}/${ref.repo}/pulls/comments/${commentId}`, { body }, "Updating Vera's thread");
+    },
+
+    /** The reactions on a comment on the code, with who added each. */
+    async lineReactions(ref: PullRef, commentId: number): Promise<{ content: string; who: string }[]> {
+      const raw = await all<{ content: string; user: { login: string } | null }>("github.line-reactions", `/repos/${ref.owner}/${ref.repo}/pulls/comments/${commentId}/reactions`);
+      return raw.map((r) => ({ content: r.content, who: r.user?.login ?? "ghost" }));
+    },
+
     /** Reacts to a comment, so the person who wrote it sees Vera read it. */
     async react(ref: PullRef, commentId: number, content: "+1" | "confused"): Promise<void> {
       await send("github.react", "POST", `/repos/${ref.owner}/${ref.repo}/issues/comments/${commentId}/reactions`, { content }, "Reacting to the comment");

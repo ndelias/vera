@@ -4,7 +4,7 @@ import { fileHunks } from "@vera/agents/triage";
 import type { LineComment } from "@vera/tools/github";
 import type { Spot } from "../src/people.ts";
 import { status } from "../src/signoff.ts";
-import { answers, newThreads, placement, reuse, threadBody, verdict, verifiedEvents } from "../src/threads.ts";
+import { ANSWER_NOTE, answers, newThreads, pending, placement, refresh, reuse, staleBody, threadBody, verdict, verifiedEvents } from "../src/threads.ts";
 
 const hunks = fileHunks([{ path: "a.ts", patch: "@@ -8,4 +8,6 @@\n a\n-b\n+c\n+d\n+e\n f\n@@ -60,2 +62,2 @@\n-x\n+y" }]);
 const spot = (lines: string, who: string[], thread?: number): Spot => ({ file: "a.ts", label: "a.ts", lines, url: null, what: "Applies the discount", why: "Totals can go negative", risk: "high", who, ...(thread ? { thread } : {}) });
@@ -23,7 +23,7 @@ test("a spot's thread sits on its lines, kept inside one hunk of the diff", () =
 test("the thread says which spot it is, for whom, and how to answer", () => {
   const body = threadBody(spot("10-12", ["@ana"]), 1, 3);
   assert.match(body, /^<!-- vera-spot -->\n\*\*Verify 1 of 3\*\* · High risk · for @ana\n\nApplies the discount\. Totals can go negative\./);
-  assert.match(body, /Reply ✓ when you've checked it/);
+  assert.match(body, /Reply \*\*ok\*\* \(or ✓\) when you've checked it/);
 });
 
 test("a push keeps Vera's threads on spots that are still there, and starts the rest", () => {
@@ -36,7 +36,7 @@ test("a push keeps Vera's threads on spots that are still there, and starts the 
 });
 
 test("replies read as ✓, a change, a question, or nothing", () => {
-  for (const b of ["✓", "✅ checked", "LGTM", "Verified, thanks", "looks good", "👍"]) assert.equal(verdict(b), "verified", b);
+  for (const b of ["✓", "✅ checked", "LGTM", "Verified, thanks", "looks good", "👍", "ok", "OK!", "checked", "done"]) assert.equal(verdict(b), "verified", b);
   assert.equal(verdict("```suggestion\nif (total < 0) total = 0\n```"), "change");
   assert.equal(verdict("Needs a change: clamp at zero"), "change");
   for (const b of ["Why does this skip the cache?", "explain the retry", "ok but what about admins?"]) assert.equal(verdict(b), "question", b);
@@ -68,4 +68,38 @@ test("a ✓ from Vera's own account, or on a spot with no thread, counts for not
   const a = answers(spots, [c("github-actions[bot]", "✓", 1)]);
   assert.deepEqual(a.status[0]?.verified, []);
   assert.deepEqual(a.verified, {});
+});
+
+test("a review again: kept threads get the current label, the others say they're no longer flagged", () => {
+  const kept = c("vera-ndelias[bot]", threadBody(spot("10-12", []), 1, 4), null, { line: 11 });
+  const gone = c("vera-ndelias[bot]", threadBody(spot("40", []), 4, 4), null, { line: 40 });
+  const human = c("ana", "<!-- vera-spot --> pasted", null, { line: 70 });
+  const reply = c("ana", "✓", kept.id);
+  const spots = [spot("10-12", ["@ana"]), spot("62", ["@ana"])];
+  const edits = refresh(spots, [kept, gone, human, reply], [kept.id, null]);
+  assert.deepEqual(edits.map((e) => e.id), [kept.id, gone.id], "never someone else's comment, never a reply");
+  assert.match(edits[0]!.body, /\*\*Verify 1 of 2\*\* · High risk · for @ana/);
+  assert.match(edits[1]!.body, /^~~Verify 4 of 4~~ · High risk · \*\*No longer flagged\*\* in Vera's latest review$/m);
+  assert.match(edits[1]!.body, /Applies the discount\. Totals can go negative\./, "the text stays");
+  assert.ok(!edits[1]!.body.includes("Reply **ok**"), "no prompt to answer a spot that's gone");
+  assert.equal(staleBody(edits[1]!.body), edits[1]!.body, "marked once");
+  const again = refresh(spots, [{ ...kept, body: edits[0]!.body }, { ...gone, body: edits[1]!.body }], [kept.id, null]);
+  assert.deepEqual(again, [], "nothing to edit the second time");
+});
+
+test("each run catches up on replies whose own run was cancelled", () => {
+  const root = c("vera-ndelias[bot]", "<!-- vera-spot -->", null);
+  const ok = c("ana", "ok", root.id);
+  const notAsked = c("raj", "✓", root.id);
+  const q1 = c("ana", "why can it go negative?", root.id);
+  const answered = c("vera-ndelias[bot]", `Because…\n\n${ANSWER_NOTE}`, root.id);
+  const q2 = c("raj", "what about refunds?", root.id);
+  const change = c("raj", "```suggestion\nx\n```", root.id);
+  const fromSlack = c("vera-ndelias[bot]", "**ana** asked in Slack:\n\n> why?", root.id);
+  const q3 = c("raj", "is this covered by a test?", root.id, { at: "2026-11-25T20:00:00Z" });
+  const slackOk = c("vera-ndelias[bot]", "<!-- vera-slack-answer:ana:D1 -->\n✓ verified in Slack", root.id, { at: "2026-11-25T21:00:00Z" });
+  const todo = pending([spot("10-12", ["@ana"], root.id), spot("62", ["@ana"])], [root, ok, notAsked, q1, answered, q2, change, fromSlack, q3, slackOk]);
+  assert.deepEqual([...todo.react].sort((a, b) => a.id - b.id), [{ id: ok.id, content: "+1" }, { id: change.id, content: "eyes" }], "👍 only for the person asked");
+  assert.deepEqual(todo.questions.map((q) => q.id), [q2.id, q3.id], "a question Vera already answered, or one from Slack, isn't asked again");
+  assert.ok(todo.questions.some((q) => q.id === q3.id), "a ✓ pressed in Slack after a question isn't an answer to it");
 });

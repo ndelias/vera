@@ -19,3 +19,14 @@ test("an answer, whether the author is needed, or nothing when it's unusable", (
   assert.equal(parseExplanation(reply("{", "max_tokens")), null);
   assert.equal(parseExplanation(reply(JSON.stringify({ answer: "", needsAuthor: false }))), null);
 });
+
+test("the answer can follow a call into the pull request's other files", () => {
+  const big = "x".repeat(25000);
+  const r = explainRequest("m", { title: "Coupons", about: null, spot: { file: "cart.js", lines: "36-37", what: "Total", why: "Can go negative" }, diff: "@@ -1 +1 @@", others: [{ path: "coupons.js", patch: "+export function discount() {}" }, { path: "a.js", patch: big }, { path: "b.js", patch: big }], thread: [{ who: "ana", body: "Is the discount capped?" }] });
+  const content = String(r.messages[0]!.content);
+  assert.match(content, /The pull request's other changed files:\n```diff\n--- coupons\.js\n\+export function discount\(\) \{\}/);
+  assert.match(content, /--- b\.js/, "cut to fit, not dropped");
+  assert.ok(content.length < 70000, "capped at about 30,000 characters of other files");
+  const alone = String(explainRequest("m", { title: "t", about: null, spot: { file: "a", lines: "1", what: "w", why: "y" }, diff: "", thread: [] }).messages[0]!.content);
+  assert.ok(!alone.includes("other changed files"), "nothing when it's the only file");
+});

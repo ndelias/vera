@@ -90,7 +90,7 @@ export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.as
   // With no engineer asked, the places have nobody's block to sit in.
   const unclaimed = brief.spots.filter((p) => !p.who.length);
   if (unclaimed.length) lines.push("###### WHERE TO LOOK", "", "| Look at | Why |", "|---|---|", ...unclaimed.map(spotRow), "");
-  if (v && r.plan.asks.some((a) => a.role === "engineer") && brief.spots.length) lines.push("<sub>Answer each spot in its thread on the code: ✓ when you've checked it, a question for Vera, or a suggested change for the author. ✓ on all of yours signs you off as engineer. Approving, or commenting `/vera sign-off`, still works.</sub>");
+  if (v && r.plan.asks.some((a) => a.role === "engineer") && brief.spots.length) lines.push("<sub>Answer each spot in its thread on the code: ok (or ✓) when you've checked it, a question for Vera, or a suggested change for the author. ok on all of yours signs you off as engineer. Approving, or commenting `/vera sign-off`, still works.</sub>");
   else if (r.plan.asks.length) lines.push("<sub>Sign off by approving, or comment `/vera sign-off` (add a role, like `/vera sign-off design`, for just that one).</sub>");
   else lines.push(...(r.plan.notes.length ? r.plan.notes : ["Vera couldn't name anyone for this change."]).map((n) => `> ${n}`));
 
