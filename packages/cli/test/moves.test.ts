@@ -103,4 +103,7 @@ test("verify: on the whole file (Comment on file) adds a spot over its changed l
   const r = moves([], [onFile, outdated], { ...ctx, changed: (f) => (f === "b.ts" ? "1-18" : null) });
   assert.deepEqual(r.spots.map((s) => [s.file, s.lines, s.who]), [["b.ts", "1-18", ["@raj"]]]);
   assert.deepEqual(moves([], [onFile], ctx).spots.map((s) => s.lines), ["1"], "without the walkthrough, its first line");
+  // GitHub gives a comment on the whole file line 1: still the file's changed lines.
+  const asGitHubSends = { ...onFile, line: 1 };
+  assert.deepEqual(moves([], [asGitHubSends], { ...ctx, changed: () => "1-18" }).spots.map((s) => s.lines), ["1-18"]);
 });

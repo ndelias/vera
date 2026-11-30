@@ -116,7 +116,8 @@ export function moves(spots: Spot[], comments: LineComment[], ctx: Context): { s
     const owners = ctx.owners[c.path] ?? ctx.fallback;
     if (!label.has(c.path)) label.set(c.path, ctx.label(c.path));
     // The whole file: its changed lines, as far as Vera knows them.
-    const lines = c.line === null ? ctx.changed?.(c.path) ?? "1" : c.start && c.start < c.line ? `${c.start}-${c.line}` : String(c.line);
+    // (GitHub gives a comment on the whole file line 1, or none.)
+    const lines = c.onFile || c.line === null ? ctx.changed?.(c.path) ?? String(c.line ?? 1) : c.start && c.start < c.line ? `${c.start}-${c.line}` : String(c.line);
     out.push({
       file: c.path, label: label.get(c.path)!, lines, url: null, what: reason, why: `Added by ${at(who)}`, risk: "medium", who: owners,
       thread: c.id, threadUrl: c.url, added: { by: at(who), reason, at: c.at },
