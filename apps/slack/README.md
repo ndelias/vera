@@ -25,7 +25,7 @@ before (BUILD-PLAN, M6):
 4. **The workflow.** Pass it to Vera:
 
    ```yaml
-   - uses: ndelias/vera@v0.9.1
+   - uses: ndelias/vera@v0.9.2
      with:
        anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
        slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -142,7 +142,7 @@ asked for.
    address (`github.com/apps/<name>`):
 
    ```yaml
-   - uses: ndelias/vera@v0.9.1
+   - uses: ndelias/vera@v0.9.2
      with:
        anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
        slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
