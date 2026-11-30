@@ -211,8 +211,7 @@ people:
         <div className="section-head">
           <h2>Where it&apos;s at</h2>
           <p>
-            Vera is installable (v0.8.0) and reviews its own pull requests and my portfolio&apos;s. Each step ends with
-            something that runs and the numbers behind it.
+            Vera is installable now. Next, a few teams are trying it before I announce it publicly.
           </p>
         </div>
         <ol className="roadmap">
