@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.9.3
+      - uses: ndelias/vera@v0.9.4
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -90,6 +90,11 @@ Any one of the people listed signing off is enough. A GitHub team works
 too (`"@your-org/engineers"`): then anyone with write access, other than
 the author, can sign off. For areas, designers, and more, see
 [`examples/vera.yml`](examples/vera.yml).
+
+No designer listed? When Vera is sure a change makes a design call (new
+wording or a new step for users), it asks the `lead` to sign off on design
+too. When it's only possibly one, it shows the design call to everyone
+instead, without a sign-off.
 
 ## 4. Open a pull request (1 minute)
 

@@ -62,7 +62,9 @@ The comment has three parts:
   posted as a thread on its lines. Reply ok (or ✓) when you've checked it, ask a
   question and Vera answers (or asks the author), or suggest a change with
   GitHub's suggestion button. ✓ on all of yours signs you off as engineer.
-  Designers get the design call, docs people the changed docs.
+  Designers get the design call, docs people the changed docs. With no
+  designer named, the lead signs off on design when Vera is sure it's a
+  design call; otherwise the call is shown to everyone, without a sign-off.
 - **Walkthrough:** every change, grouped into steps in reading order, each
   with a short explanation and marked Verify (look closely), Skim, or
   Cleared (safe to skip, with the reason).
@@ -118,7 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.9.3
+      - uses: ndelias/vera@v0.9.4
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
