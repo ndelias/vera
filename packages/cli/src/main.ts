@@ -148,7 +148,11 @@ async function settle(gh: ReturnType<typeof github>, ref: PullRef, pull: Awaited
   // A verify: is looked into before it's handed over: what the code shows, the lines that settle it,
   // and how much it matters. Without an answer this time, it's looked at again on the next run.
   for (const t of todos.filter((x): x is Extract<Todo, { kind: "look" }> => x.kind === "look").slice(0, 3)) {
-    const handoff = `${t.tag.length ? `${t.tag.join(", ")}, ` : ""}${t.by} asked for a closer look here. ${t.owners.length ? `It's for ${t.owners.join(", ")}: reply **ok** here when you've checked it.` : "Nobody is named to review this file, so it's for whoever signs off as engineer."}`;
+    // When whoever asked is the one it's for, it's theirs to check, without naming them twice.
+    const self = t.owners.length === 1 && t.owners[0]!.replace(/^@/, "").toLowerCase() === t.by.replace(/^@/, "").toLowerCase();
+    const handoff = self
+      ? "It's yours to check: reply **ok** here when you have."
+      : `${t.tag.length ? `${t.tag.join(", ")}, ` : ""}${t.by} asked for a closer look here. ${t.owners.length ? `It's for ${t.owners.join(", ")}: reply **ok** here when you've checked it.` : "Nobody is named to review this file, so it's for whoever signs off as engineer."}`;
     let body = `${t.by} added this as a spot to verify: ${t.reason}. ${handoff}\n\n${moveMark("added", t.id)}`;
     if (apiKey) {
       const diff = pull.files.find((f) => f.path === t.file)?.patch ?? "";
