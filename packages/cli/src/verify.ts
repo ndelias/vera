@@ -1,6 +1,7 @@
 // Verify, Also changed and Cleared (Nahuel's calls, 25 Nov 2026): how Vera
 // sorts a change so reviewers find the parts that matter. The Briefer's spots
-// are what a reviewer verifies, one ok each; what Triage cleared is folded away with a reason; everything
+// are what a reviewer verifies, one ok each (a reply in the spot's thread,
+// read by threads.ts's verdict()); what Triage cleared is folded away with a reason; everything
 // else is listed as also changed, to read as they see fit.
 //
 // A hunk the Briefer points at is always Verify, even if Triage would clear it.
