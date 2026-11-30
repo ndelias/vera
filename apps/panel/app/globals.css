@@ -1424,6 +1424,13 @@ th.num {
 .pr-mock-questions {
   padding-left: 20px;
 }
+.pr-mock-headline,
+.pr-mock-about {
+  margin: 0;
+}
+.pr-mock-about {
+  margin-top: 8px;
+}
 .pr-mock figcaption {
   padding: var(--space-4) var(--card-pad);
   border-top: 1px solid var(--line);

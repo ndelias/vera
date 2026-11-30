@@ -52,10 +52,7 @@ export default function Product() {
       <section className="section" id="preview">
         <div className="section-head">
           <h2>What a reviewer sees</h2>
-          <p>
-            One comment on the pull request and one check. The comment says where to look and who needs to sign off;
-            the check shows who&apos;s left. Neither blocks the merge.
-          </p>
+          <p>One comment on the pull request, a thread on each spot, and one check. Neither blocks the merge.</p>
         </div>
         <figure className="pr-mock">
           <div className="pr-mock-head">
@@ -65,35 +62,40 @@ export default function Product() {
           </div>
           <div className="pr-mock-body">
             <div>
-              <h3 className="pr-mock-label">What this touches</h3>
-              <ul className="pr-mock-list">
-                <li><span className="risk is-high" />totals.ts L40–88 · Calls the pricing service <span className="muted">· a timeout leaves the total undefined</span></li>
-                <li><span className="risk is-mid" />OrderSummary.tsx L12–30 · New rounding line <span className="muted">· discount codes may round differently</span></li>
-                <li><span className="risk" />totals.test.ts L1–60 · Tests for the new totals <span className="muted">· none covers a timeout</span></li>
-              </ul>
-              <p className="pr-mock-flag">
-                <span className="pr-mock-flag-label">Likely AI-written</span>
-                AI co-author trailer in 3 of 3 commits.
+              <p className="pr-mock-headline"><strong>Verify 3 spots</strong> <span className="muted">(40 of 212 changed lines)</span></p>
+              <p className="pr-mock-about">
+                <strong>What this change does:</strong> Moves checkout totals to the new pricing service and adds a rounding
+                line to the order summary.
               </p>
             </div>
             <div>
-              <h3 className="pr-mock-label">Before you sign off</h3>
+              <h3 className="pr-mock-label">Spots, each a thread on its lines</h3>
+              <ul className="pr-mock-list">
+                <li><span className="risk is-high" />totals.ts L40–88 · Calls the pricing service <span className="muted">· a timeout leaves the total undefined</span> · <strong>ok from @ana</strong></li>
+                <li><span className="risk is-mid" />OrderSummary.tsx L12–30 · New rounding line <span className="muted">· discount codes may round differently</span> · <strong>@ana asked a question</strong></li>
+                <li><span className="risk" />totals.test.ts L1–60 · Tests for the new totals <span className="muted">· none covers a timeout · waiting</span></li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="pr-mock-label">Walkthrough · 4 steps · 2 to verify · 1 to skim · 1 cleared</h3>
               <ol className="pr-mock-questions">
-                <li>What happens to an order&apos;s total if the pricing service times out?</li>
-                <li>Which existing discount codes would now round differently?</li>
+                <li>Calls the pricing service for totals <span className="muted">· Verify</span></li>
+                <li>Adds the rounding line to the order summary <span className="muted">· Verify</span></li>
+                <li>Tests the new totals <span className="muted">· Skim</span></li>
+                <li>Updates the lockfile <span className="muted">· Cleared, lockfile</span></li>
               </ol>
             </div>
             <div>
-              <h3 className="pr-mock-label">Sign-off · waiting on 1 of 2</h3>
+              <h3 className="pr-mock-label">Sign-off · waiting on 2 of 2</h3>
               <ul className="pr-mock-list">
-                <li><span className="signoff is-done" />Engineer · @ana <span className="muted">· signed off · understood 2 of 2</span></li>
+                <li><span className="signoff" />Engineer · @ana <span className="muted">· 1 of 3 spots ok</span></li>
                 <li><span className="signoff" />Design (as lead) · @lena <span className="muted">· waiting · the order summary changes</span></li>
               </ul>
             </div>
           </div>
           <figcaption className="muted">
             An example in the layout Vera posts.{" "}
-            <a href="https://github.com/ndelias/vera/pull/27#issuecomment-6528131441">See a real one on GitHub</a>.
+            <a href="https://github.com/ndelias/vera/pull/61#issuecomment-7267466635">See a real one on GitHub</a>.
           </figcaption>
         </figure>
       </section>
