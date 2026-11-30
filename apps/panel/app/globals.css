@@ -1262,6 +1262,7 @@ th.num {
   .agents-showcase {
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     gap: var(--space-8);
+    align-items: center;
   }
 }
 .agents-stage {
@@ -1348,8 +1349,22 @@ th.num {
   grid-template-rows: 1fr;
   opacity: 1;
 }
+/* Measured: every open row is the longest description's height, so the
+   section keeps one height as the steps take turns. */
+.agents-showcase.is-measured .agent-body {
+  display: block;
+  height: 0;
+  transition: height 500ms var(--ease), opacity 500ms var(--ease);
+}
+.agents-showcase.is-measured .agent-body > span {
+  display: block;
+}
+.agents-showcase.is-measured .agent-row[aria-current] .agent-body {
+  height: var(--agent-body-h);
+}
 @media (prefers-reduced-motion: reduce) {
-  .agent-body { transition: none; }
+  .agent-body,
+  .agents-showcase.is-measured .agent-body { transition: none; }
 }
 
 .pr-mock {

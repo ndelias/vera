@@ -25,9 +25,9 @@ export default function Product() {
         <p className="eyebrow">Vera · review for the AI era</p>
         <HeroTitle />
         <p className="lede hero-lede">
-          AI doubled the code in every change, and review didn&apos;t get any faster. Vera speeds it up to match: it shows
-          reviewers what to look at first, briefs each role, and gets everyone to sign off at once, with proof someone
-          understood the change.
+          AI doubled the code in every change, and review didn&apos;t get faster. Vera marks the spots that need a person,
+          walks through the rest in plain words, and brings each spot to the reviewer who should see it. They can approve
+          it, ask about it, or suggest a change.
         </p>
         <div className="hero-actions">
           <Link href="/demo" className="pill">Try the demo<Arrow /></Link>

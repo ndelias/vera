@@ -5,28 +5,28 @@ export type Status = "done" | "next" | "planned";
 
 export const AGENTS: { name: string; job: string; body: string; icon: string }[] = [
   {
-    name: "Mapper",
-    icon: "map",
-    job: "What it touches",
-    body: "Reads the diff and the team's .vera.yml or CODEOWNERS, and groups the change into the areas people own. A second check asks whether a designer should see it. Separately, plain code looks for signs it's AI-written: an AI co-author in the commits, an agent's account, or a \"generated with\" line.",
-  },
-  {
-    name: "Briefer",
+    name: "Verify",
     icon: "brief",
-    job: "Where to look first",
-    body: "Picks the 3 to 5 places that most need a person's judgment, each linked to its lines, with why and who should check it. On 105 real pull requests, its first three were the files reviewers commented on 71% of the time, against 64% for biggest files first. Next: a brief for designers, from screenshots.",
+    job: "The spots that need a person",
+    body: "Picks the 3 to 5 places in a change most likely to need someone's judgment, and posts each as a thread on its lines for the reviewer who owns that code. On 105 real pull requests, the spots and the walkthrough together pointed to about 96% of what reviewers there caught.",
   },
   {
-    name: "Examiner",
+    name: "Walkthrough",
+    icon: "map",
+    job: "Every change, in plain words",
+    body: "Groups every change into steps in reading order and explains each one plainly, marked Verify, Skim or Cleared. Cleared parts, like lockfiles, come with the reason they're safe to skip. A model checked at least 9 in 10 of the explanations as accurate.",
+  },
+  {
+    name: "Answers",
     icon: "examine",
-    job: "Did the reviewer understand it?",
-    body: "When a change is likely AI-written or has a high-risk place, it asks the engineer one to three questions, then grades the answers they give with their sign-off. The result shows next to the sign-off; it never blocks the merge. I rated 29 of 36 of its questions good on real pull requests.",
+    job: "Ask right in the thread",
+    body: "A reviewer who isn't sure asks in the thread, and Vera answers from the whole change in seconds. When only the author can tell, Vera asks them there.",
   },
   {
     name: "Sign-off",
     icon: "signoff",
     job: "Everyone at once",
-    body: "Rules, not a model: the people .vera.yml names for the areas a change touches are asked, all at once. Approving, or commenting /vera sign-off, signs off, and a check shows who's left. With the Slack app, each person also gets their part as a message, kept current. Next: signing off from Slack.",
+    body: "Rules, not a model, decide who is asked, from the team's .vera.yml or CODEOWNERS. Each reviewer approves, asks, or suggests a change on their spots, and a check shows who's left. The same three answers work as buttons in Slack.",
   },
 ];
 
