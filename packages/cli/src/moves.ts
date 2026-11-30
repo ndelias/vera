@@ -28,6 +28,22 @@ const firstLine = (body: string) => body.trim().split("\n")[0]!.trim();
 export const moveMark = (kind: MoveReply, id: number) => `<!-- vera-move:${kind}:${id} -->`;
 export type MoveReply = "agree" | "hold" | "over" | "added" | "deny" | "reason";
 
+/** Vera's finding on a verify: (the Look agent), kept in its reply so later runs read it back:
+ * the places that settle the concern and how much it matters. It only changes how the spot is
+ * shown; the spot's reviewer still has to ok it. */
+export type Found = { places: { file: string; lines: string }[]; risk: "high" | "medium" | "low" };
+export const foundMark = (f: Found) => `<!-- vera-found:${Buffer.from(JSON.stringify(f)).toString("base64")} -->`;
+export function readFound(body: string): Found | null {
+  const m = /<!-- vera-found:([A-Za-z0-9+/=]+) -->/.exec(body);
+  if (!m) return null;
+  try {
+    const f = JSON.parse(Buffer.from(m[1]!, "base64").toString("utf8")) as Found;
+    return Array.isArray(f.places) && ["high", "medium", "low"].includes(f.risk) ? f : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The reason after "skip" or "verify", on one line, at most 200 characters. */
 export function reasonOf(body: string, word: "skip" | "verify"): string {
   const text = body.trim().replace(new RegExp(`^${word}\\b\\s*[:\\-–—]?\\s*`, "i"), "");
@@ -38,7 +54,9 @@ export type Todo =
   /** A skip to look at again, with the model (main.ts), then reply "agree" or "hold". */
   | { kind: "recheck"; spot: number; id: number; thread: number; by: string; reason: string }
   /** A reply Vera owes in a thread: `mark` is moveMark(kind, id). */
-  | { kind: "reply"; id: number; thread: number; mark: string; body: string };
+  | { kind: "reply"; id: number; thread: number; mark: string; body: string }
+  /** A verify: to look into (main.ts), then reply with what the code shows and hand it to `owners`. */
+  | { kind: "look"; id: number; thread: number; file: string; lines: string; by: string; reason: string; owners: string[]; tag: string[] };
 
 export type Context = {
   author: string;
@@ -114,16 +132,22 @@ export function moves(spots: Spot[], comments: LineComment[], ctx: Context): { s
       continue;
     }
     const owners = ctx.owners[c.path] ?? ctx.fallback;
+    // Vera's look, once it has replied: the spot moves to the place that settles it, at its risk.
+    const said = comments.find((x) => x.replyTo === c.id && isBot(x.who) && x.body.includes(moveMark("added", c.id)));
+    const found = said ? readFound(said.body) : null;
+    const place = found?.places[0];
+    const file = place?.file ?? c.path;
+    if (!label.has(file)) label.set(file, ctx.label(file));
     if (!label.has(c.path)) label.set(c.path, ctx.label(c.path));
     // The whole file: its changed lines, as far as Vera knows them.
     // (GitHub gives a comment on the whole file line 1, or none.)
     const lines = c.onFile || c.line === null ? ctx.changed?.(c.path) ?? String(c.line ?? 1) : c.start && c.start < c.line ? `${c.start}-${c.line}` : String(c.line);
     out.push({
-      file: c.path, label: label.get(c.path)!, lines, url: null, what: reason, why: `Added by ${at(who)}`, risk: "medium", who: owners,
+      file, label: label.get(file)!, lines: place?.lines ?? lines, url: null, what: reason, why: `Added by ${at(who)}`, risk: found?.risk ?? "medium", who: owners,
       thread: c.id, threadUrl: c.url, added: { by: at(who), reason, at: c.at },
     });
     const tag = [...new Set([...owners.map(handle), ...(who === author ? [] : [author])])].filter((h) => h !== who).map((h) => `@${h}`);
-    reply(c, c.id, "added", `${tag.length ? `${tag.join(", ")}, ` : ""}${at(who)} added this as a spot to verify: ${reason}. ${owners.length ? `It's for ${owners.map(at).join(", ")}: reply **ok** here when you've checked it.` : "Nobody is named to review this file, so it's for whoever signs off as engineer."}`);
+    if (!said) todos.push({ kind: "look", id: c.id, thread: c.id, file: c.path, lines, by: at(who), reason, owners, tag });
   }
   return { spots: out, todos };
 }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LineComment } from "@vera/tools/github";
 import type { Spot } from "../src/people.ts";
-import { moveMark, moves, movedLine, reasonOf, type Context } from "../src/moves.ts";
+import { foundMark, moveMark, moves, movedLine, readFound, reasonOf, type Context } from "../src/moves.ts";
 import { answers } from "../src/threads.ts";
 
 let n = 0;
@@ -71,8 +71,8 @@ test("verify: on a line adds a spot for whoever owns the file, and their sign-of
   assert.equal(r.spots.length, 1);
   const s = r.spots[0]!;
   assert.deepEqual([s.file, s.lines, s.who, s.thread, s.added], ["b.ts", "38-40", ["@raj"], add.id, { by: "@mira", reason: "this changes who can refund", at: T(10) }]);
-  const ack = r.todos[0]!;
-  assert.ok(ack.kind === "reply" && /^@raj, @mira added this as a spot to verify: this changes who can refund\. It's for @raj: reply \*\*ok\*\* here/.test(ack.body));
+  // Vera owes a look before handing it over: tagging raj (who owns it), and not mira (who asked).
+  assert.deepEqual(r.todos, [{ kind: "look", id: add.id, thread: add.id, file: "b.ts", lines: "38-40", by: "@mira", reason: "this changes who can refund", owners: ["@raj"], tag: ["@raj"] }]);
   // Not signed off until raj's ok on it.
   assert.ok(!("raj" in answers(r.spots, [add]).verified));
   const ok = c("raj", "ok", add.id, 11);
@@ -106,4 +106,18 @@ test("verify: on the whole file (Comment on file) adds a spot over its changed l
   // GitHub gives a comment on the whole file line 1: still the file's changed lines.
   const asGitHubSends = { ...onFile, line: 1 };
   assert.deepEqual(moves([], [asGitHubSends], { ...ctx, changed: () => "1-18" }).spots.map((s) => s.lines), ["1-18"]);
+});
+
+test("once Vera has looked, the added spot moves to the place that settles it, at the risk it found", () => {
+  const add = c("mira", "verify: does this cover an expired coupon", null, 10, { path: "b.ts", line: 1, onFile: true });
+  const found = { places: [{ file: "coupons.ts", lines: "12" }, { file: "b.ts", lines: "15-18" }], risk: "high" as const };
+  const look = c(BOT, `**High risk** · Partly. ${moveMark("added", add.id)}${foundMark(found)}`, add.id, 11);
+  assert.deepEqual(readFound(look.body), found);
+  const r = moves([], [add, look], ctx);
+  assert.deepEqual(r.todos, [], "looked at once");
+  assert.deepEqual(r.spots.map((s) => [s.file, s.lines, s.risk, s.who, s.thread]), [["coupons.ts", "12", "high", ["@raj"], add.id]]);
+  // A reply from before looks existed (no finding) keeps the comment's own place.
+  const plain = c(BOT, `Added. ${moveMark("added", add.id)}`, add.id, 11);
+  assert.deepEqual(moves([], [add, plain], { ...ctx, changed: () => "1-18" }).spots.map((s) => [s.file, s.lines, s.risk]), [["b.ts", "1-18", "medium"]]);
+  assert.equal(readFound("<!-- vera-found:not-base64!! -->"), null);
 });

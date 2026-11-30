@@ -12,7 +12,8 @@
     "./triage": "./src/triage.ts",
     "./explainer": "./src/explainer.ts",
     "./guide": "./src/guide.ts",
-    "./recheck": "./src/recheck.ts"
+    "./recheck": "./src/recheck.ts",
+    "./investigate": "./src/investigate.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.132.0",

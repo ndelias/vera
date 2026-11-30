@@ -15,7 +15,8 @@ import { join } from "node:path";
 import { secret, toJsonl, totals } from "@vera/core";
 import { review, type Review } from "./review.ts";
 import { briefOf, fileLink, MARKER, toMarkdown, withSection, type Threads } from "./markdown.ts";
-import { live, moveMark, type Todo } from "./moves.ts";
+import { foundMark, live, moveMark, type Todo } from "./moves.ts";
+import { lookRequest, parseLook } from "@vera/agents/investigate";
 import { headlineFor, loadSteps, movedSteps, walkthroughSection } from "./verify.ts";
 import { parseRecheck, recheckRequest } from "@vera/agents/recheck";
 import { people, readBrief } from "./people.ts";
@@ -143,12 +144,31 @@ async function settle(gh: ReturnType<typeof github>, ref: PullRef, pull: Awaited
     await gh.reply(ref, t.thread, `${t.body}\n\n${t.mark}`).then(() => (posted = true)).catch((e) => warn("Vera's reply to a move wasn't posted", e));
   }
   const apiKey = optional("ANTHROPIC_API_KEY");
+  const model = flag("--model", "claude-sonnet-5-5");
+  // A verify: is looked into before it's handed over: what the code shows, the lines that settle it,
+  // and how much it matters. Without an answer this time, it's looked at again on the next run.
+  for (const t of todos.filter((x): x is Extract<Todo, { kind: "look" }> => x.kind === "look").slice(0, 3)) {
+    const handoff = `${t.tag.length ? `${t.tag.join(", ")}, ` : ""}${t.by} asked for a closer look here. ${t.owners.length ? `It's for ${t.owners.join(", ")}: reply **ok** here when you've checked it.` : "Nobody is named to review this file, so it's for whoever signs off as engineer."}`;
+    let body = `${t.by} added this as a spot to verify: ${t.reason}. ${handoff}\n\n${moveMark("added", t.id)}`;
+    if (apiKey) {
+      const diff = pull.files.find((f) => f.path === t.file)?.patch ?? "";
+      const others = pull.files.filter((f) => f.path !== t.file && f.patch).map((f) => ({ path: f.path, patch: f.patch! }));
+      const m = await new Anthropic({ apiKey }).messages.create(lookRequest(model, { title: pull.title, about: brief.about ?? null, file: t.file, lines: t.lines, by: t.by, concern: t.reason, diff, others })).catch((e) => (warn("Vera couldn't look into a verify:", e), null));
+      const f = m && parseLook(m, pull.files.map((x) => x.path));
+      if (!f) continue;
+      const places = f.places.length ? f.places : [{ file: t.file, lines: t.lines }];
+      const check = places.map((p) => `[\`${p.file.split("/").pop()}\` L${p.lines}](${fileLink(ref, p.file, Number(/\d+/.exec(p.lines)?.[0] ?? 0))} "${p.file}")`).join(" · ");
+      const risk = { high: "High risk", medium: "Medium risk", low: "Low risk" }[f.risk];
+      body = `**${risk}** · ${f.answer}\n\n**Check:** ${check}\n\n${handoff}\n\n${moveMark("added", t.id)}${foundMark({ places, risk: f.risk })}`;
+    }
+    await gh.reply(ref, t.thread, body).then(() => (posted = true)).catch((e) => warn("Vera's reply to a verify: wasn't posted", e));
+  }
   if (!apiKey) return posted;
   for (const t of todos.filter((x): x is Extract<Todo, { kind: "recheck" }> => x.kind === "recheck").slice(0, 3)) {
     const spot = brief.spots[t.spot]!;
     const diff = pull.files.find((f) => f.path === spot.file)?.patch ?? "";
     const others = pull.files.filter((f) => f.path !== spot.file && f.patch).map((f) => ({ path: f.path, patch: f.patch! }));
-    const m = await new Anthropic({ apiKey }).messages.create(recheckRequest(flag("--model", "claude-sonnet-5-5"), { title: pull.title, about: brief.about ?? null, spot, by: t.by, reason: t.reason, diff, others })).catch((e) => (warn("Vera couldn't look again at a skipped spot", e), null));
+    const m = await new Anthropic({ apiKey }).messages.create(recheckRequest(model, { title: pull.title, about: brief.about ?? null, spot, by: t.by, reason: t.reason, diff, others })).catch((e) => (warn("Vera couldn't look again at a skipped spot", e), null));
     const v = m && parseRecheck(m);
     if (!v) continue; // looked at again on the next run
     const body = v.agree
