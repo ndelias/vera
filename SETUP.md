@@ -119,8 +119,8 @@ a **Vera: sign-off** check.
 - **Want a closer look somewhere Vera didn't flag?** Comment **verify:** and
   why on that line (`verify: this changes who can refund`). It becomes a
   spot for whoever owns that file (on the whole file works too). Anyone
-  asked to review, or the author, can add one. Use **Add single comment**,
-  or submit your review: comments in an unsubmitted review are only visible
+  asked to review, or the author, can add one. Click **Comment** (or **Add single comment**,
+  depending on GitHub's layout), or submit your review: comments in an unsubmitted review are only visible
   to you, so Vera can't see them yet.
 - **ok on all of your spots signs you off.** Approving the pull request, or
   commenting `/vera sign-off`, still works too.
