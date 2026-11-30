@@ -29,6 +29,8 @@ export function AgentsShowcase({ agents }: { agents: Agent[] }) {
     if (!list) return;
     const measure = () => setTallest(Math.max(0, ...bodies.current.map((b) => b?.scrollHeight ?? 0)));
     measure();
+    // The fonts swap in after the first paint and can change the text's height without resizing anything.
+    document.fonts?.ready.then(measure).catch(() => {});
     const ro = new ResizeObserver(measure);
     ro.observe(list);
     return () => ro.disconnect();

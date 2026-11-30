@@ -65,6 +65,8 @@ export function DemoPlayer() {
   const [reviewStart, setReviewStart] = useState(0);
   const logRef = useRef<HTMLOListElement>(null);
   const spotsRef = useRef<HTMLDivElement>(null);
+  // Replies already sent, so a double click can't send one twice.
+  const sent = useRef(new Set<string>());
 
   // Play the next event after its own gap (compressed), while playing.
   useEffect(() => {
@@ -128,6 +130,7 @@ export function DemoPlayer() {
     setPlaying(true);
   };
   const restart = () => {
+    sent.current.clear();
     setEvents([]);
     setQueue(BEFORE_REVIEW);
     setCursor(0);
@@ -140,23 +143,32 @@ export function DemoPlayer() {
     setQueue((q) => [...q, ...more]);
     setPlaying(true);
   };
+  /** Sends one reply, once: a second click before the first one plays does nothing. */
+  const once = (key: string, more: () => TraceEvent[]) => {
+    if (playing || sent.current.has(key)) return;
+    sent.current.add(key);
+    play(more());
+  };
   const ask = (spot: Spot, id: string) => {
     const a = spot.asks.find((x) => x.id === id);
-    if (a && !playing) play(askEvents(next(), spot, a));
+    if (a) once(`${spot.id}:ask:${id}`, () => askEvents(next(), spot, a));
   };
   const suggest = (spot: Spot) => {
-    if (spot.suggest && !playing) play(suggestEvents(next(), spot));
+    if (spot.suggest) once(`${spot.id}:suggest`, () => suggestEvents(next(), spot));
   };
-  const ok = (spot: Spot) => {
-    if (playing || isOk(spot)) return;
-    const at = next();
-    // The last ok signs you off as engineer, and the rest of the run plays.
-    if (okCount + 1 === SPOTS.length) {
-      setReviewStart(at);
-      play([okEvent(at, spot), ...afterReview(at)]);
-      setPhase("signoff");
-    } else play([okEvent(at, spot)]);
-  };
+  const ok = (spot: Spot) => once(`${spot.id}:ok`, () => [okEvent(next(), spot)]);
+
+  // Once every spot has its ok on screen, you're signed off as engineer and the
+  // rest of the run plays. From the replies themselves, so clicks in quick
+  // succession can't skip it or start it twice.
+  useEffect(() => {
+    if (phase !== "review" || playing || okCount < SPOTS.length) return;
+    const at = (events.at(-1)?.at ?? 0) + 300;
+    setReviewStart(at);
+    setQueue((q) => [...q, ...afterReview(at)]);
+    setPhase("signoff");
+    setPlaying(true);
+  }, [events, okCount, phase, playing]);
 
   return (
     <div className="demo" data-phase={phase}>
