@@ -113,7 +113,7 @@ export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string
       ].join(", ")}): the walkthrough is in <${pr.url}|Vera's comment on the pull request>.`)] : []),
       ...(v && p.spots.length ? [context(extra.signOff
         ? "Verified when you've checked a spot, Explain this to ask Vera, Needs a change to tell the author. Each answer goes in the spot's thread on the pull request. Verified on all of yours signs you off as engineer."
-        : "Answer each spot in its thread on the pull request: ✓ when you've checked it, a question for Vera, or a suggested change. ✓ on all of yours signs you off as engineer.")] : []),
+        : "Answer each spot in its thread on the pull request: ok (or ✓) when you've checked it, a question for Vera, or a suggested change. ok on all of yours signs you off as engineer.")] : []),
       ...questions,
       ...button,
       context(`Vera reads and suggests: it never approves, blocks or changes the code. <${pr.url}|Open the pull request>`),

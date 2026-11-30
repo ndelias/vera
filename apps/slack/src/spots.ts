@@ -112,14 +112,14 @@ export async function spotPressed(p: Payload, later: Later, d: Deps): Promise<Re
   if (action.action_id === SPOT_VERIFIED) {
     const post = async () => {
       try {
-        if (!d.canPost) return void await say(d, at, `I can't post for you yet: this Slack server has no GitHub App. Reply ✓ in the spot's thread on <${at.url}|the pull request>.`);
+        if (!d.canPost) return void await say(d, at, `I can't post for you yet: this Slack server has no GitHub App. Reply ok in the spot's thread on <${at.url}|the pull request>.`);
         const ref = parsePullUrl(at.url);
         const c = await spotFor(d, ref, channel, ts, i);
         if ("problem" in c) return void await say(d, at, c.problem);
         await (await d.github(ref)).reply(ref, c.spot.thread!, slackAnswer(c.who, channel, "verified"));
         await say(d, at, `Verified ${where(c.spot)} on <${c.spot.threadUrl ?? at.url}|the pull request>. This message updates in a minute or so.`);
       } catch (e) {
-        await say(d, at, `Sorry, I couldn't mark it verified: ${(e as Error).message.slice(0, 300)}. You can reply ✓ in the spot's thread on <${at.url}|the pull request>.`).catch(() => {});
+        await say(d, at, `Sorry, I couldn't mark it verified: ${(e as Error).message.slice(0, 300)}. You can reply ok in the spot's thread on <${at.url}|the pull request>.`).catch(() => {});
         throw e;
       }
     };

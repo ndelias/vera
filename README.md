@@ -59,7 +59,7 @@ The comment has three parts:
 
 - **What this change does,** in plain words.
 - **Verify:** the 3–5 spots that most need a person's judgment, each
-  posted as a thread on its lines. Reply ✓ when you've checked it, ask a
+  posted as a thread on its lines. Reply ok (or ✓) when you've checked it, ask a
   question and Vera answers (or asks the author), or suggest a change with
   GitHub's suggestion button. ✓ on all of yours signs you off as engineer.
   Designers get the design call, docs people the changed docs.
@@ -122,6 +122,9 @@ jobs:
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
+
+   **Upgrading?** Open pull requests keep running the version they started
+   with until their next push; new ones use the new version right away.
 
    **Upgrading from v0.8.0 or earlier?** Those versions' instructions
    didn't have the `pull_request_review_comment` trigger, which brings

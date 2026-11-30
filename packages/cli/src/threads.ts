@@ -47,8 +47,57 @@ export function threadBody(spot: Spot, k: number, n: number): string {
     "",
     `${sentence(spot.what)} ${sentence(spot.why)}`,
     "",
-    "<sub>Reply ✓ when you've checked it · ask a question and Vera answers · or suggest the change (the ± button) for the author.</sub>",
+    HINT,
   ].join("\n");
+}
+
+const HINT = "<sub>Reply **ok** (or ✓) when you've checked it · ask a question and Vera answers · or suggest the change (the ± button) for the author.</sub>";
+const STALE = "**No longer flagged** in Vera's latest review";
+
+/** A thread whose spot Vera no longer flags: its label says so, the text and replies stay. */
+export function staleBody(body: string): string {
+  if (body.includes(STALE)) return body;
+  return body
+    .split("\n")
+    .filter((l) => !l.startsWith("<sub>Reply "))
+    .map((l) => l.replace(/^\*\*Verify (\d+) of (\d+)\*\*(.*)$/, (_, k, n, rest) => `~~Verify ${k} of ${n}~~${rest} · ${STALE}`))
+    .join("\n")
+    .trimEnd();
+}
+
+/** Vera's own threads to edit after a review: the ones it reused get the current spot's label
+ * and text ("Verify 2 of 4 · for @ana"), and the ones whose spot is gone say they're no
+ * longer flagged. Only what changed; a thread from someone else is never touched. */
+export function refresh(spots: Spot[], comments: LineComment[], ids: (number | null)[]): { id: number; body: string }[] {
+  const roots = comments.filter((c) => !c.replyTo && isBot(c.who) && c.body.includes(MARK) && c.line !== null);
+  return roots.flatMap((r) => {
+    const i = ids.indexOf(r.id);
+    const body = i >= 0 ? threadBody(spots[i]!, i + 1, spots.length) : staleBody(r.body);
+    return body === r.body ? [] : [{ id: r.id, body }];
+  });
+}
+
+/** Replies Vera hasn't acted on yet, across every spot's thread: ✓ from the person asked
+ * (for a 👍), suggested changes (for a 👀), and questions with no answer from Vera after
+ * them. A run started for one reply can be cancelled when people reply quickly (GitHub keeps
+ * only the newest waiting run), so each run catches up on all of them. Which reactions
+ * already exist is for the caller to check. A question from Slack arrives with its answer. */
+export function pending(spots: Spot[], comments: LineComment[]): { react: { id: number; content: "+1" | "eyes" }[]; questions: { spot: number; id: number; who: string }[] } {
+  const react: { id: number; content: "+1" | "eyes" }[] = [];
+  const questions: { spot: number; id: number; who: string }[] = [];
+  spots.forEach((s, i) => {
+    if (!s.thread) return;
+    const thread = comments.filter((c) => c.replyTo === s.thread).sort((a, b) => a.at.localeCompare(b.at));
+    const mine = new Set(s.who.map(handle));
+    thread.forEach((c, k) => {
+      if (isBot(c.who)) return;
+      const v = verdict(c.body);
+      if (v === "verified" && mine.has(handle(c.who))) react.push({ id: c.id, content: "+1" });
+      if (v === "change") react.push({ id: c.id, content: "eyes" });
+      if (v === "question" && !thread.slice(k + 1).some((x) => isBot(x.who))) questions.push({ spot: i, id: c.id, who: c.who });
+    });
+  });
+  return { react, questions };
 }
 
 /** Threads Vera started before, on lines the new spot still covers, are reused, so a push
@@ -81,7 +130,7 @@ export function verdict(body: string): Verdict {
   // A question asked in Slack, copied here with Vera's answer: a question, whatever the answer quotes.
   if (/^\*\*[\w-]+\*\* asked in slack:/.test(first)) return "question";
   if (/```suggestion/.test(text)) return "change";
-  if (/^(✓|✔|✅|👍|\+1\b|verified\b|lgtm\b|looks good\b|looks right\b|ok\b|okay\b)/u.test(first) && !text.includes("?")) return "verified";
+  if (/^(✓|✔|✅|👍|\+1\b|verified\b|checked\b|done\b|lgtm\b|looks good\b|looks right\b|ok\b|okay\b)/u.test(first) && !text.includes("?")) return "verified";
   if (/^(needs a change|please change|change (this|it|to)\b|should be\b)/.test(first)) return "change";
   if (text.includes("?") || /^(explain|why|what|how|can you|could you)\b/.test(first) || /^\*\*[\w-]+\*\* asked in slack:/.test(first)) return "question";
   return null;

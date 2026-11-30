@@ -102,12 +102,12 @@ a **Vera: sign-off** check.
 ## Using it
 
 - **On each Verify spot,** reply in its thread:
-  - **✓** when you've checked it.
+  - **ok** (or ✓) when you've checked it. `lgtm`, `done` and 👍 work too.
   - **A question**, and Vera answers (or asks the author when only they
     can tell).
   - **A suggested change**, with GitHub's suggestion button, so the author
     can apply it.
-- **✓ on all of your spots signs you off.** Approving the pull request, or
+- **ok on all of your spots signs you off.** Approving the pull request, or
   commenting `/vera sign-off`, still works too.
 - **The check** turns green when everyone asked has signed off. Until then
   it's grey, not red: it never blocks merging.

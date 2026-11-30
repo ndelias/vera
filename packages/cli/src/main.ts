@@ -19,7 +19,7 @@ import { people, readBrief } from "./people.ts";
 import { message, readSent, sendAll, withSent } from "./slack.ts";
 import { CHECK, fromSlack, readPlan, status, statusBlock, toCheck, withStatus } from "./signoff.ts";
 import { latestAnswers, open, readExam, readGrades, type Grades, type Understanding } from "./understanding.ts";
-import { answers, newThreads, reuse, verdict, verifiedEvents } from "./threads.ts";
+import { answers, newThreads, pending, refresh, reuse, verifiedEvents } from "./threads.ts";
 import { explainRequest, parseExplanation } from "@vera/agents/explainer";
 import { refused, sealFor, type Seal } from "./sealed.ts";
 import Anthropic from "@anthropic-ai/sdk";
@@ -129,13 +129,18 @@ async function understanding(body: string, seal: Seal, s: Signoff, reviews: Pull
 }
 
 /** Vera answers a question asked in a spot's thread, and asks the author when only they can tell. */
-async function explain(gh: ReturnType<typeof github>, ref: PullRef, pull: Awaited<ReturnType<ReturnType<typeof github>["pull"]>>, brief: NonNullable<ReturnType<typeof readBrief>>, at: number, lines: LineComment[], asker: string): Promise<void> {
+async function explain(gh: ReturnType<typeof github>, ref: PullRef, pull: Awaited<ReturnType<ReturnType<typeof github>["pull"]>>, brief: NonNullable<ReturnType<typeof readBrief>>, at: number, lines: LineComment[], asker: string, question: number): Promise<void> {
   const apiKey = optional("ANTHROPIC_API_KEY");
   const spot = brief.spots[at]!;
   if (!apiKey || !spot.thread) return;
-  const thread = lines.filter((c) => c.id === spot.thread || c.replyTo === spot.thread).sort((a, b) => a.at.localeCompare(b.at)).map((c) => ({ who: c.who, body: c.body }));
+  // The thread up to the question being answered, so a later reply isn't mistaken for it.
+  const all = lines.filter((c) => c.id === spot.thread || c.replyTo === spot.thread).sort((a, b) => a.at.localeCompare(b.at));
+  const upTo = all.findIndex((c) => c.id === question);
+  const thread = (upTo >= 0 ? all.slice(0, upTo + 1) : all).map((c) => ({ who: c.who, body: c.body }));
   const diff = pull.files.find((f) => f.path === spot.file)?.patch ?? "";
-  const m = await new Anthropic({ apiKey }).messages.create(explainRequest(flag("--model", "claude-sonnet-5-5"), { title: pull.title, about: brief.about ?? null, spot, diff, thread }));
+  // The rest of the change too, so an answer can follow a call into another file this pull request changes.
+  const others = pull.files.filter((f) => f.path !== spot.file && f.patch).map((f) => ({ path: f.path, patch: f.patch! }));
+  const m = await new Anthropic({ apiKey }).messages.create(explainRequest(flag("--model", "claude-sonnet-5-5"), { title: pull.title, about: brief.about ?? null, spot, diff, others, thread }));
   const e = parseExplanation(m);
   if (!e) return console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Vera had no answer for the question in the thread on ${spot.file}.`);
   const author = e.needsAuthor && asker.toLowerCase() !== pull.author.toLowerCase() ? [`@${pull.author}, can you fill in what Vera can't tell from the code?`] : [];
@@ -205,18 +210,19 @@ if (args[0] === "sign-off") {
       for (const p of problems) console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Slack message not updated for ${p}`);
     }
     if (body && body !== vera.body) await gh.comment(ref, body, MARKER).catch((e) => console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Vera's comment wasn't updated: ${(e as Error).message}`));
-    // A reply in a spot's thread: 👍 when it's a ✓ that counts, 👀 on a change for the author,
-    // and an answer for a question.
+    // Replies in the spots' threads: 👍 on a ✓ that counts, 👀 on a change for the author, and an
+    // answer for each question. All of them, not just the reply this run is for: when people reply
+    // quickly, GitHub cancels the runs waiting in between, and their replies would go unanswered.
     const id = Number(flag("--comment-id", ""));
-    const said = lines?.find((x) => x.id === id);
-    const at = said && brief ? brief.spots.findIndex((x) => x.thread !== undefined && x.thread === said.replyTo) : -1;
-    if (said && brief && at >= 0 && !said.who.endsWith("[bot]")) {
-      const spot = brief.spots[at]!;
-      const v = verdict(said.body);
-      const asked = spot.who.some((w) => w.replace(/^@/, "").toLowerCase() === said.who.toLowerCase());
-      if (v === "verified" && asked) await gh.reactLine(ref, said.id, "+1").catch(() => {});
-      if (v === "change") await gh.reactLine(ref, said.id, "eyes").catch(() => {});
-      if (v === "question") await explain(gh, ref, pull, brief, at, lines!, said.who);
+    if (brief && lines) {
+      const todo = pending(brief.spots, lines);
+      for (const x of todo.react) {
+        const mine = await gh.lineReactions(ref, x.id).catch(() => null);
+        if (mine && !mine.some((m) => m.content === x.content && m.who.endsWith("[bot]"))) await gh.reactLine(ref, x.id, x.content).catch(() => {});
+      }
+      // The reply this run is for first; at most three answers a run, so a burst of questions can't run up the bill.
+      const asked = [...todo.questions].sort((a, b) => Number(b.id === id) - Number(a.id === id)).slice(0, 3);
+      for (const q of asked) await explain(gh, ref, pull, brief, q.spot, lines, q.who, q.id);
     }
     // A thumbs-up tells the person their sign-off counted; a confused face, that it didn't.
     const c = comments.find((x) => x.id === id);
@@ -277,6 +283,10 @@ try {
         lines = await gh.lineComments(r.pull.ref);
       }
       threads = { comments: lines, ids: reuse(spots, lines), ...(SLACK_APP ? { app: SLACK_APP, sent: prior } : {}) };
+      // Threads from earlier reviews: current labels on the reused ones, "no longer flagged" on the rest.
+      for (const e of refresh(spots, lines, threads.ids)) {
+        await gh.editLine(r.pull.ref, e.id, e.body).catch((err) => console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}A thread from an earlier review wasn't updated: ${(err as Error).message}`));
+      }
     }
     // Engineers who already answered ✓ on all their spots stay signed off, as approvals do.
     const done = threads ? verifiedEvents(answers(briefOf(r, threads).spots, threads.comments, SLACK_APP, prior).verified, threads.comments) : [];
