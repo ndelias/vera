@@ -12,8 +12,8 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 const STATUS_LABEL: Record<Status, string> = { done: "Done", next: "Next", planned: "Planned" };
 
-function Progress({ status }: { status: Status }) {
-  return <span className={`progress is-${status}`}>{STATUS_LABEL[status]}</span>;
+function Progress({ status, label }: { status: Status; label?: string }) {
+  return <span className={`progress is-${status}`}>{label ?? STATUS_LABEL[status]}</span>;
 }
 
 export default function Product() {
@@ -25,9 +25,9 @@ export default function Product() {
         <p className="eyebrow">Vera · review for the AI era</p>
         <HeroTitle />
         <p className="lede hero-lede">
-          AI doubled the code in every change, and review didn&apos;t get any faster. Vera speeds it up to match: it shows
-          reviewers what to look at first, briefs each role, and gets everyone to sign off at once, with proof someone
-          understood the change.
+          AI doubled the code in every change, and review didn&apos;t get faster. Vera marks the spots that need a person,
+          walks through the rest in plain words, and brings each spot to the reviewer who should see it. They can approve
+          it, ask about it, or suggest a change.
         </p>
         <div className="hero-actions">
           <Link href="/demo" className="pill">Try the demo<Arrow /></Link>
@@ -52,10 +52,7 @@ export default function Product() {
       <section className="section" id="preview">
         <div className="section-head">
           <h2>What a reviewer sees</h2>
-          <p>
-            One comment on the pull request and one check. The comment says where to look and who needs to sign off;
-            the check shows who&apos;s left. Neither blocks the merge.
-          </p>
+          <p>One comment on the pull request, a thread on each spot, and one check. Neither blocks the merge.</p>
         </div>
         <figure className="pr-mock">
           <div className="pr-mock-head">
@@ -65,35 +62,40 @@ export default function Product() {
           </div>
           <div className="pr-mock-body">
             <div>
-              <h3 className="pr-mock-label">What this touches</h3>
-              <ul className="pr-mock-list">
-                <li><span className="risk is-high" />totals.ts L40–88 · Calls the pricing service <span className="muted">· a timeout leaves the total undefined</span></li>
-                <li><span className="risk is-mid" />OrderSummary.tsx L12–30 · New rounding line <span className="muted">· discount codes may round differently</span></li>
-                <li><span className="risk" />totals.test.ts L1–60 · Tests for the new totals <span className="muted">· none covers a timeout</span></li>
-              </ul>
-              <p className="pr-mock-flag">
-                <span className="pr-mock-flag-label">Likely AI-written</span>
-                AI co-author trailer in 3 of 3 commits.
+              <p className="pr-mock-headline"><strong>Verify 3 spots</strong> <span className="muted">(40 of 212 changed lines)</span></p>
+              <p className="pr-mock-about">
+                <strong>What this change does:</strong> Moves checkout totals to the new pricing service and adds a rounding
+                line to the order summary.
               </p>
             </div>
             <div>
-              <h3 className="pr-mock-label">Before you sign off</h3>
+              <h3 className="pr-mock-label">Spots, each a thread on its lines</h3>
+              <ul className="pr-mock-list">
+                <li><span className="risk is-high" />totals.ts L40–88 · Calls the pricing service <span className="muted">· a timeout leaves the total undefined</span> · <strong>ok from @ana</strong></li>
+                <li><span className="risk is-mid" />OrderSummary.tsx L12–30 · New rounding line <span className="muted">· discount codes may round differently</span> · <strong>@ana asked a question</strong></li>
+                <li><span className="risk" />totals.test.ts L1–60 · Tests for the new totals <span className="muted">· none covers a timeout · waiting</span></li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="pr-mock-label">Walkthrough · 4 steps · 2 to verify · 1 to skim · 1 cleared</h3>
               <ol className="pr-mock-questions">
-                <li>What happens to an order&apos;s total if the pricing service times out?</li>
-                <li>Which existing discount codes would now round differently?</li>
+                <li>Calls the pricing service for totals <span className="muted">· Verify</span></li>
+                <li>Adds the rounding line to the order summary <span className="muted">· Verify</span></li>
+                <li>Tests the new totals <span className="muted">· Skim</span></li>
+                <li>Updates the lockfile <span className="muted">· Cleared, lockfile</span></li>
               </ol>
             </div>
             <div>
-              <h3 className="pr-mock-label">Sign-off · waiting on 1 of 2</h3>
+              <h3 className="pr-mock-label">Sign-off · waiting on 2 of 2</h3>
               <ul className="pr-mock-list">
-                <li><span className="signoff is-done" />Engineer · @ana <span className="muted">· signed off · understood 2 of 2</span></li>
+                <li><span className="signoff" />Engineer · @ana <span className="muted">· 1 of 3 spots ok</span></li>
                 <li><span className="signoff" />Design (as lead) · @lena <span className="muted">· waiting · the order summary changes</span></li>
               </ul>
             </div>
           </div>
           <figcaption className="muted">
             An example in the layout Vera posts.{" "}
-            <a href="https://github.com/ndelias/vera/pull/27#issuecomment-6528131441">See a real one on GitHub</a>.
+            <a href="https://github.com/ndelias/vera/pull/61#issuecomment-7267466635">See a real one on GitHub</a>.
           </figcaption>
         </figure>
       </section>
@@ -144,7 +146,7 @@ people:
             <div key={s.name} className="card list" style={{ gap: 8 }}>
               <div className="row-between">
                 <h3>{s.name}</h3>
-                <Progress status={s.status} />
+                <Progress status={s.status} {...(s.label ? { label: s.label } : {})} />
               </div>
               <p className="muted">{s.body}</p>
             </div>
@@ -155,17 +157,22 @@ people:
       <section className="section" id="install">
         <div className="section-head">
           <h2>Try it on your repo</h2>
-          <p>Three steps, about five minutes.</p>
+          <p>Four steps, about five minutes.</p>
         </div>
         <ol className="install-steps">
           <li>Add your Anthropic API key as a repository secret named <code>ANTHROPIC_API_KEY</code>.</li>
           <li>
-            Add the workflow from the{" "}
-            <a href="https://github.com/ndelias/vera#use-it-on-your-repo-the-github-action">README</a>, which runs{" "}
-            <code>ndelias/vera@v0.8.0</code> on each pull request.
+            Add the workflow from the setup guide, which runs <code>ndelias/vera@v0.9.4</code> on each pull request.
           </li>
-          <li>Optionally, add a <code>.vera.yml</code> naming your areas and people. Without one, Vera uses CODEOWNERS.</li>
+          <li>
+            Optionally, add a <code>.vera.yml</code> naming your reviewers. Without one, Vera uses CODEOWNERS, and without
+            either it still posts the spots and the walkthrough.
+          </li>
+          <li>Open a pull request. Vera&apos;s comment appears in about a minute.</li>
         </ol>
+        <div className="hero-actions">
+          <a href="https://github.com/ndelias/vera/blob/main/SETUP.md" className="pill">The 5-minute setup guide<Arrow /></a>
+        </div>
       </section>
 
       <section className="section" aria-label="The problem in numbers">
@@ -204,8 +211,7 @@ people:
         <div className="section-head">
           <h2>Where it&apos;s at</h2>
           <p>
-            Vera is installable (v0.8.0) and reviews its own pull requests and my portfolio&apos;s. Each step ends with
-            something that runs and the numbers behind it.
+            Vera is installable now. Next, a few teams are trying it before I announce it publicly.
           </p>
         </div>
         <ol className="roadmap">

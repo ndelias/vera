@@ -8,7 +8,7 @@ const INPUTS = ["the diff · 8 files", "review bots · 2 findings", ".vera.yml �
 const OUTPUTS = [
   { label: "design · the preview", lime: true },
   { label: "security · the data flow", lime: false },
-  { label: "engineering · 2 questions", lime: false },
+  { label: "engineering · 4 spots to verify", lime: false },
 ];
 
 export function NodeFlow() {
