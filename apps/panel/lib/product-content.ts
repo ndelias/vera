@@ -30,26 +30,29 @@ export const AGENTS: { name: string; job: string; body: string; icon: string }[]
   },
 ];
 
-export const SURFACES: { name: string; status: Status; body: string }[] = [
+export const SURFACES: { name: string; status: Status; label?: string; body: string }[] = [
   {
     name: "GitHub Action",
     status: "done",
-    body: "Runs in your CI on your own Anthropic key, about 2 to 4 cents a review. Posts one comment per pull request, keeps the sign-off check current, and grades answers. No server.",
-  },
-  {
-    name: "CLI",
-    status: "done",
-    body: "vera review <pull request URL>, with your own key, on any public GitHub pull request. Prints the review without posting anything.",
-  },
-  {
-    name: "Run viewer",
-    status: "planned",
-    body: "Real runs on public pull requests, replayed step by step: each agent's reasoning, tool calls, time and cost. No install. For now, the demo plays a scripted run.",
+    label: "Live",
+    body: "Runs in your CI on your own Anthropic key, a few cents to about 50 cents a review depending on size. One comment and a thread on each spot per pull request, and a sign-off check. No server.",
   },
   {
     name: "Slack",
     status: "done",
-    body: "Optional, on your own Slack app and a small server you deploy (v0.8.0): each person gets their part as a direct message, kept current, can ask Vera about the change, and can sign off with a button, answering Vera's questions in a form. Signing off is new and still being tried on Vera's own pull requests.",
+    label: "Live, optional",
+    body: "Each reviewer gets their spots as a message, kept current. The basic version takes about 10 minutes and needs no server. With a small server you deploy, reviewers can approve, ask, or suggest a change from Slack, and ask Vera about the change in chat.",
+  },
+  {
+    name: "CLI",
+    status: "done",
+    label: "Live",
+    body: "vera review <pull request URL> with your own key, on any GitHub pull request you can read. It prints the review without posting anything.",
+  },
+  {
+    name: "Run viewer",
+    status: "planned",
+    body: "Real runs on public pull requests, replayed step by step, with no install. For now, the demo plays a scripted run.",
   },
 ];
 

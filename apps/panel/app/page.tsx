@@ -12,8 +12,8 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 const STATUS_LABEL: Record<Status, string> = { done: "Done", next: "Next", planned: "Planned" };
 
-function Progress({ status }: { status: Status }) {
-  return <span className={`progress is-${status}`}>{STATUS_LABEL[status]}</span>;
+function Progress({ status, label }: { status: Status; label?: string }) {
+  return <span className={`progress is-${status}`}>{label ?? STATUS_LABEL[status]}</span>;
 }
 
 export default function Product() {
@@ -146,7 +146,7 @@ people:
             <div key={s.name} className="card list" style={{ gap: 8 }}>
               <div className="row-between">
                 <h3>{s.name}</h3>
-                <Progress status={s.status} />
+                <Progress status={s.status} {...(s.label ? { label: s.label } : {})} />
               </div>
               <p className="muted">{s.body}</p>
             </div>
@@ -157,17 +157,22 @@ people:
       <section className="section" id="install">
         <div className="section-head">
           <h2>Try it on your repo</h2>
-          <p>Three steps, about five minutes.</p>
+          <p>Four steps, about five minutes.</p>
         </div>
         <ol className="install-steps">
           <li>Add your Anthropic API key as a repository secret named <code>ANTHROPIC_API_KEY</code>.</li>
           <li>
-            Add the workflow from the{" "}
-            <a href="https://github.com/ndelias/vera#use-it-on-your-repo-the-github-action">README</a>, which runs{" "}
-            <code>ndelias/vera@v0.8.0</code> on each pull request.
+            Add the workflow from the setup guide, which runs <code>ndelias/vera@v0.9.4</code> on each pull request.
           </li>
-          <li>Optionally, add a <code>.vera.yml</code> naming your areas and people. Without one, Vera uses CODEOWNERS.</li>
+          <li>
+            Optionally, add a <code>.vera.yml</code> naming your reviewers. Without one, Vera uses CODEOWNERS, and without
+            either it still posts the spots and the walkthrough.
+          </li>
+          <li>Open a pull request. Vera&apos;s comment appears in about a minute.</li>
         </ol>
+        <div className="hero-actions">
+          <a href="https://github.com/ndelias/vera/blob/main/SETUP.md" className="pill">The 5-minute setup guide<Arrow /></a>
+        </div>
       </section>
 
       <section className="section" aria-label="The problem in numbers">
