@@ -71,7 +71,9 @@ export function staleBody(body: string): string {
  * and text ("Verify 2 of 4 · for @ana"), and the ones whose spot is gone say they're no
  * longer flagged. Only what changed; a thread from someone else is never touched. */
 export function refresh(spots: Spot[], comments: LineComment[], ids: (number | null)[]): { id: number; body: string }[] {
-  const roots = comments.filter((c) => !c.replyTo && isBot(c.who) && c.body.includes(MARK) && c.line !== null);
+  // Outdated threads too (GitHub gives them no line once their code changed): they're never
+  // reused, so they're only ever marked no longer flagged.
+  const roots = comments.filter((c) => !c.replyTo && isBot(c.who) && c.body.includes(MARK));
   return roots.flatMap((r) => {
     const i = ids.indexOf(r.id);
     const body = i >= 0 ? threadBody(spots[i]!, i + 1, spots.length) : staleBody(r.body);

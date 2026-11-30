@@ -75,9 +75,11 @@ test("a review again: kept threads get the current label, the others say they're
   const gone = c("vera-ndelias[bot]", threadBody(spot("40", []), 4, 4), null, { line: 40 });
   const human = c("ana", "<!-- vera-spot --> pasted", null, { line: 70 });
   const reply = c("ana", "✓", kept.id);
+  const outdated = c("vera-ndelias[bot]", threadBody(spot("28", []), 4, 4), null, { line: null });
   const spots = [spot("10-12", ["@ana"]), spot("62", ["@ana"])];
-  const edits = refresh(spots, [kept, gone, human, reply], [kept.id, null]);
-  assert.deepEqual(edits.map((e) => e.id), [kept.id, gone.id], "never someone else's comment, never a reply");
+  const edits = refresh(spots, [kept, gone, human, reply, outdated], [kept.id, null]);
+  assert.deepEqual(edits.map((e) => e.id), [kept.id, gone.id, outdated.id], "never someone else's comment, never a reply");
+  assert.match(edits[2]!.body, /^~~Verify 4 of 4~~ · High risk · \*\*No longer flagged\*\*/m, "an outdated thread (its code changed) is marked too");
   assert.match(edits[0]!.body, /\*\*Verify 1 of 2\*\* · High risk · for @ana/);
   assert.match(edits[1]!.body, /^~~Verify 4 of 4~~ · High risk · \*\*No longer flagged\*\* in Vera's latest review$/m);
   assert.match(edits[1]!.body, /Applies the discount\. Totals can go negative\./, "the text stays");
@@ -88,16 +90,17 @@ test("a review again: kept threads get the current label, the others say they're
 });
 
 test("each run catches up on replies whose own run was cancelled", () => {
-  const root = c("vera-ndelias[bot]", "<!-- vera-spot -->", null);
-  const ok = c("ana", "ok", root.id);
-  const notAsked = c("raj", "✓", root.id);
-  const q1 = c("ana", "why can it go negative?", root.id);
-  const answered = c("vera-ndelias[bot]", `Because…\n\n${ANSWER_NOTE}`, root.id);
-  const q2 = c("raj", "what about refunds?", root.id);
-  const change = c("raj", "```suggestion\nx\n```", root.id);
-  const fromSlack = c("vera-ndelias[bot]", "**ana** asked in Slack:\n\n> why?", root.id);
-  const q3 = c("raj", "is this covered by a test?", root.id, { at: "2026-11-25T20:00:00Z" });
-  const slackOk = c("vera-ndelias[bot]", "<!-- vera-slack-answer:ana:D1 -->\n✓ verified in Slack", root.id, { at: "2026-11-25T21:00:00Z" });
+  const at = (h: number) => ({ at: `2026-11-25T${String(h).padStart(2, "0")}:00:00Z` });
+  const root = c("vera-ndelias[bot]", "<!-- vera-spot -->", null, at(10));
+  const ok = c("ana", "ok", root.id, at(11));
+  const notAsked = c("raj", "✓", root.id, at(12));
+  const q1 = c("ana", "why can it go negative?", root.id, at(13));
+  const answered = c("vera-ndelias[bot]", `Because…\n\n${ANSWER_NOTE}`, root.id, at(14));
+  const q2 = c("raj", "what about refunds?", root.id, at(15));
+  const change = c("raj", "```suggestion\nx\n```", root.id, at(16));
+  const fromSlack = c("vera-ndelias[bot]", "**ana** asked in Slack:\n\n> why?", root.id, at(17));
+  const q3 = c("raj", "is this covered by a test?", root.id, at(18));
+  const slackOk = c("vera-ndelias[bot]", "<!-- vera-slack-answer:ana:D1 -->\n✓ verified in Slack", root.id, at(19));
   const todo = pending([spot("10-12", ["@ana"], root.id), spot("62", ["@ana"])], [root, ok, notAsked, q1, answered, q2, change, fromSlack, q3, slackOk]);
   assert.deepEqual([...todo.react].sort((a, b) => a.id - b.id), [{ id: ok.id, content: "+1" }, { id: change.id, content: "eyes" }], "👍 only for the person asked");
   assert.deepEqual(todo.questions.map((q) => q.id), [q2.id, q3.id], "a question Vera already answered, or one from Slack, isn't asked again");
