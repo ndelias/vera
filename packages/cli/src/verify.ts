@@ -107,6 +107,8 @@ const more = (rows: unknown[]) => (rows.length > MAX_ROWS ? [`- and ${n(rows.len
 
 /** The line under the summary: what to verify, and how much Vera cleared. */
 export function headline(v: VerifyView, spots: number): string {
+  // Nothing cleared isn't a failure: say how much of the change the spots are, not "0 cleared".
+  if (v.triaged && !v.clearedLines) return spots ? `**Verify ${n(spots, "spot")}** (${v.spotLines.toLocaleString("en-US")} of ${n(v.total, "changed line")})` : `**Nothing flagged to verify** · ${n(v.total, "changed line")}`;
   const verify = spots ? `**Verify ${n(spots, "spot")}** (${n(v.spotLines, "line")})` : "**Nothing flagged to verify**";
   const cleared = !v.triaged ? "Vera couldn't clear anything this time" : `${v.clearedLines.toLocaleString("en-US")} of ${n(v.total, "changed line")} cleared by Vera`;
   return `${verify} · ${cleared}`;

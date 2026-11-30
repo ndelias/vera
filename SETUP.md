@@ -15,16 +15,22 @@ the basic setup needs no server.
 
 ## 1. Add your Anthropic key (1 minute)
 
-1. Get a key at [console.anthropic.com](https://console.anthropic.com) →
-   API keys. While you're there, set a monthly spend limit (Settings →
-   Limits) so a busy week can't surprise you.
-2. In your repo: **Settings → Secrets and variables → Actions → New
-   repository secret**. Name it `ANTHROPIC_API_KEY` and paste the key.
+1. Get a key at [console.anthropic.com](https://console.anthropic.com):
+   **API keys → Create key**, name it `vera`, and copy it (it's shown only
+   once). While you're there, set a monthly spend limit (**Settings →
+   Limits**) so a busy week can't surprise you.
+2. In your repo on GitHub: **Settings** (the tab at the top) → **Secrets
+   and variables → Actions → New repository secret**. Name it
+   `ANTHROPIC_API_KEY`, paste the key with no space or line break around
+   it, and click **Add secret**.
 
 ## 2. Add the workflow (2 minutes)
 
-Create `.github/workflows/vera.yml` with exactly this, and commit it to
-your main branch:
+1. On your repo's main page, click **Add file → Create new file**.
+2. In the name box, type `.github/workflows/vera.yml` (each `/` makes a
+   folder as you type).
+3. Copy this (the copy icon is at its top right) and paste it into the
+   editor:
 
 ```yaml
 name: Vera review
@@ -59,6 +65,9 @@ jobs:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
+4. Click **Commit changes…**, keep **Commit directly to the main branch**,
+   and click **Commit changes**.
+
 ## 3. Say who reviews (1 minute, optional)
 
 If your repo has a `CODEOWNERS` file, Vera already knows, so skip this step.
@@ -84,8 +93,11 @@ the author, can sign off. For areas, designers, and more, see
 
 ## 4. Open a pull request (1 minute)
 
-Open any pull request that isn't a draft. In a minute or two, Vera's
-comment appears, with a **Vera: sign-off** check.
+Open any pull request: **Pull requests → New pull request**, pick a
+branch, then **Create pull request** twice. Use the green button itself,
+not the arrow beside it, which makes a draft, and Vera skips drafts until
+they're ready for review. In a minute or so, Vera's comment appears, with
+a **Vera: sign-off** check.
 
 ## Using it
 
@@ -163,8 +175,8 @@ for it to post as: about 30 minutes more, in
 
 ## Good to know
 
-- **Cost:** about 15 cents a review on your key, more on big pull requests
-  (up to about 50 cents). Answering spots and signing off cost little or
+- **Cost:** a few cents to about 50 cents a review on your key, depending
+  on the pull request's size. Answering spots and signing off cost little or
   nothing.
 - **What's sent where:** the pull request's title, file list, and diff go to
   Anthropic's API under your key. Vera has no server of its own, and nothing
