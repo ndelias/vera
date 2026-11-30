@@ -8,25 +8,25 @@ export const AGENTS: { name: string; job: string; body: string; icon: string }[]
     name: "Verify",
     icon: "brief",
     job: "The spots that need a person",
-    body: "Picks the 3 to 5 places in a change most likely to need someone's judgment, and posts each as a thread on its lines for the reviewer who owns that code. On 105 real pull requests, the spots and the walkthrough together pointed to about 96% of what reviewers there caught.",
+    body: "Out of a 600-line change, you get the 3 to 5 places worth your time, each as a thread on the exact lines, for whoever owns that code. No wall of nitpicks. Just where a bug, a risky assumption, or a product decision is most likely hiding.",
   },
   {
     name: "Walkthrough",
     icon: "map",
-    job: "Every change, in plain words",
-    body: "Groups every change into steps in reading order and explains each one plainly, marked Verify, Skim or Cleared. Cleared parts, like lockfiles, come with the reason they're safe to skip. A model checked at least 9 in 10 of the explanations as accurate.",
+    job: "Every change, in reading order",
+    body: "The whole diff, grouped into steps in the order that makes sense to read, each explained in a sentence or two. Every step is marked Verify, Skim, or Cleared, and cleared parts like lockfiles or renames say why they're safe to skip. You know what changed before you open a file.",
   },
   {
     name: "Answers",
     icon: "examine",
-    job: "Ask right in the thread",
-    body: "A reviewer who isn't sure asks in the thread, and Vera answers from the whole change in seconds. When only the author can tell, Vera asks them there.",
+    job: "Ask in the thread",
+    body: "Not sure what a spot does? Ask in its thread and Vera answers in seconds, from the whole change, not just that file. If only the author knows, Vera tags them there.",
   },
   {
     name: "Sign-off",
     icon: "signoff",
     job: "Everyone at once",
-    body: "Rules, not a model, decide who is asked, from the team's .vera.yml or CODEOWNERS. Each reviewer approves, asks, or suggests a change on their spots, and a check shows who's left. The same three answers work as buttons in Slack.",
+    body: "Your .vera.yml or CODEOWNERS decides who's asked, not a model. Each reviewer approves, asks, or suggests a change on their spots, and a check shows who's left. It works the same from Slack.",
   },
 ];
 
