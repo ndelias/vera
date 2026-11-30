@@ -120,7 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.9.3
+      - uses: ndelias/vera@v0.9.4
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
