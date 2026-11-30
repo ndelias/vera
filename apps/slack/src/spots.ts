@@ -8,6 +8,9 @@
 //   only they can tell.
 // - Needs a change: a box for what should change, and the code if they have
 //   it. It goes in the thread for the author, as a suggestion they can apply.
+// - Not needed: a box for why the spot doesn't need them. It goes in the
+//   thread as their "skip:", and Vera looks again there (moves.ts): it clears
+//   the spot, or says what still looks risky (Nahuel's call, 30 Nov 2026).
 //
 // Everything is posted as the team's GitHub App, naming the person; the
 // Action counts it for them only because that app wrote it, and only from the
@@ -16,18 +19,18 @@
 // and is checked again before anything is posted.
 
 import { createHash } from "node:crypto";
-import { SPOT_CHANGE, SPOT_EXPLAIN, SPOT_VERIFIED, slackAnswer } from "../../../packages/rules/src/slack-signoff.ts";
+import { SPOT_CHANGE, SPOT_EXPLAIN, SPOT_SKIP, SPOT_VERIFIED, slackAnswer } from "../../../packages/rules/src/slack-signoff.ts";
 import { explainRequest, parseExplanation } from "../../../packages/agents/src/explainer.ts";
 import { parsePullUrl, type PullRef } from "../../../packages/tools/src/github.ts";
 import { readBrief, type BriefSpot } from "./comment.ts";
 import type { Deps, Later } from "./events.ts";
 import { asked, type Payload } from "./sign-off.ts";
 
-export const SPOT_BUTTONS: string[] = [SPOT_VERIFIED, SPOT_EXPLAIN, SPOT_CHANGE];
+export const SPOT_BUTTONS: string[] = [SPOT_VERIFIED, SPOT_EXPLAIN, SPOT_CHANGE, SPOT_SKIP];
 export const SPOT_FORM = "vera_spot_form";
 const PR_EVENT = "vera_pr";
 
-type Kind = "explain" | "change";
+type Kind = "explain" | "change" | "skip";
 /** What a box carries between opening and sending; all of it is checked again on sending. */
 type Meta = { url: string; spot: number; user: string; channel: string; ts: string; kind: Kind;
   /** For a change: the lines the suggestion replaces, as a hash (to tell an untouched box), and
@@ -62,7 +65,9 @@ const plain = (text: string) => ({ type: "plain_text", text });
 const section = (text: string) => ({ type: "section", text: { type: "mrkdwn", text: text.slice(0, 3000) } });
 const note = (text: string) => ({ type: "context", elements: [{ type: "mrkdwn", text: text.slice(0, 3000) }] });
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\s*\n\s*/g, " ").trim();
-const TITLE = { explain: "Explain this", change: "Needs a change" } as const;
+const TITLE = { explain: "Explain this", change: "Needs a change", skip: "Not needed" } as const;
+/** Each box's text field, by its kind. */
+const FIELD = { explain: "q", change: "what", skip: "why" } as const;
 const shell = (kind: Kind, blocks: object[]) => ({ type: "modal", callback_id: SPOT_FORM, title: plain(TITLE[kind]), close: plain("Close"), blocks });
 const where = (s: BriefSpot) => `\`${s.file.split("/").pop()}\` ${s.lines.startsWith("L") ? s.lines : `L${s.lines}`}`;
 
@@ -84,13 +89,16 @@ export function boxView(m: Meta, spot: BriefSpot, current: string | null = null)
   const blocks = m.kind === "explain"
     ? [head, { type: "input", block_id: "q", label: plain("What do you want to know?"), element: { type: "plain_text_input", action_id: "v", multiline: true, max_length: 1500 } },
        note("Vera answers here, from the change, and copies your question and its answer into the spot's thread so the author sees them.")]
+    : m.kind === "skip"
+    ? [head, { type: "input", block_id: "why", label: plain("Why doesn't it need you?"), hint: plain("For example: just a rename, nothing reads it differently."), element: { type: "plain_text_input", action_id: "v", multiline: true, max_length: 200 } },
+       note("Vera looks again with your reason, in the spot's thread on the pull request. If it agrees, the spot is cleared; if not, it says what still looks risky, and skipping again clears it anyway.")]
     : [head,
        { type: "input", block_id: "what", label: plain("What should change, and why?"), element: { type: "plain_text_input", action_id: "v", multiline: true, max_length: 1500 } },
        { type: "input", block_id: "code", optional: true, label: plain("The code it should be (optional)"),
          hint: plain(now !== null ? "These are the spot's lines now. Edit them, and they go to the author as a suggestion they can apply in one click. Left as they are, no code is sent." : "It replaces the spot's lines as a suggestion the author can apply in one click."),
          element: { type: "plain_text_input", action_id: "v", multiline: true, max_length: 3000, ...(now !== null ? { initial_value: now } : {}) } },
        note("Vera posts this in the spot's thread on the pull request, from the team's GitHub App, for the author.")];
-  return { ...shell(m.kind, blocks), submit: plain(m.kind === "explain" ? "Ask" : "Send to the author"), close: plain("Cancel"), private_metadata: JSON.stringify(m) };
+  return { ...shell(m.kind, blocks), submit: plain(m.kind === "explain" ? "Ask" : m.kind === "skip" ? "Send" : "Send to the author"), close: plain("Cancel"), private_metadata: JSON.stringify(m) };
 }
 
 const say = (d: Deps, m: { channel: string; ts: string; url: string }, text: string) =>
@@ -128,7 +136,7 @@ export async function spotPressed(p: Payload, later: Later, d: Deps): Promise<Re
   }
 
   if (!p.trigger_id) return new Response(null, { status: 200 });
-  const kind: Kind = action.action_id === SPOT_EXPLAIN ? "explain" : "change";
+  const kind: Kind = action.action_id === SPOT_EXPLAIN ? "explain" : action.action_id === SPOT_SKIP ? "skip" : "change";
   const id = await d.slack.openView(p.trigger_id, shell(kind, [section("_Reading the pull request…_")]));
   const fill = async () => {
     try {
@@ -167,14 +175,14 @@ export async function spotSent(p: Payload, later: Later, d: Deps): Promise<Respo
   }
   if (!p.user || p.user.id !== m.user) return new Response(null, { status: 200 });
   const values = p.view?.state?.values ?? {};
-  const text = (values[m.kind === "explain" ? "q" : "what"]?.v?.value ?? "").trim();
+  const text = (values[FIELD[m.kind]]?.v?.value ?? "").trim();
   let code = m.kind === "change" ? values.code?.v?.value ?? "" : "";
   // The box was left as it opened: no code to suggest.
   if (m.same && digest(code) === m.same) code = "";
   // Slack can drop the first line's leading spaces: when the spot's first line was indented
   // and what came back isn't, give it the same indent.
   if (code && m.indent && !/^\s/.test(code)) code = m.indent + code;
-  if (!text) return Response.json({ response_action: "errors", errors: { [m.kind === "explain" ? "q" : "what"]: "Write something first." } });
+  if (!text) return Response.json({ response_action: "errors", errors: { [FIELD[m.kind]]: m.kind === "skip" ? "Say why, so Vera can look again." : "Write something first." } });
 
   const go = async () => {
     try {
@@ -183,6 +191,10 @@ export async function spotSent(p: Payload, later: Later, d: Deps): Promise<Respo
       const c = await spotFor(d, ref, m.channel, m.ts, m.spot);
       if ("problem" in c) return void await say(d, m, c.problem);
       const gh = await d.github(ref);
+      if (m.kind === "skip") {
+        await gh.reply(ref, c.spot.thread!, slackAnswer(c.who, m.channel, "skip", { why: text }));
+        return void await say(d, m, `Sent. Vera looks again in <${c.spot.threadUrl ?? m.url}|the spot's thread> and replies there in a minute or so: it clears the spot, or says what still looks risky. This message updates when it's cleared.`);
+      }
       if (m.kind === "change") {
         await gh.reply(ref, c.spot.thread!, slackAnswer(c.who, m.channel, "change", { what: text, code }));
         return void await say(d, m, `Sent to the author in <${c.spot.threadUrl ?? m.url}|the spot's thread>${code.trim() ? ", with your code as a suggestion they can apply" : ""}.`);

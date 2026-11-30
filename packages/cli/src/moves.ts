@@ -17,7 +17,8 @@
 import type { Ask } from "@vera/rules";
 import type { LineComment } from "@vera/tools/github";
 import { labels, type Brief, type Spot } from "./people.ts";
-import { verdict } from "./threads.ts";
+import { fromSlack, verdict } from "./threads.ts";
+import type { Sent } from "./slack.ts";
 
 const handle = (who: string) => who.replace(/^@/, "").toLowerCase();
 const at = (who: string) => `@${handle(who)}`;
@@ -46,7 +47,10 @@ export function readFound(body: string): Found | null {
 
 /** The reason after "skip" or "verify", on one line, at most 200 characters. */
 export function reasonOf(body: string, word: "skip" | "verify"): string {
-  const text = body.trim().replace(new RegExp(`^${word}\\b\\s*[:\\-–—]?\\s*`, "i"), "");
+  // Without Vera's own marker lines (a skip from Slack carries one) or the "from Slack" note.
+  const lines = body.trim().split("\n").filter((l) => !/^\s*<!--.*-->\s*$/.test(l));
+  const head = lines.join("\n").split(/\n\s*\n_From \*\*/)[0]!;
+  const text = head.trim().replace(new RegExp(`^${word}\\b\\s*[:\\-–—]?\\s*`, "i"), "");
   return text.replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
@@ -171,8 +175,10 @@ export function movedLine(spots: Spot[]): string | null {
 
 /** A stored brief with the moves applied, and what Vera still owes. Used by both runs: the
  * review on a push, and the sign-off on a reply. Without Verify, nothing moves. */
-export function live(brief: Brief, comments: LineComment[], author: string, asks: Ask[]): { brief: Brief; todos: Todo[] } {
+export function live(brief: Brief, all: LineComment[], author: string, asks: Ask[], app?: string, sent: Sent = {}): { brief: Brief; todos: Todo[] } {
   if (!brief.verify) return { brief, todos: [] };
+  // A skip from Slack ("Not needed") is the person's own, from the conversation Vera messaged them in.
+  const comments = fromSlack(all, app, sent);
   const owners = brief.owners ?? {};
   const named = labels([...Object.keys(owners), ...brief.spots.map((s) => s.file), ...comments.map((c) => c.path)]);
   const r = moves(brief.spots, comments, {

@@ -6,7 +6,7 @@
 // `slack-app` input), the message also has a Sign off button; without
 // them, it says to answer and sign off on the pull request.
 
-import { SIGN_OFF_ACTION, SPOT_CHANGE, SPOT_EXPLAIN, SPOT_VERIFIED, type Signoff } from "@vera/rules";
+import { SIGN_OFF_ACTION, SPOT_CHANGE, SPOT_EXPLAIN, SPOT_SKIP, SPOT_VERIFIED, type Signoff } from "@vera/rules";
 import type { Spot } from "./people.ts";
 import type { SpotStatus } from "./threads.ts";
 import type { Person } from "./people.ts";
@@ -63,7 +63,7 @@ function spotBlocks(x: Spot, who: string, pr: Pr, v: VerifyExtra, buttons: boole
   if (!buttons || st?.verified.includes(h) || !x.thread) return [head];
   const value = JSON.stringify({ url: pr.url, spot: i });
   const button = (text: string, action_id: string, primary = false) => ({ type: "button", text: { type: "plain_text", text }, action_id, value, ...(primary ? { style: "primary" } : {}) });
-  return [head, { type: "actions", elements: [button("Verified", SPOT_VERIFIED, true), button("Explain this", SPOT_EXPLAIN), button("Needs a change", SPOT_CHANGE)] }];
+  return [head, { type: "actions", elements: [button("Verified", SPOT_VERIFIED, true), button("Explain this", SPOT_EXPLAIN), button("Needs a change", SPOT_CHANGE), button("Not needed", SPOT_SKIP)] }];
 }
 
 export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string; ai?: string[]; why?: string; signOff?: boolean; verify?: VerifyExtra; walk?: { steps: number; verify: number; skim: number; cleared: number } }, u?: Understanding): Message {

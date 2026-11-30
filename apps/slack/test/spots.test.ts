@@ -164,3 +164,19 @@ test("a change box sent as it opened sends no code; a first line that lost its i
   await run(form(send("total = max(total - off, 0)\n  return total\n}")), f.deps);
   assert.match(f.replies.at(-1)!.body, /```suggestion\n  total = max\(total - off, 0\)\n  return total\n\}\n```$/);
 });
+
+test("Not needed sends the reason as the person's skip in the thread, and the Action reads it as theirs", async () => {
+  const f = fakes();
+  await run(form(press("vera_spot_skip", 0)), f.deps);
+  assert.match(JSON.stringify(f.views.at(-1)!.view.blocks), /Why doesn't it need you/);
+  const empty = await run(form(submit("skip", { why: { v: { value: " " } } })), f.deps);
+  assert.match(await empty.text(), /Say why, so Vera can look again/);
+  assert.equal(f.replies.length, 0);
+  await run(form(submit("skip", { why: { v: { value: "Only a rename,\nnothing reads it differently." } } })), f.deps);
+  const reply = f.replies[0]!;
+  assert.equal(reply.to, 41);
+  assert.match(reply.body, /^<!-- vera-slack-answer:ana:D1 -->\nskip: Only a rename, nothing reads it differently\.\n\n_From \*\*ana\*\* in Slack\._$/);
+  assert.equal(verdict(reply.body), "skip");
+  assert.deepEqual(slackAnswerer("vera-app[bot]", reply.body, "vera-app"), { who: "ana", channel: "D1" });
+  assert.match(f.posts.at(-1)!.text, /^Sent\. Vera looks again in <.*\|the spot's thread>/);
+});

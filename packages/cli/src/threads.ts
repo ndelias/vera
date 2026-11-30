@@ -146,7 +146,7 @@ export function verdict(body: string): Verdict {
  * only from the Slack conversation Vera's signed record (`sent`) has for that person, since
  * the server reads who a message went to from a comment anyone with write access can edit.
  * Any other stays the app's own reply, which isn't anyone's answer. */
-function fromSlack(comments: LineComment[], app: string | undefined, sent: Sent): LineComment[] {
+export function fromSlack(comments: LineComment[], app: string | undefined, sent: Sent): LineComment[] {
   if (!app) return comments;
   return comments.map((c) => {
     const a = slackAnswerer(c.who, c.body, app);
