@@ -30,7 +30,7 @@ export default function Product() {
           it, ask about it, or suggest a change.
         </p>
         <div className="hero-actions">
-          <Link href="/demo" className="pill">Try the demo<Arrow /></Link>
+          <a href="https://github.com/ndelias/vera/blob/main/SETUP.md" className="pill">Set it up in 5 minutes<Arrow /></a>
           <Link href="/why" className="pill is-quiet">Why I&apos;m building it</Link>
         </div>
       </section>
