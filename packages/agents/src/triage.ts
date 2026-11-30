@@ -1,6 +1,6 @@
 // Triage: which parts of a change a reviewer can skip (study 08, Nahuel's
-// call 25 Nov 2026: bring reviewers the parts that matter). It reads the diff hunk by hunk
-// and names the hunks a person needn't read, each with a reason. Anything it
+// call 25 Nov 2026), so the parts that matter stand out. It reads the diff
+// hunk by hunk and names the hunks a person needn't read, each with a reason. Anything it
 // doesn't name is for a person to look at, so when it's unsure it says nothing.
 // It reads the change; it never runs or changes the code.
 
