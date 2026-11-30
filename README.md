@@ -1,7 +1,7 @@
 # Vera
 
-An agent that shrinks what reviewers have to read, for teams shipping
-AI-written code.
+An agent that brings reviewers the parts of a change that matter, so
+AI-written code ships faster.
 Live at https://vera-agent.vercel.app. The research chose the problem,
 not the other way round. "Blast Radius" was
 the working name for the original idea, which the data ruled out.
