@@ -1,0 +1,46 @@
+---
+name: vera-review
+description: Review a GitHub pull request with Vera before you read it. Vera organizes the change around what needs a person - what it does, the 3 to 5 spots most likely to hide a bug or a product decision (each linked to its lines), and a walkthrough of every change marked Verify, Skim or Cleared. Use when someone shares a pull request link, asks "review this PR", "what does this PR do", "where should I look in this PR", "help me review", or asks about the pull request for the current branch.
+---
+
+# Vera: review a pull request
+
+Vera reads a pull request and organizes it so a reviewer finds what matters fast. It never approves, blocks or changes the code: the reviewer decides.
+
+## 1. Find the pull request
+
+- If they gave a link (`https://github.com/<owner>/<repo>/pull/<n>`), use it.
+- If they mean "this PR" or "my PR", get the current branch's: `gh pr view --json url -q .url`.
+- If neither works, ask for the link.
+
+## 2. Run Vera
+
+```bash
+npx -y vera-agents review <pull request URL>
+```
+
+It needs `ANTHROPIC_API_KEY` in the environment (the person's own key: a review costs a few cents to about 50 cents, depending on size). For a private repo, or to avoid GitHub's limit of 60 requests an hour, pass a token: `GITHUB_TOKEN=$(gh auth token) npx -y vera-agents review <URL>`.
+
+If `ANTHROPIC_API_KEY` isn't set, tell them that and stop: don't look for a key anywhere, and never ask them to paste one into the chat. They set it in their shell themselves.
+
+It takes about a minute. It reads the pull request from GitHub and sends its title, file list and diff to Anthropic's API under their key; nothing is posted anywhere.
+
+## 3. Show what Vera found
+
+Lead with the parts, in this order, keeping Vera's words:
+
+1. **What this change does**, in a sentence or two.
+2. **The spots to verify**, numbered, each with its risk, file and lines as a link, and why it needs a person. These are what they should read closely.
+3. **The walkthrough**: the steps in order, each marked Verify, Skim or Cleared, with its one-line explanation. Mention what was cleared and why, so they know what they can skip.
+
+End with the cost line Vera prints. Don't add your own verdict on whether the change is good.
+
+## 4. Help them through it
+
+Offer to go deeper, one spot at a time:
+
+- **Open a spot**: show its lines with `gh pr diff <URL>` (the part of that file's diff that covers the spot's lines), then explain what they do.
+- **A question about a spot**: answer from the diff and the files the pull request changes, pointing at lines. Say so when something isn't in the diff.
+- **A step they're unsure about**: walk through that step's files.
+
+If their team runs Vera's GitHub Action, the same spots are threads on the pull request: they can reply **ok** there when they've checked one, **skip:** and why if it doesn't need them, or comment **verify:** on a line Vera missed. Setup for a team: https://github.com/ndelias/vera/blob/main/SETUP.md

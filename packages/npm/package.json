@@ -1,0 +1,20 @@
+{
+  "name": "vera-agents",
+  "version": "0.10.1",
+  "description": "Vera: brings reviewers the parts of a pull request that matter. The spots that need a person, and a walkthrough of every change.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "vera": "dist/cli/src/main.js",
+    "vera-agents": "dist/cli/src/main.js"
+  },
+  "files": ["dist", "README.md", "skills"],
+  "engines": { "node": ">=20" },
+  "repository": { "type": "git", "url": "git+https://github.com/ndelias/vera.git" },
+  "homepage": "https://vera-agent.vercel.app",
+  "keywords": ["code-review", "pull-request", "github", "ai", "agents", "claude", "claude-code", "skill"],
+  "dependencies": {
+    "@anthropic-ai/sdk": "0.132.0",
+    "yaml": "2.9.1"
+  }
+}
