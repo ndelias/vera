@@ -53,7 +53,17 @@ for (const file of files(DIST)) {
     if (!spec.startsWith("node:")) bare.add(spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
   }
 }
-const deps = Object.keys(JSON.parse(readFileSync(join(HERE, "package.json"), "utf8")).dependencies);
+// Nothing of the workspace left: any import form the rewrite above didn't catch fails here.
+const left = files(DIST).filter((f) => readFileSync(f, "utf8").includes('"@vera/'));
+if (left.length) throw new Error(`workspace imports left in ${left.map((f) => relative(DIST, f)).join(", ")}`);
+const declared = JSON.parse(readFileSync(join(HERE, "package.json"), "utf8")).dependencies;
+const deps = Object.keys(declared);
+// The same versions Vera itself runs on (the workspace packages' own dependencies).
+for (const pkg of ["core", "rules", "tools", "agents", "cli"]) {
+  for (const [d, v] of Object.entries(JSON.parse(readFileSync(join(ROOT, "packages", pkg, "package.json"), "utf8")).dependencies ?? {})) {
+    if (!d.startsWith("@vera/") && declared[d] !== v) throw new Error(`${d} is ${declared[d] ?? "missing"} in npm/package.json but ${v} in packages/${pkg}`);
+  }
+}
 const missing = [...bare].filter((d) => !deps.includes(d)), unused = deps.filter((d) => !bare.has(d));
 if (missing.length || unused.length) throw new Error(`package.json's dependencies don't match the code: missing ${missing.join(", ") || "none"}, unused ${unused.join(", ") || "none"}`);
 console.log(`vera-agents: compiled to ${relative(ROOT, DIST)}, ${rewritten} workspace imports made relative; the command starts; dependencies match (${deps.join(", ")})`);
