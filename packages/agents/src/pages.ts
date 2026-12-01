@@ -12,18 +12,27 @@ export type PagesInput = {
   design: string;
   files: { path: string; patch: string }[];
 };
-export type Pages = { pages: string[]; phone: boolean };
+/** Text on screen in or next to the change: as the page shows it after the change, and before
+ * (the same when this pull request didn't change it). Vera photographs around it. */
+export type Mark = { now: string; was: string };
+export type Pages = { pages: string[]; phone: boolean; find: Mark[] };
 
 const INSTRUCTIONS = `You are part of Vera, a code review assistant. A pull request makes a design decision, and Vera will take screenshots of the app's preview so reviewers can see it. Pick the pages to photograph.
 
 Give the URL paths (like "/", "/pricing" or "/settings/billing") where a person would see this change, most telling first, at most three. Work them out from the changed files: in frameworks with file-based routes (Next.js app/ or pages/, Remix, SvelteKit, Nuxt, Astro), the file's path is the page's path, with route groups like (marketing) left out. For a shared component, pick the pages that use it most visibly, from imports or names in the diff. Fill a dynamic segment like [slug] only with a value the diff or its content shows; otherwise pick a different page. If nothing shows where it appears, give "/".
 
+Then give the text on screen that shows where the change is, so the screenshot can be taken around it: up to three short pieces of text a person would read on the page (a label, heading, button or link text), each exactly as the page shows it after the change ("now"), and as it showed before ("was": the old wording when this pull request changes it, otherwise the same text). Use only text the diff shows, preferring text that appears once on the page. For a change with no text of its own (a colour, spacing, an icon), give the nearest text the diff shows. If there is none, give an empty list.
+
 Then say whether this is a change for phones: true only when the diff plainly targets small screens (styles for narrow widths, a mobile-only layout or component, a responsive class for small screens doing the work). A change that merely also works on phones is false.`;
 
 const OUTPUT_SCHEMA = {
   type: "object",
-  properties: { pages: { type: "array", items: { type: "string" } }, phone: { type: "boolean" } },
-  required: ["pages", "phone"],
+  properties: {
+    pages: { type: "array", items: { type: "string" } },
+    find: { type: "array", items: { type: "object", properties: { now: { type: "string" }, was: { type: "string" } }, required: ["now", "was"], additionalProperties: false } },
+    phone: { type: "boolean" },
+  },
+  required: ["pages", "find", "phone"],
   additionalProperties: false,
 } as const;
 
@@ -61,7 +70,11 @@ export function parsePages(message: Anthropic.Message): Pages | null {
     const out = text ? (JSON.parse(text) as Partial<Pages>) : null;
     if (!out || !Array.isArray(out.pages)) return null;
     const pages = [...new Set(out.pages.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(isPagePath))].slice(0, 3);
-    return { pages: pages.length ? pages : ["/"], phone: out.phone === true };
+    // One line each, short enough to be on-screen text rather than a paragraph.
+    const line = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+    const find = (Array.isArray(out.find) ? out.find : []).map((m) => ({ now: line(m?.now), was: line(m?.was) || line(m?.now) }))
+      .filter((m) => m.now && m.now.length <= 80 && m.was.length <= 80).slice(0, 3);
+    return { pages: pages.length ? pages : ["/"], phone: out.phone === true, find };
   } catch {
     return null;
   }

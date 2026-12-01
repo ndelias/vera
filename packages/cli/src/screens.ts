@@ -12,7 +12,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { costUsd } from "@vera/core/pricing";
-import { isPagePath, pagesRequest, parsePages } from "@vera/agents/pages";
+import { isPagePath, pagesRequest, parsePages, type Mark } from "@vera/agents/pages";
 import type { Screens } from "@vera/rules";
 import type { Deployed, Pull, SavedFile } from "@vera/tools/github";
 
@@ -24,8 +24,43 @@ export const SIZES: Record<Size, { width: number; height: number; scale: number;
 export const BRANCH = "vera-screens";
 export const folderFor = (n: number) => `pr-${n}`;
 
-/** One page at one size, on one side: an image, or why there isn't one. */
-export type Shot = { page: string; size: Size; side: "before" | "after"; png?: Buffer; note?: string };
+/** One page at one size, on one side: an image, or why there isn't one. `focused`: taken around
+ * the change's text (outlined), rather than the top of the page. */
+export type Shot = { page: string; size: Size; side: "before" | "after"; png?: Buffer; note?: string; focused?: boolean };
+
+/** Runs in the page: finds the first of the texts that's on screen (whole text first, then as a
+ * word, then anywhere in a line), outlines the link, button or heading it's in, scrolls it into
+ * view (so images near it load), and says where it is on the page. */
+export function locate(texts: string[]): string {
+  return `(() => {
+  const want = ${JSON.stringify(texts).replace(/</g, "\\u003c")};
+  const norm = (s) => s.replace(/\\s+/g, " ").trim();
+  const esc = (s) => s.replace(/[.*+?^\${}()|[\\]\\\\]/g, "\\\\$&");
+  const shown = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && Number(cs.opacity) > 0; };
+  const nodes = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) nodes.push(n);
+  for (const t of want) {
+    const tests = [(s) => s === t, (s) => new RegExp("(^|\\\\W)" + esc(t) + "(\\\\W|$)").test(s), (s) => s.toLowerCase().includes(t.toLowerCase())];
+    for (const test of tests) for (const node of nodes) {
+      const el = node.parentElement;
+      if (!el || !test(norm(node.nodeValue || ""))) continue;
+      const box = el.closest("a,button,label,h1,h2,h3,h4,h5,h6,li,td,th,summary") || el;
+      if (!shown(box)) continue;
+      box.scrollIntoView({ block: "center" });
+      box.style.outline = "3px solid #E5484D"; box.style.outlineOffset = "4px";
+      const r = box.getBoundingClientRect();
+      return { y: r.top + scrollY, h: r.height };
+    }
+  }
+  return null;
+})()`;
+}
+
+/** A screen's height around the change, kept inside the page. */
+export function around(at: { y: number; h: number }, screen: number, page: number): { y: number; height: number } {
+  const height = Math.min(screen, page);
+  const y = Math.max(0, Math.min(Math.round(at.y + at.h / 2 - height / 2), page - height));
+  return { y, height };
+}
 
 /** What a page answered, and where it ended up, decides whether there's anything to show. */
 export function noteFor(side: "before" | "after", asked: URL, landed: URL, status: number | null): string | null {
@@ -52,6 +87,7 @@ type Page = {
   waitForLoadState(state: string, o: unknown): Promise<void>;
   /** A browser-side expression, as text (this package doesn't build against the DOM). */
   evaluate<T>(expression: string): Promise<T>;
+  waitForTimeout(ms: number): Promise<void>;
   url(): string;
   screenshot(o: unknown): Promise<Buffer>;
 };
@@ -77,7 +113,7 @@ export async function chrome(): Promise<{ browser: Browser } | { error: string }
  * Vercel bypass key goes only to the deployment's own host (the preview's, or the live one's: the
  * address GitHub gets for production is Vercel's, which it locks too), never to anything else the
  * page loads. */
-export async function shoot(browser: Browser, base: string, page: string, size: Size, side: "before" | "after", bypass?: string): Promise<Shot> {
+export async function shoot(browser: Browser, base: string, page: string, size: Size, side: "before" | "after", bypass?: string, find: string[] = []): Promise<Shot> {
   const s = SIZES[size];
   const asked = new URL(page, base);
   const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, isMobile: size === "phone", hasTouch: size === "phone", reducedMotion: "reduce", colorScheme: "light" });
@@ -94,9 +130,13 @@ export async function shoot(browser: Browser, base: string, page: string, size: 
     if (note) return { page, size, side, note };
     await p.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => {});
     await p.evaluate("document.fonts.ready.then(() => true)");
-    const height = await p.evaluate<number>("document.documentElement.scrollHeight");
-    const png = await p.screenshot({ fullPage: true, animations: "disabled", caret: "hide", clip: { x: 0, y: 0, width: s.width, height: Math.min(Math.max(height, s.height), s.maxHeight) } });
-    return { page, size, side, png };
+    // Around the change when its text is on the page; the top of the page otherwise.
+    const at = find.length ? await p.evaluate<{ y: number; h: number } | null>(locate(find)) : null;
+    if (at) await p.waitForTimeout(500); // images near it, loading lazily now that it's in view
+    const height = Math.max(await p.evaluate<number>("document.documentElement.scrollHeight"), s.height);
+    const clip = at ? around(at, s.height, height) : { y: 0, height: Math.min(height, s.maxHeight) };
+    const png = await p.screenshot({ fullPage: true, animations: "disabled", caret: "hide", clip: { x: 0, y: clip.y, width: s.width, height: clip.height } });
+    return { page, size, side, png, ...(at ? { focused: true } : {}) };
   } catch (e) {
     return { page, size, side, note: `it didn't load (${(e as Error).message.split("\n")[0]!.slice(0, 80)})` };
   } finally {
@@ -116,7 +156,7 @@ const cellFor = (s: Shot | undefined, url: (name: string) => string, alt: string
 
 /** The section in Vera's comment: before and after for each page, desktop first, phone folded away
  * when there's both, and a line for each page that couldn't be photographed. */
-export function screensSection(shots: Shot[], url: (name: string) => string, sha: string, live: boolean, sizes: Size[]): string[] {
+export function screensSection(shots: Shot[], url: (name: string) => string, sha: string, live: boolean, sizes: Size[], looked = false): string[] {
   const pages = [...new Set(shots.map((s) => s.page))];
   // Nothing taken for one reason (a locked preview, say): that reason, once.
   const reasons = [...new Set(shots.map((s) => s.note))];
@@ -127,7 +167,8 @@ export function screensSection(shots: Shot[], url: (name: string) => string, sha
     if (!after?.png) return [];
     return [`**\`${page}\`**`, "", `| Before | After |`, `|:---:|:---:|`, `| ${cellFor(get("before"), url, `${page} before, ${size}`)} | ${cellFor(after, url, `${page} after, ${size}`)} |`, ""];
   });
-  const lines = ["###### SCREENSHOTS", "", `Before (the live site) and after (this pull request's preview of \`${sha.slice(0, 7)}\`), for the design call.${live ? "" : " No live site was found, so there's no before."}`, ""];
+  const outlined = shots.some((s) => s.focused) ? " The change is outlined in red." : "";
+  const lines = ["###### SCREENSHOTS", "", `Before (the live site) and after (this pull request's preview of \`${sha.slice(0, 7)}\`), for the design call.${outlined}${live ? "" : " No live site was found, so there's no before."}`, ""];
   const [first, ...rest] = sizes;
   lines.push(...table(first!));
   for (const size of rest) {
@@ -139,6 +180,9 @@ export function screensSection(shots: Shot[], url: (name: string) => string, sha
   const said = new Set<string>();
   for (const m of missed) if (!said.has(m.page)) (said.add(m.page), lines.push(`> Couldn't photograph \`${m.page}\`: ${m.note}.`));
   if (missed.length) lines.push("");
+  // Pages where the change's text wasn't found: the top of the page instead, said so.
+  const top = looked ? [...new Set(shots.filter((s) => s.side === "after" && s.png && !s.focused).map((s) => `\`${s.page}\`${sizes.length > 1 ? ` (${s.size})` : ""}`))] : [];
+  if (top.length) lines.push(`> Vera couldn't find the change's text on ${top.join(", ")}, so ${top.length === 1 ? "that shot is" : "those shots are"} the top of the page.`, "");
   if (!sizes.includes("phone")) lines.push("<sub>Comment `/vera phone` for phone screenshots too.</sub>");
   return lines;
 }
@@ -169,17 +213,20 @@ export async function designScreens(run: Run): Promise<string[] | null> {
   }
   const shots: Shot[] = [];
   let sizes: Size[];
+  let find: Mark[] = [];
   try {
+    // The pick always runs, for the text to photograph around; pages named in .vera.yml win.
     let pages = run.config.pages.filter(isPagePath);
     let phoneChange = false;
-    if (!pages.length) {
+    {
       const params = pagesRequest(run.model, { title: pull.title, design: run.design, files: pull.files.map((f) => ({ path: f.path, patch: f.patch ?? "" })) });
       const m = await new Anthropic({ apiKey: run.apiKey }).messages.create(params);
       const u = m.usage;
       run.log(`Pages picked for $${costUsd(params.model, { inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0 }).toFixed(4)}.`);
       const picked = parsePages(m);
-      pages = picked?.pages ?? ["/"];
+      if (!pages.length) pages = picked?.pages ?? ["/"];
       phoneChange = picked?.phone ?? false;
+      find = picked?.find ?? [];
     }
     sizes = sizesFor(run.config, phoneChange, run.phoneAsked);
     // About two and a half minutes in all, so a slow preview can't hold up the workflow.
@@ -191,10 +238,10 @@ export async function designScreens(run: Run): Promise<string[] | null> {
       }
       // A locked preview is locked for every page: no use trying the rest.
       const locked = shots.find((s) => s.note?.includes("locked by Vercel"));
-      const after = locked ? { ...locked, page, size } : await shoot(c.browser, run.preview.url, page, size, "after", run.bypass);
+      const after = locked ? { ...locked, page, size } : await shoot(c.browser, run.preview.url, page, size, "after", run.bypass, find.map((m) => m.now));
       shots.push(after);
       // No "before" when there's nothing to compare it with.
-      if (after.png && run.live) shots.push(await shoot(c.browser, run.live.url, page, size, "before", run.bypass));
+      if (after.png && run.live) shots.push(await shoot(c.browser, run.live.url, page, size, "before", run.bypass, [...find.map((m) => m.was), ...find.map((m) => m.now)]));
     }
   } finally {
     await c.browser.close().catch(() => {});
@@ -202,5 +249,5 @@ export async function designScreens(run: Run): Promise<string[] | null> {
   run.log(`Screenshots: ${shots.filter((s) => s.png).length} taken, ${shots.filter((s) => !s.png).map((s) => `${s.page} ${s.size} ${s.side}: ${s.note}`).join("; ") || "none missed"}.`);
   const files = shots.filter((s) => s.png).map((s) => ({ name: fileName(s), data: s.png! }));
   const url = files.length ? await run.save(files) : () => "";
-  return screensSection(shots, url, pull.headSha, !!run.live, sizes);
+  return screensSection(shots, url, pull.headSha, !!run.live, sizes, find.length > 0);
 }

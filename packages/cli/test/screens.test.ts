@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fileName, noteFor, screensSection, sizesFor, type Shot } from "../src/screens.ts";
+import { around, fileName, locate, noteFor, screensSection, sizesFor, type Shot } from "../src/screens.ts";
 import { section, sectionOf, withSection } from "../src/markdown.ts";
 import { ConfigError, screensConfig } from "@vera/rules";
 import { isPagePath, parsePages } from "@vera/agents/pages";
@@ -90,9 +90,37 @@ test(".vera.yml can set the sizes and name the pages", () => {
 const message = (text: string) => ({ stop_reason: "end_turn", content: [{ type: "text", text }] }) as unknown as Anthropic.Message;
 
 test("the pages pick keeps up to three safe paths, and falls back to the home page", () => {
-  assert.deepEqual(parsePages(message(JSON.stringify({ pages: ["/pricing", "/pricing", "https://evil.com", "//evil.com", "/a b", "/x`y", "/../etc", "/ok", "/more"], phone: true }))), { pages: ["/pricing", "/ok", "/more"], phone: true });
-  assert.deepEqual(parsePages(message(JSON.stringify({ pages: ["nope"], phone: false }))), { pages: ["/"], phone: false });
+  assert.deepEqual(parsePages(message(JSON.stringify({ pages: ["/pricing", "/pricing", "https://evil.com", "//evil.com", "/a b", "/x`y", "/../etc", "/ok", "/more"], phone: true }))), { pages: ["/pricing", "/ok", "/more"], phone: true, find: [] });
+  assert.deepEqual(parsePages(message(JSON.stringify({ pages: ["nope"], phone: false }))), { pages: ["/"], phone: false, find: [] });
+  // The change's text: one line each, the old wording defaulting to the new, nothing paragraph-long.
+  const find = [{ now: " CV\n", was: "Resume" }, { now: "Pricing", was: "" }, { now: "x".repeat(81), was: "y" }, { now: "a", was: "b" }, { now: "c", was: "d" }];
+  assert.deepEqual(parsePages(message(JSON.stringify({ pages: ["/"], phone: false, find })))!.find, [{ now: "CV", was: "Resume" }, { now: "Pricing", was: "Pricing" }, { now: "a", was: "b" }]);
   assert.equal(parsePages(message("not json")), null);
   assert.ok(isPagePath("/settings/billing?tab=2"));
   assert.ok(!isPagePath("/<img>"));
+});
+
+test("the shot is a screen's height around the change, kept inside the page", () => {
+  assert.deepEqual(around({ y: 5000, h: 20 }, 844, 9000), { y: 4588, height: 844 });
+  assert.deepEqual(around({ y: 10, h: 20 }, 800, 3000), { y: 0, height: 800 });
+  assert.deepEqual(around({ y: 2950, h: 20 }, 800, 3000), { y: 2200, height: 800 });
+  assert.deepEqual(around({ y: 100, h: 20 }, 800, 500), { y: 0, height: 500 });
+});
+
+test("the text to find goes into the page's script as data, not code", () => {
+  const src = locate(["CV", "</script><b>", "a\"); alert(1); (\""]);
+  assert.doesNotThrow(() => new Function(`return ${src}`));
+  assert.ok(!src.includes("</script>"));
+});
+
+test("a shot that couldn't find the change's text says so; outlined ones say they are", () => {
+  const shots: Shot[] = [
+    { page: "/", size: "desktop", side: "after", png, focused: true },
+    { page: "/", size: "desktop", side: "before", png, focused: true },
+    { page: "/", size: "phone", side: "after", png },
+  ];
+  const text = screensSection(shots, url, "abcdef1", true, ["desktop", "phone"], true).join("\n");
+  assert.match(text, /The change is outlined in red\./);
+  assert.match(text, /couldn't find the change's text on `\/` \(phone\), so that shot is the top of the page/);
+  assert.doesNotMatch(screensSection(shots, url, "abcdef1", true, ["desktop", "phone"], false).join("\n"), /couldn't find/);
 });
