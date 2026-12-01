@@ -79,10 +79,8 @@ export function fileName(s: { page: string; size: Size; side: string }): string 
 }
 
 type Browser = { newContext(o: unknown): Promise<Context>; close(): Promise<void> };
-type Context = { newPage(): Promise<Page>; close(): Promise<void> };
-type Route = { request(): { url(): string; headers(): Record<string, string> }; continue(o?: unknown): Promise<void> };
+type Context = { newPage(): Promise<Page>; close(): Promise<void>; addCookies(c: { name: string; value: string; url: string }[]): Promise<void> };
 type Page = {
-  route(match: string, handler: (r: Route) => unknown): Promise<void>;
   goto(url: string, o: unknown): Promise<{ status(): number } | null>;
   waitForLoadState(state: string, o: unknown): Promise<void>;
   /** A browser-side expression, as text (this package doesn't build against the DOM). */
@@ -109,22 +107,30 @@ export async function chrome(): Promise<{ browser: Browser } | { error: string }
   }
 }
 
+/** Vercel's bypass, as cookies for one deployment. Vera asks for them itself (Vercel answers the key,
+ * sent with x-vercel-set-bypass-cookie, with a redirect that sets them) and never follows that
+ * redirect; the browser then gets the cookies for that host alone. A browser never sends a host's
+ * cookies anywhere else, so a page that redirects visitors elsewhere can't pass the key on. */
+export async function bypassCookies(at: URL, bypass: string): Promise<{ name: string; value: string; url: string }[]> {
+  const res = await fetch(at.href, { headers: { "x-vercel-protection-bypass": bypass, "x-vercel-set-bypass-cookie": "true" }, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  await res.body?.cancel();
+  return res.headers.getSetCookie().map((c) => /^\s*([^=;\s]+)=([^;]*)/.exec(c)).filter((m): m is RegExpExecArray => !!m)
+    .map((m) => ({ name: m[1]!, value: m[2]!, url: at.origin }));
+}
+
 /** One page, as a visitor sees it once it has settled: loaded, fonts in, animations finished. The
- * Vercel bypass key goes only to the deployment's own host (the preview's, or the live one's: the
- * address GitHub gets for production is Vercel's, which it locks too), never to anything else the
- * page loads. */
+ * Vercel bypass reaches only the deployment's own host, as cookies (bypassCookies): the preview's,
+ * or the live one's (the address GitHub gets for production is Vercel's, which it locks too). */
 export async function shoot(browser: Browser, base: string, page: string, size: Size, side: "before" | "after", bypass?: string, find: string[] = []): Promise<Shot> {
   const s = SIZES[size];
   const asked = new URL(page, base);
   const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, isMobile: size === "phone", hasTouch: size === "phone", reducedMotion: "reduce", colorScheme: "light" });
   try {
-    const p = await ctx.newPage();
     if (bypass) {
-      await p.route("**/*", (r) => {
-        const u = new URL(r.request().url());
-        return u.host === asked.host ? r.continue({ headers: { ...r.request().headers(), "x-vercel-protection-bypass": bypass } }) : r.continue();
-      });
+      const cookies = await bypassCookies(asked, bypass).catch(() => []);
+      if (cookies.length) await ctx.addCookies(cookies);
     }
+    const p = await ctx.newPage();
     const res = await p.goto(asked.href, { waitUntil: "load", timeout: 20_000 });
     const note = noteFor(side, asked, new URL(p.url()), res?.status() ?? null);
     if (note) return { page, size, side, note };

@@ -354,8 +354,17 @@ if (args[0] === "screens") {
       if (!refs.length) console.log(`No open pull request has ${sha.slice(0, 7)} as its latest commit, so no screenshots.`);
     } else refs = [parsePullUrl(args[1])];
     const url = flag("--preview", "");
+    const id = Number(flag("--comment-id", ""));
     for (const ref of refs) {
       const [pull, comments] = await Promise.all([gh.pull(ref), gh.comments(ref)]);
+      // A /vera phone from someone who can't write to the repo gets a 😕 and nothing more: it
+      // never makes Vera spend on the team's key.
+      const asked = id ? comments.find((c) => c.id === id && PHONE.test(c.body)) : undefined;
+      if (id && !asked?.trusted) {
+        if (asked) await gh.react(ref, asked.id, "confused").catch(() => {});
+        console.log("That /vera phone came from someone who can't write to the repo (or wasn't found), so no screenshots.");
+        continue;
+      }
       const vera = comments.find((c) => c.body.includes(MARKER));
       if (!vera) {
         console.log(`Vera hasn't reviewed #${ref.number} yet: its review takes the screenshots when it's done.`);
@@ -365,9 +374,7 @@ if (args[0] === "screens") {
       const lines = await screensFor(gh, pull, vera.body, sealFor(apiKey, ref), apiKey, preview).catch((e) => (screensWarning(e), null));
       if (lines) await putScreens(gh, ref, lines);
       // A 👍 tells whoever asked for phone screenshots that Vera read it.
-      const id = Number(flag("--comment-id", ""));
-      const asked = comments.find((c) => c.id === id && PHONE.test(c.body));
-      if (asked) await gh.react(ref, asked.id, asked.trusted ? "+1" : "confused").catch(() => {});
+      if (asked) await gh.react(ref, asked.id, "+1").catch(() => {});
     }
   } catch (e) {
     console.error(`vera: ${(e as Error).message}`);

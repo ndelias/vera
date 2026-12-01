@@ -58,7 +58,7 @@ runs:
         if [ "$EVENT" = deployment_status ]; then
           if [ "$DEPLOY_STATE" = success ] && [ "$HAS_KEY" = true ]; then mode=screens; fi
         elif [ "$PHONE" = true ] && [ -n "$PR_URL" ]; then
-          mode=screens
+          if [ "$HAS_KEY" = true ]; then mode=screens; fi
         elif [ -z "$PR_URL" ]; then
           echo "::notice::Vera works on pull requests; this run isn't for one, so there's nothing to do."
         elif [ "$EVENT" = pull_request_review ] || [ "$EVENT" = issue_comment ] || [ "$EVENT" = pull_request_review_comment ]; then

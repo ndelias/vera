@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { around, fileName, locate, noteFor, screensSection, sizesFor, type Shot } from "../src/screens.ts";
+import { around, bypassCookies, fileName, locate, noteFor, screensSection, sizesFor, type Shot } from "../src/screens.ts";
+import { createServer } from "node:http";
 import { section, sectionOf, withSection } from "../src/markdown.ts";
 import { ConfigError, screensConfig } from "@vera/rules";
 import { isPagePath, parsePages } from "@vera/agents/pages";
@@ -123,4 +124,22 @@ test("a shot that couldn't find the change's text says so; outlined ones say the
   assert.match(text, /The change is outlined in red\./);
   assert.match(text, /couldn't find the change's text on `\/` \(phone\), so that shot is the top of the page/);
   assert.doesNotMatch(screensSection(shots, url, "abcdef1", true, ["desktop", "phone"], false).join("\n"), /couldn't find/);
+});
+
+test("the Vercel bypass becomes cookies for that one host, and its redirect isn't followed", async () => {
+  const seen: string[] = [];
+  const server = createServer((req, res) => {
+    seen.push(`${req.url} ${req.headers["x-vercel-protection-bypass"]} ${req.headers["x-vercel-set-bypass-cookie"]}`);
+    res.writeHead(307, { Location: "https://elsewhere.example/", "Set-Cookie": "_vercel_jwt=abc.def; Path=/; HttpOnly" });
+    res.end();
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const port = (server.address() as { port: number }).port;
+  try {
+    const cookies = await bypassCookies(new URL(`http://127.0.0.1:${port}/pricing`), "KEY");
+    assert.deepEqual(cookies, [{ name: "_vercel_jwt", value: "abc.def", url: `http://127.0.0.1:${port}` }]);
+    assert.deepEqual(seen, ["/pricing KEY true"]); // one request, to the deployment only
+  } finally {
+    server.close();
+  }
 });
