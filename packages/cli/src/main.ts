@@ -104,6 +104,10 @@ function printVerify(r: Review, tracePath: string) {
 
 function print(r: Review, tracePath: string) {
   if (r.triage) return printVerify(r, tracePath);
+  if (args.includes("--json")) {
+    console.error("vera: --json is the organized review (spots and walkthrough), which --no-verify turns off.");
+    process.exit(2);
+  }
   const t = totals(r.trace);
   const add = r.pull.files.reduce((n, f) => n + f.additions, 0);
   const del = r.pull.files.reduce((n, f) => n + f.deletions, 0);

@@ -3,7 +3,7 @@
 // the workspace packages it uses into dist/, and this rewrites their imports of
 // each other ("@vera/agents/triage") to relative paths, from each package's exports.
 //   node npm/build.mjs
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, cpSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,4 +41,19 @@ cpSync(join(ROOT, "skills"), join(HERE, "skills"), { recursive: true });
 const main = join(DIST, "cli/src/main.js");
 writeFileSync(main, `#!/usr/bin/env node\n${readFileSync(main, "utf8").replace(/^#!.*\n/, "")}`);
 chmodSync(main, 0o755);
-console.log(`vera-agents: compiled to ${relative(ROOT, DIST)}, ${rewritten} workspace imports made relative`);
+
+// Checks, so a broken package can't be published: the compiled command runs (loading it
+// resolves every file and import, or fails), and the outside packages the code imports
+// are exactly the manifest's dependencies.
+const usage = spawnSync(process.execPath, [main], { encoding: "utf8" });
+if (!/^Usage: vera review/m.test(usage.stderr)) throw new Error(`the compiled command didn't start:\n${usage.stderr}`);
+const bare = new Set();
+for (const file of files(DIST)) {
+  for (const [, spec] of readFileSync(file, "utf8").matchAll(/(?:from\s+|import\s*\(\s*)"([^".][^"]*)"/g)) {
+    if (!spec.startsWith("node:")) bare.add(spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
+  }
+}
+const deps = Object.keys(JSON.parse(readFileSync(join(HERE, "package.json"), "utf8")).dependencies);
+const missing = [...bare].filter((d) => !deps.includes(d)), unused = deps.filter((d) => !bare.has(d));
+if (missing.length || unused.length) throw new Error(`package.json's dependencies don't match the code: missing ${missing.join(", ") || "none"}, unused ${unused.join(", ") || "none"}`);
+console.log(`vera-agents: compiled to ${relative(ROOT, DIST)}, ${rewritten} workspace imports made relative; the command starts; dependencies match (${deps.join(", ")})`);
