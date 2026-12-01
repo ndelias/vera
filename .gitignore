@@ -22,3 +22,6 @@ research/data/walk09/
 npm/dist/
 npm/skills/
 npm/*.tgz
+
+# macOS folder settings
+.DS_Store
