@@ -1,27 +1,63 @@
-# Vera
+<div align="center">
 
-An agent that brings reviewers the parts of a change that matter, so
-AI-written code ships faster.
-Live at https://vera-agent.vercel.app. The research chose the problem,
-not the other way round. "Blast Radius" was
-the working name for the original idea, which the data ruled out.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/panel/public/brand/vera-lockup-on-dark.png">
+  <img src="apps/panel/public/brand/vera-lockup.png" alt="Vera" height="56">
+</picture>
 
-Status: installable as a GitHub Action. On each pull request Vera marks the
-few spots that need a person, as threads on their lines, and walks through
-every change in steps. An optional Slack app sends each person their part,
-with the same three answers as buttons. Being tried by a few teams before
-it's announced; the order from here is in [`BUILD-PLAN.md`](BUILD-PLAN.md). The research
-that chose the problem is in `research/findings/08-decision.md`.
+### Brings reviewers the parts of a pull request that matter, so AI-written code ships faster.
 
-- `research/PLAN.md`: the claims we're testing, the data sources, the methods
-- `research/studies/`: one folder per study (scripts and notes)
-- `research/data/`: processed datasets (raw downloads in `data/raw/` are gitignored)
-- `research/findings/`: write-ups and charts, one per study
-- `research/pipeline/`: collection, cleaning and coding scripts (Python, standard library only)
-- `apps/panel/`: Vera's website (product, the case, the evidence), a static Next.js export built from a research snapshot
-- `packages/core/`: Vera's core. So far: the trace format, cost per call, redaction, secrets
+[![Release](https://img.shields.io/github/v/release/ndelias/vera?include_prereleases&style=flat-square&label=release)](https://github.com/ndelias/vera/releases)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-0b0b0b?style=flat-square)](LICENSE)
+[![GitHub Action](https://img.shields.io/badge/GitHub%20Action-ready-2088FF?style=flat-square&logo=githubactions&logoColor=white)](SETUP.md)
+[![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-c9f23c?style=flat-square)](skills/vera-review/SKILL.md)
 
-## Try it: `vera review`
+**[Website](https://vera-agent.vercel.app) · [Showcase](https://vera-agent.vercel.app/showcase) · [Demo](https://vera-agent.vercel.app/demo) · [5-minute setup](SETUP.md)**
+
+</div>
+
+AI doubled the code in every change, and review didn't get faster. Vera reads each pull request and organizes it around what needs a person:
+
+- **The spots that need a person.** The 3 to 5 places most likely to hide a bug or a product decision, each a thread on its exact lines, for whoever owns that code.
+- **A walkthrough of everything else.** Every change in reading order, a sentence or two each, marked Verify, Skim or Cleared, with the reason anything is safe to skip.
+- **Answers and sign-off in the thread.** Reply **ok**, ask a question (Vera answers from the whole change), suggest a change, or **skip:** a spot that doesn't need you. Comment **verify:** on a line Vera missed and it looks into it first. Ok on all of yours is your sign-off.
+
+<p align="center">
+  <img src="docs/assets/vera-comment.png" alt="Vera's comment on a pull request: what the change does, five spots to verify linked to their lines, and who signs off" width="720">
+</p>
+
+<p align="center"><sub>Vera's comment on one of its own pull requests. Each spot is also a thread on its lines.</sub></p>
+
+## Try it
+
+**On any pull request, in one command** (your own [Anthropic key](https://console.anthropic.com), a few cents a review):
+
+```bash
+ANTHROPIC_API_KEY=... npx -y vera-agents review https://github.com/owner/repo/pull/123
+```
+
+**In Claude Code:** copy [`skills/vera-review`](skills/vera-review) into `~/.claude/skills/`, then ask *"review this pull request"* with a link, or about the one for your branch.
+
+**For your team:** the GitHub Action posts each spot as a thread on its lines, a walkthrough, and a sign-off check, on every pull request. **[Set it up in 5 minutes](SETUP.md)**, with Slack as an option.
+
+## See it on real pull requests
+
+| | Pull request | What Vera flagged first |
+|---|---|---|
+| **next.js** | [#102597](https://github.com/vercel/next.js/pull/102597) Let coding agents run `next upgrade --ci` | A coding agent now opens a setup pull request with no confirmation |
+| **react** | [#38278](https://github.com/react/react/pull/38278) Don't outline `'use no memo'` functions | The early `continue` skips everything after it in the loop for opted-out functions |
+| **vscode** | [#351341](https://github.com/microsoft/vscode/pull/351341) Expand plugin root paths for a remote's OS | Converting paths between operating systems by string, which may break on Windows drive letters |
+| **deno** | [#37128](https://github.com/denoland/deno/pull/37128) Match coverage filters against decoded paths | A filter now matches either the raw or the decoded path, so exclude can hit paths it shouldn't |
+
+Each took about 7 seconds and a few cents. **[See them in full](https://vera-agent.vercel.app/showcase)**, exactly as Vera wrote them.
+
+## Built from research
+
+The research chose the problem, not the other way round. I started with a different idea, which the data ranked last, then studied 78,276 public posts and 105,397 merge requests: AI doubled the code in each change while review didn't speed up. Before shipping, Vera was tested on 105 real pull requests from three large open-source projects. **[The case and the evidence](https://vera-agent.vercel.app/why)**.
+
+Free and open source (Apache 2.0). It runs on your own key: Vera has no server of its own, and your code goes nowhere but Anthropic's API. Feedback is welcome: njdelias@gmail.com.
+
+## The command line, from source
 
 Reviews one GitHub pull request: what it does, who should be asked, the
 spots an engineer should verify, and a walkthrough of every change. Runs on
@@ -244,6 +280,21 @@ is committed and unpacked before each dev run and build.
 
 The site is fully static, so any static host works. On Vercel: import the
 repo, set the root directory to `apps/panel`, keep the Next.js preset.
+
+## Project layout
+
+The research that chose the problem is in `research/findings/08-decision.md`, and the order from here in [`BUILD-PLAN.md`](BUILD-PLAN.md). "Blast Radius" was the working name for the original idea, which the data ruled out.
+
+- `research/PLAN.md`: the claims we're testing, the data sources, the methods
+- `research/studies/`: one folder per study (scripts and notes)
+- `research/data/`: processed datasets (raw downloads in `data/raw/` are gitignored)
+- `research/findings/`: write-ups and charts, one per study
+- `research/pipeline/`: collection, cleaning and coding scripts (Python, standard library only)
+- `apps/panel/`: Vera's website (product, the case, the evidence), a static Next.js export built from a research snapshot
+- `packages/core/`: Vera's core. So far: the trace format, cost per call, redaction, secrets
+- `packages/agents/`, `packages/rules/`, `packages/tools/`, `packages/cli/`: the agents, the rules that decide who signs off, GitHub, and the command
+- `apps/slack/`: the optional Slack server
+- `skills/vera-review/`: the Claude Code skill; `npm/`: the `vera-agents` package
 
 ## License
 
