@@ -2625,3 +2625,36 @@ th.num {
   .demo-walk,
   .demo-spot { animation: none; }
 }
+
+/* The Showcase: Vera on real pull requests (app/showcase) */
+.showcase-run {
+  max-width: 920px;
+}
+.showcase-run .pr-mock-head a {
+  color: var(--ink);
+}
+.showcase-spots {
+  list-style: decimal;
+  padding-left: 20px;
+  gap: 10px;
+}
+.showcase-spots li {
+  padding-left: 0;
+  text-indent: 0;
+}
+.showcase-spots .risk {
+  margin-right: 6px;
+}
+.showcase-walk {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: var(--space-3);
+}
+.showcase-walk p {
+  margin: 0;
+}
+.showcase-walk p + p {
+  margin-top: 2px;
+  font-size: 14px;
+}

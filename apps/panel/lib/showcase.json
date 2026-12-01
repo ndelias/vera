@@ -1,0 +1,430 @@
+{
+ "ranAt": "2026-11-30",
+ "runs": [
+  {
+   "pull": {
+    "url": "https://github.com/vercel/next.js/pull/102597",
+    "repo": "vercel/next.js",
+    "number": 102597,
+    "title": "Let coding agents run `next upgrade --ci`",
+    "files": 3,
+    "additions": 70,
+    "deletions": 26
+   },
+   "about": "`next upgrade --ci` now works when run from a coding agent, instead of requiring an interactive terminal. When an agent is detected, setup skips the menus: it picks the `security` policy, a hosted agent matching the running agent (or Codex), and default model and effort, then opens the setup pull request without asking for confirmation. It then prints the alternatives and tells the user to add the required secrets themselves, so credentials never pass through the coding agent. Docs are updated to match.",
+   "headline": "Verify 5 spots (109 lines) · 5 of 96 changed lines cleared by Vera",
+   "lines": {
+    "total": 96,
+    "spots": 109,
+    "cleared": 5
+   },
+   "spots": [
+    {
+     "file": "packages/next/src/lib/upgrade/setup-ci.ts",
+     "label": "setup-ci.ts",
+     "lines": "1184-1200",
+     "risk": "high",
+     "what": "Confirmation prompt skipped when non-interactive",
+     "why": "A coding agent now opens a setup pull request on the remote repo with no confirmation.",
+     "url": "https://github.com/vercel/next.js/pull/102597/files#diff-37ea86625e2f8f945dfff792b38e2f7044a3ee5f3087326f1f19f39ae4c0aed3R1184"
+    },
+    {
+     "file": "packages/next/src/lib/upgrade/setup-ci.ts",
+     "label": "setup-ci.ts",
+     "lines": "328-335",
+     "risk": "high",
+     "what": "interactive now false when agent detected",
+     "why": "Every interactive branch keys off this flag, so a wrong agent detection changes flow across the whole setup.",
+     "url": "https://github.com/vercel/next.js/pull/102597/files#diff-37ea86625e2f8f945dfff792b38e2f7044a3ee5f3087326f1f19f39ae4c0aed3R328"
+    },
+    {
+     "file": "packages/next/src/lib/upgrade/setup-ci.ts",
+     "label": "setup-ci.ts",
+     "lines": "898-913",
+     "risk": "medium",
+     "what": "Default auth chosen from agent name",
+     "why": "Name-prefix matching picks the hosted agent and credential, and unknown agents silently get codex.",
+     "url": "https://github.com/vercel/next.js/pull/102597/files#diff-37ea86625e2f8f945dfff792b38e2f7044a3ee5f3087326f1f19f39ae4c0aed3R898"
+    },
+    {
+     "file": "packages/next/src/lib/upgrade/setup-ci.ts",
+     "label": "setup-ci.ts",
+     "lines": "1342-1374",
+     "risk": "medium",
+     "what": "Non-interactive early return skips secret registration",
+     "why": "Returns pull_request_opened without registering secrets, bypassing the later registration and cleanup path.",
+     "url": "https://github.com/vercel/next.js/pull/102597/files#diff-37ea86625e2f8f945dfff792b38e2f7044a3ee5f3087326f1f19f39ae4c0aed3R1342"
+    },
+    {
+     "file": "packages/next/src/lib/upgrade/setup-ci.ts",
+     "label": "setup-ci.ts",
+     "lines": "812-846",
+     "risk": "medium",
+     "what": "Removed non-TTY block; default policy and installs",
+     "why": "Removing the blocked error changes behavior for plain non-TTY runs, which previously stopped and now proceed.",
+     "url": "https://github.com/vercel/next.js/pull/102597/files#diff-37ea86625e2f8f945dfff792b38e2f7044a3ee5f3087326f1f19f39ae4c0aed3R812"
+    }
+   ],
+   "walk": [
+    {
+     "title": "Lets setup run without menus under coding agents",
+     "level": "verify",
+     "explain": "So a coding agent can run `next upgrade --ci`, setup now treats a run as non-interactive when a coding agent is detected, even in a terminal. Without menus it uses the `security` policy if none is given, picks the hosted agent matching the running agent (Claude for names starting with `claude` or `cowork`, otherwise Codex), uses CLI default model and effort, and skips the confirmation. It no longer stops with an error when there is no terminal.",
+     "places": [
+      "setup-ci.ts L18–24, L328–338, L812–823, L837–846, L898–916, L1184–1203"
+     ],
+     "why": []
+    },
+    {
+     "title": "Prints next steps and skips secret entry",
+     "level": "verify",
+     "explain": "After opening the pull request without menus, setup prints which agent and auth it chose, lists the other options, and explains how to switch by editing the workflow on the setup branch. It tells the user to add the secrets themselves, then returns `pull_request_opened` without registering secrets.",
+     "places": [
+      "setup-ci.ts L1342–1377"
+     ],
+     "why": []
+    },
+    {
+     "title": "Updates docs for the new behaviour",
+     "level": "cleared",
+     "explain": "The guide and CLI reference drop the interactive-terminal requirement for `--ci`. The CLI table now says that `security` is used when run from a coding agent and no policy is given.",
+     "places": [
+      "agent-upgrade.mdx L116–122",
+      "next.mdx L225–231"
+     ],
+     "why": [
+      "Docs",
+      "Docs"
+     ]
+    }
+   ],
+   "design": "New non-interactive output text shown when a coding agent runs `next upgrade --ci`: a message naming the default choices, alternative options, and secret-adding instructions, plus changed flow (menus and confirmation skipped) and updated docs wording.",
+   "cost": 0.0497,
+   "modelCalls": 5,
+   "seconds": 6.2,
+   "model": "claude-sonnet-5-5"
+  },
+  {
+   "pull": {
+    "url": "https://github.com/react/react/pull/38278",
+    "repo": "react/react",
+    "number": 38278,
+    "title": "[React Compiler] fix: don't outline 'use no memo' functions and don't recurse into them",
+    "files": 9,
+    "additions": 192,
+    "deletions": 4
+   },
+   "about": "The compiler's function outlining pass now leaves functions marked 'use no memo' or 'use no forget' alone. Previously such functions could have inner functions outlined, which ignored the developer's opt-out. The check is added in both the Rust port and the TypeScript pass, skipping opted-out function expressions and object methods without recursing into them. The shared opt-out directive list moves into the HIR crate so the outlining pass can use it, and two fixtures cover the function and object-method cases.",
+   "headline": "Verify 4 spots (77 lines) · 17 of 196 changed lines cleared by Vera",
+   "lines": {
+    "total": 196,
+    "spots": 77,
+    "cleared": 17
+   },
+   "spots": [
+    {
+     "file": "compiler/crates/react_compiler_optimization/src/outline_functions.rs",
+     "label": "outline_functions.rs",
+     "lines": "50-88",
+     "risk": "high",
+     "what": "Opt-out skip added in FunctionExpression and ObjectMethod arms",
+     "why": "The `continue` skips the whole instruction, so any later logic in the loop body is bypassed for opted-out functions.",
+     "url": "https://github.com/react/react/pull/38278/files#diff-f370539983bd3a753661f121a44396c92b2b44a5381740358839fbd72c525aa2R50"
+    },
+    {
+     "file": "compiler/packages/babel-plugin-react-compiler/src/Optimization/OutlineFunctions.ts",
+     "label": "OutlineFunctions.ts",
+     "lines": "8-40",
+     "risk": "high",
+     "what": "Early continue on opt-out directive before recursion",
+     "why": "The `continue` also skips the outlining check below it, which this diff does not show; if it differs from Rust, the two ports diverge.",
+     "url": "https://github.com/react/react/pull/38278/files#diff-3e0352c77ce30624f82822658aa588897ed36ae3c852f910e69827ae471fee4dR8"
+    },
+    {
+     "file": "compiler/packages/babel-plugin-react-compiler/src/Optimization/OutlineFunctions.ts",
+     "label": "OutlineFunctions.ts",
+     "lines": "8-9",
+     "risk": "medium",
+     "what": "Import of OPT_OUT_DIRECTIVES from '../Entrypoint'",
+     "why": "Importing from the Entrypoint module into an optimization pass could create a circular dependency or load-order problem.",
+     "url": "https://github.com/react/react/pull/38278/files#diff-3e0352c77ce30624f82822658aa588897ed36ae3c852f910e69827ae471fee4dR8"
+    },
+    {
+     "file": "compiler/crates/react_compiler_hir/src/lib.rs",
+     "label": "lib.rs",
+     "lines": "157-159",
+     "risk": "low",
+     "what": "OPT_OUT_DIRECTIVES constant moved into the HIR crate",
+     "why": "The list is duplicated against the TS Set, so the two can drift apart and make the ports disagree.",
+     "url": "https://github.com/react/react/pull/38278/files#diff-b9de001fd93ba3d7dafa129dce3c592a0c7b973154059eac4523b1ff54d8a4f2R157"
+    }
+   ],
+   "walk": [
+    {
+     "title": "Skips opted-out functions when outlining",
+     "level": "verify",
+     "explain": "To stop the compiler from touching functions marked 'use no memo' or 'use no forget', the outlining pass now skips them. In the TypeScript pass, a function expression or object method with such a directive is neither outlined nor searched for inner functions. In the Rust pass, function expressions and object methods get the same check: both are skipped, and neither is outlined nor recursed into. The TS pass imports OPT_OUT_DIRECTIVES from '../Entrypoint', which is outside this diff.",
+     "places": [
+      "OutlineFunctions.ts L5–11, L20–32",
+      "outline_functions.rs L15–21, L50–63, L75–88"
+     ],
+     "why": []
+    },
+    {
+     "title": "Moves the opt-out directive list to the HIR crate",
+     "level": "verify",
+     "explain": "The list [\"use no forget\", \"use no memo\"] moves from program.rs into the shared react_compiler_hir crate as a public constant, so both the entrypoint code and the outlining pass can use it. Behaviour of program.rs is unchanged.",
+     "places": [
+      "program.rs L39–45, L80–85",
+      "lib.rs L154–162"
+     ],
+     "why": []
+    },
+    {
+     "title": "Adds fixtures for opted-out functions",
+     "level": "skim",
+     "explain": "Two new fixtures with their expected output. One shows an arrow function with 'use no memo' keeping its inner arrow function in place, while a separate plain arrow function is still outlined to _temp. The other shows an object method with 'use no memo' keeping its inner function in place.",
+     "places": [
+      "outline-functions-skip-object-method-use-no-memo.expect.md L1–55",
+      "outline-functions-skip-object-method-use-no-memo.js L1–15",
+      "outline-functions-skip-use-no-memo.expect.md L1–68",
+      "outline-functions-skip-use-no-memo.js L1–14"
+     ],
+     "why": []
+    },
+    {
+     "title": "Documents the opt-out rule",
+     "level": "cleared",
+     "explain": "The pass documentation adds a rule that functions with 'use no memo' or 'use no forget' are not outlined and not recursed into, with an example showing an inner function left in place.",
+     "places": [
+      "37-outlineFunctions.md L13–19, L97–112"
+     ],
+     "why": [
+      "Docs"
+     ]
+    }
+   ],
+   "design": null,
+   "cost": 0.0588,
+   "modelCalls": 5,
+   "seconds": 6.7,
+   "model": "claude-sonnet-5-5"
+  },
+  {
+   "pull": {
+    "url": "https://github.com/microsoft/vscode/pull/351341",
+    "repo": "microsoft/vscode",
+    "number": 351341,
+    "title": "chat: expand plugin root paths for the OS of a remote plugin",
+    "files": 11,
+    "additions": 161,
+    "deletions": 38
+   },
+   "about": "Plugin root paths (the PLUGIN_ROOT token and env var) in hooks and MCP server definitions are now expanded using the path conventions of the OS where the plugin's files live, rather than the OS VS Code runs on. This fixes cases like a WSL or SSH remote opened from Windows, where paths had the wrong separators. The target OS is looked up via the path service and threaded through hook parsing, MCP parsing, and subagent hook parsing. New tests cover Linux and Windows remote plugins for hooks, MCP servers, and subagent hooks.",
+   "headline": "Verify 5 spots (84 lines) · 38 of 199 changed lines cleared by Vera",
+   "lines": {
+    "total": 199,
+    "spots": 84,
+    "cleared": 38
+   },
+   "spots": [
+    {
+     "file": "src/vs/platform/agentPlugins/common/pluginParsers.ts",
+     "label": "pluginParsers.ts",
+     "lines": "646-662",
+     "risk": "high",
+     "what": "toTargetFsPath converts paths across host and target OS",
+     "why": "Cross-OS conversion is string hacking; drive-letter paths and mixed separators (tests show 'c:\\\\Users\\\\me/run') may break on Windows targets.",
+     "url": "https://github.com/microsoft/vscode/pull/351341/files#diff-71ac1e3fba1549103edd377447501acfc2e58a28fb4957a7c56ee0628f4a7540R646"
+    },
+    {
+     "file": "src/vs/platform/agentPlugins/common/pluginParsers.ts",
+     "label": "pluginParsers.ts",
+     "lines": "668-678",
+     "risk": "high",
+     "what": "Hook shell choice and quoting keyed to target OS",
+     "why": "Wrong shell inference for 'command' field changes quoting of plugin-root paths, risking broken or unsafe hook commands.",
+     "url": "https://github.com/microsoft/vscode/pull/351341/files#diff-71ac1e3fba1549103edd377447501acfc2e58a28fb4957a7c56ee0628f4a7540R668"
+    },
+    {
+     "file": "src/vs/platform/agentPlugins/common/pluginParsers.ts",
+     "label": "pluginParsers.ts",
+     "lines": "742-770",
+     "risk": "medium",
+     "what": "Agent plugin MCP root and './' command conversion",
+     "why": "Containment check runs on URIs but the command is then rewritten to a target-OS path string; mismatches could misresolve commands.",
+     "url": "https://github.com/microsoft/vscode/pull/351341/files#diff-71ac1e3fba1549103edd377447501acfc2e58a28fb4957a7c56ee0628f4a7540R742"
+    },
+    {
+     "file": "src/vs/workbench/contrib/chat/common/plugins/agentPluginServiceImpl.ts",
+     "label": "agentPluginServiceImpl.ts",
+     "lines": "466-488",
+     "risk": "medium",
+     "what": "Awaits target OS and threads it into parsing",
+     "why": "getOperatingSystem may return undefined or fail for a plugin URI, silently falling back to the host OS and yielding wrong paths.",
+     "url": "https://github.com/microsoft/vscode/pull/351341/files#diff-3d3b7f0c7c7623b80a43c4587d86a1097f1c05191afb173214484965fe2b2099R466"
+    },
+    {
+     "file": "src/vs/workbench/contrib/chat/common/promptSyntax/service/promptsServiceImpl.ts",
+     "label": "promptsServiceImpl.ts",
+     "lines": "770-773",
+     "risk": "low",
+     "what": "Builds plugin info with awaited target OS",
+     "why": "The plugin lookup is by URI equality; a missing plugin yields undefined and skips root expansion, and the OS lookup adds an await in the parse path.",
+     "url": "https://github.com/microsoft/vscode/pull/351341/files#diff-5813206cd0bd1e2ca06aeb8514ded3cd948270c1796b9d900dc0150740a67c1fR770"
+    }
+   ],
+   "walk": [
+    {
+     "title": "Expands plugin root using the plugin's own OS",
+     "level": "verify",
+     "explain": "To fix paths for plugins on a remote with a different OS (such as WSL opened from Windows), a new helper builds the plugin path with the target OS's separators instead of the local ones. Hook commands, hook env values and MCP server args, command and env now use it. When no OS is given, behaviour is unchanged. The shell choice for hook commands also follows the target OS.",
+     "places": [
+      "pluginParsers.ts L643–679, L739–759, L767–773, L999–1010, L1026–1035, L1450–1473, L1483–1489"
+     ],
+     "why": []
+    },
+    {
+     "title": "Threads the target OS through parser APIs",
+     "level": "skim",
+     "explain": "The hook parser interface, each format's parseHooks, and the MCP reading functions accept an optional target operating system and pass it down to the interpolation code. Imports are updated to match.",
+     "places": [
+      "pluginParsers.ts L6–12, L183–193, L205–212, L222–229, L234–241, L259–266, L1428–1442"
+     ],
+     "why": []
+    },
+    {
+     "title": "Looks up the plugin's OS during discovery",
+     "level": "verify",
+     "explain": "Plugin discovery asks the path service for the operating system of the plugin's location, then passes it to hook and MCP parsing. Subagent hooks from plugin-provided agents do the same lookup before parsing, through an optional targetOs on the plugin info.",
+     "places": [
+      "agentPluginServiceImpl.ts L12–18, L464–490, L601–614",
+      "hookSchema.ts L459–465, L476–490, L554–568",
+      "promptsServiceImpl.ts L767–776"
+     ],
+     "why": []
+    },
+    {
+     "title": "Tests remote-OS path expansion",
+     "level": "skim",
+     "explain": "New tests check that for a Linux plugin and a Windows plugin on a remote, hook commands, MCP args and the plugin-root env var get the matching path style (/home/... versus c:\\Users\\...). A hook schema test checks the same for subagent hooks.",
+     "places": [
+      "pluginParsers.test.ts L7–13, L31–40, L1005–1059",
+      "hookSchema.test.ts L8–14, L686–715"
+     ],
+     "why": []
+    },
+    {
+     "title": "Stubs the new OS lookup in existing tests",
+     "level": "cleared",
+     "explain": "Existing discovery and prompt service test fakes gain a getOperatingSystem method that returns undefined, so those tests keep the local-OS behaviour.",
+     "places": [
+      "agentPluginFormatDetection.test.ts L102–108",
+      "configuredAgentPluginDiscovery.test.ts L98–107",
+      "copilotCliAgentPluginDiscovery.test.ts L125–134",
+      "marketplaceAgentPluginDiscovery.test.ts L85–94",
+      "promptsService.test.ts L176–182"
+     ],
+     "why": [
+      "Test setup",
+      "Test setup",
+      "Test setup",
+      "Test setup",
+      "Test setup"
+     ]
+    }
+   ],
+   "design": null,
+   "cost": 0.1511,
+   "modelCalls": 5,
+   "seconds": 7.4,
+   "model": "claude-sonnet-5-5"
+  },
+  {
+   "pull": {
+    "url": "https://github.com/denoland/deno/pull/37128",
+    "repo": "denoland/deno",
+    "number": 37128,
+    "title": "fix(coverage): match --include and --exclude against decoded paths",
+    "files": 7,
+    "additions": 59,
+    "deletions": 4
+   },
+   "about": "The coverage command's --include and --exclude patterns now match against the percent-decoded form of a script URL as well as the raw URL. Previously, a file in a directory with a space or non-ASCII characters (such as an emoji) could only be matched by writing the escapes, so a pattern spelled as the file system path never matched. Either spelling now works. A new spec test covers both forms for include and exclude, using a directory with a space and an emoji.",
+   "headline": "Verify 4 spots (44 lines) · 14 of 63 changed lines cleared by Vera",
+   "lines": {
+    "total": 63,
+    "spots": 44,
+    "cleared": 14
+   },
+   "spots": [
+    {
+     "file": "cli/tools/coverage/mod.rs",
+     "label": "mod.rs",
+     "lines": "715-726",
+     "risk": "high",
+     "what": "Filter matches raw URL or decoded URL",
+     "why": "A pattern now matches either form, so exclude can hit unintended paths and include can admit extra files.",
+     "url": "https://github.com/denoland/deno/pull/37128/files#diff-70493fc30f9dbc4d7d1b42108d03ded5f8ff19fe7e9b6b1670e88bac62aa904dR715"
+    },
+    {
+     "file": "cli/tools/coverage/mod.rs",
+     "label": "mod.rs",
+     "lines": "720-721",
+     "risk": "medium",
+     "what": "Lossy percent-decoding of URL",
+     "why": "Invalid UTF-8 escapes become replacement characters silently, which could cause surprising matches or misses.",
+     "url": "https://github.com/denoland/deno/pull/37128/files#diff-70493fc30f9dbc4d7d1b42108d03ded5f8ff19fe7e9b6b1670e88bac62aa904dR720"
+    },
+    {
+     "file": "cli/tools/coverage/mod.rs",
+     "label": "mod.rs",
+     "lines": "715-717",
+     "risk": "low",
+     "what": "Early return for internal scripts",
+     "why": "Control flow was restructured, so internal/npm exclusion must behave identically to the old combined boolean.",
+     "url": "https://github.com/denoland/deno/pull/37128/files#diff-70493fc30f9dbc4d7d1b42108d03ded5f8ff19fe7e9b6b1670e88bac62aa904dR715"
+    },
+    {
+     "file": "tests/specs/coverage/filter_non_ascii_path/__test__.jsonc",
+     "label": "__test__.jsonc",
+     "lines": "1-27",
+     "risk": "low",
+     "what": "Spec test for encoded and decoded patterns",
+     "why": "It covers only a directory name with a space and an emoji; patterns with regex metacharacters or `%` are untested.",
+     "url": "https://github.com/denoland/deno/pull/37128/files#diff-1e5fd16f1038989dcfe6d69efe4ae4ed89ecf2b2fdd503c777659df897e07c17R1"
+    }
+   ],
+   "walk": [
+    {
+     "title": "Matches coverage filters against decoded URLs",
+     "level": "verify",
+     "explain": "Script URLs are percent-encoded (spaces and non-ASCII characters appear as escapes), so --include and --exclude patterns written with the real characters missed such files. A pattern now matches if it matches the raw URL or its decoded form. Internal scripts are rejected first. Invalid UTF-8 in the decoded text is replaced, not an error.",
+     "places": [
+      "mod.rs L712–729"
+     ],
+     "why": []
+    },
+    {
+     "title": "Tests filtering on a path with a space and emoji",
+     "level": "verify",
+     "explain": "A spec test runs coverage on two files, one in a directory named \"wt 🦆\". It checks that --include and --exclude with either the plain name or the escaped form (wt%20%F0%9F%A6%86) list only the expected file in the report.",
+     "places": [
+      "__test__.jsonc L1–27",
+      "excluded.out L1–4",
+      "included.out L1–4",
+      "plain.ts L1–3",
+      "test.ts L1–7",
+      "duck.ts L1–3"
+     ],
+     "why": []
+    }
+   ],
+   "design": null,
+   "cost": 0.0271,
+   "modelCalls": 5,
+   "seconds": 5.8,
+   "model": "claude-sonnet-5-5"
+  }
+ ]
+}

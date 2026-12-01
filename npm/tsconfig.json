@@ -1,0 +1,16 @@
+{
+  // The npm package (vera-agents): the CLI and what it runs, compiled to JavaScript,
+  // since Node doesn't run TypeScript from inside node_modules. See build.mjs. It lives
+  // outside packages/ so it isn't an npm workspace (the lockfile doesn't list it).
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "../packages",
+    "outDir": "dist",
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": ["../packages/core/src/**/*.ts", "../packages/rules/src/**/*.ts", "../packages/tools/src/**/*.ts", "../packages/agents/src/*.ts", "../packages/cli/src/**/*.ts"]
+}
