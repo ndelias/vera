@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// vera review <pull request URL> [--config .vera.yml] [--markdown | --comment] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
+// vera review <pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
 //   --markdown prints the review as a GitHub comment; --comment posts it (or updates Vera's earlier
 //   one) and the "Vera: sign-off" check.
 // vera sign-off <pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]
@@ -31,7 +31,7 @@ import { gradeRequest, parseJson, type Grade } from "@vera/agents/examiner";
 import { counts, parseSignoff, signoff, slackIds, type Signoff } from "@vera/rules";
 import { client as github, parsePullUrl, type Comment, type LineComment, type PullRef, type PullReview } from "@vera/tools/github";
 
-const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
+const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
        vera sign-off <GitHub pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]`;
 
 function optional(name: string): string | undefined {
@@ -86,6 +86,19 @@ function printVerify(r: Review, tracePath: string) {
     ...(r.design?.visible ? [`Design call: ${r.design.what}`, ""] : []),
     `$${t.costUsd.toFixed(4)} · ${t.modelCalls} model calls · ${(t.latencyMs / 1000).toFixed(1)} s · trace ${tracePath}`,
   ];
+  if (args.includes("--json")) {
+    console.log(JSON.stringify({
+      pull: { url: `https://github.com/${r.pull.ref.owner}/${r.pull.ref.repo}/pull/${r.pull.ref.number}`, repo: `${r.pull.ref.owner}/${r.pull.ref.repo}`, number: r.pull.ref.number, title: r.pull.title, files: r.pull.files.length, additions: add, deletions: del },
+      about: brief.about ?? null,
+      headline: plain(headline(v, brief.spots.length)),
+      lines: { total: v.total, spots: v.spotLines, cleared: v.clearedLines },
+      spots: brief.spots.map((p) => ({ file: p.file, label: p.label, lines: p.lines, risk: p.risk, what: p.what, why: p.why, url: link(p.file, Number(/\d+/.exec(p.lines)?.[0] ?? 0)) })),
+      walk: walk.map((s) => ({ title: s.title, level: s.level, explain: s.explain, places: s.places.map((p) => `${p.label} ${p.ranges}`), why: s.why.map((w) => w.reason) })),
+      design: r.design?.visible ? r.design.what : null,
+      cost: Number(t.costUsd.toFixed(4)), modelCalls: t.modelCalls, seconds: Number((t.latencyMs / 1000).toFixed(1)), model: flag("--model", "claude-sonnet-5-5"),
+    }, null, 2));
+    return;
+  }
   console.log(lines.join("\n"));
 }
 

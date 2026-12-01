@@ -31,6 +31,11 @@ export function Nav() {
         </Link>
       </li>
       <li>
+        <Link href="/showcase" aria-current={path === "/showcase" ? "page" : undefined}>
+          Showcase
+        </Link>
+      </li>
+      <li>
         <Link href="/why" aria-current={path === "/why" ? "page" : undefined}>
           Why Vera
         </Link>
