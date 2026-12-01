@@ -34,5 +34,7 @@ export function secret(name: string, cwd = process.cwd()): string {
   const file = findEnvFile(cwd);
   const value = file ? parseEnv(readFileSync(file, "utf8"))[name] : undefined;
   if (value) return value;
-  throw new Error(`${name} is not set. Export it, or add "${name}=..." to the .env file at the repo root.`);
+  // Most people run Vera with npx, with no repo of Vera's: the shell is where the key goes.
+  const where = name === "ANTHROPIC_API_KEY" ? " (your own key, from console.anthropic.com)" : "";
+  throw new Error(`${name} is not set. Set it in your shell${where}, or in a .env file in this folder.`);
 }

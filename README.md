@@ -38,7 +38,7 @@ ANTHROPIC_API_KEY=... npx -y vera-agents review https://github.com/owner/repo/pu
 
 **In Claude Code:** copy [`skills/vera-review`](skills/vera-review) into `~/.claude/skills/`, then ask *"review this pull request"* with a link, or about the one for your branch.
 
-**For your team:** the GitHub Action posts each spot as a thread on its lines, a walkthrough, and a sign-off check, on every pull request. **[Set it up in 5 minutes](SETUP.md)**, with Slack as an option.
+**For your team:** the GitHub Action posts each spot as a thread on its lines, a walkthrough, before-and-after screenshots when a change makes a design call, and a sign-off check, on every pull request. **[Set it up in 5 minutes](SETUP.md)**, with Slack as an option.
 
 ## See it on real pull requests
 
@@ -143,24 +143,27 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
+  deployment_status:
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
   checks: write
+  deployments: read
 concurrency:
-  group: vera-${{ github.event_name == 'pull_request' && 'review' || 'sign-off' }}-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: vera-${{ github.event_name == 'pull_request' && 'review' || github.event_name == 'deployment_status' && 'screens' || 'sign-off' }}-${{ github.event.pull_request.number || github.event.issue.number || github.event.deployment.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   review:
     if: >-
       (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
       github.event_name == 'pull_request_review' ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '/vera sign')) ||
-      github.event_name == 'pull_request_review_comment'
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && (contains(github.event.comment.body, '/vera sign') || contains(github.event.comment.body, '/vera phone'))) ||
+      github.event_name == 'pull_request_review_comment' ||
+      (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.10.1
+      - uses: ndelias/vera@v0.11.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```

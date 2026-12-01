@@ -43,24 +43,27 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
+  deployment_status:
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
   checks: write
+  deployments: read
 concurrency:
-  group: vera-${{ github.event_name == 'pull_request' && 'review' || 'sign-off' }}-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: vera-${{ github.event_name == 'pull_request' && 'review' || github.event_name == 'deployment_status' && 'screens' || 'sign-off' }}-${{ github.event.pull_request.number || github.event.issue.number || github.event.deployment.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   review:
     if: >-
       (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
       github.event_name == 'pull_request_review' ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '/vera sign')) ||
-      github.event_name == 'pull_request_review_comment'
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && (contains(github.event.comment.body, '/vera sign') || contains(github.event.comment.body, '/vera phone'))) ||
+      github.event_name == 'pull_request_review_comment' ||
+      (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.10.1
+      - uses: ndelias/vera@v0.11.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -128,6 +131,38 @@ a **Vera: sign-off** check.
 - **The check** turns green when everyone asked has signed off. Until then
   it's grey, not red: it never blocks merging.
 
+## Screenshots of design calls
+
+When a pull request makes a design call and your host builds a preview of
+it (Vercel and Netlify do, and tell GitHub), Vera photographs the pages the
+change shows up on, before (your live site) and after (the preview), and
+adds them to its comment. The workflow in step 2 already turns this on:
+that's what `deployment_status`, `contents: write` and `deployments: read`
+are for. The images are saved on a `vera-screens` branch of your repo
+(Vera keeps the newest 50 pull requests there), so on a private repo only
+your team can see them.
+
+- **Desktop, phone, or both?** Vera takes desktop screenshots, 1280 px
+  wide. If people use your app on phones too, add one line to `.vera.yml`:
+
+  ```yaml
+  screens: both   # or phone, or desktop (the default)
+  ```
+
+  On desktop only, Vera still adds phone screenshots when a change is
+  clearly for phones, and anyone can ask for them on a pull request by
+  commenting `/vera phone`.
+- **Which pages:** Vera picks up to three from the change. To name them
+  yourself, add `pages: [/, /pricing]` to `.vera.yml`.
+- **On Vercel, add its bypass key.** Vercel locks previews to your team by
+  default, so Vera can't see them until you give it the key. In Vercel, open
+  your project, then **Settings → Deployment Protection → Protection Bypass
+  for Automation**, and create one. Add it in GitHub as a secret named `VERCEL_AUTOMATION_BYPASS_SECRET`
+  (as in step 1), then add this line under `with:` in the workflow:
+  `vercel-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}`.
+- **Pages behind your app's own login** are skipped, and the comment says
+  which.
+
 ## Optional: get it in Slack (about 10 minutes)
 
 Each person Vera asks gets their part of the review as a Slack message:
@@ -193,10 +228,11 @@ for it to post as: about 30 minutes more, in
 
 - **Cost:** a few cents to about 50 cents a review on your key, depending
   on the pull request's size. Answering spots and signing off cost little or
-  nothing.
+  nothing, and picking pages for screenshots about a cent.
 - **What's sent where:** the pull request's title, file list, and diff go to
   Anthropic's API under your key. Vera has no server of its own, and nothing
-  goes anywhere else.
+  goes anywhere else. Screenshots are taken on GitHub's machine running the
+  workflow, and saved in your repo.
 - **Skipped:** draft pull requests (until they're ready for review), and
   pull requests from forks, which don't get your secrets.
 - **To turn it off:** delete `.github/workflows/vera.yml`.

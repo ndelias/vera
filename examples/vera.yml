@@ -20,3 +20,9 @@ people:
   - { handle: "@raj", role: engineer, areas: [Search] }
   - { handle: "@dev", role: design, areas: [Checkout, Search] }
   - { handle: "@wes", role: docs, areas: [Checkout, Search] }
+
+# Screenshots of design calls, when the pull request has a preview (SETUP.md):
+# desktop (the default), phone, or both. Vera picks the pages from the change,
+# up to three, unless you name them here.
+screens: desktop
+# pages: [/, /pricing]
