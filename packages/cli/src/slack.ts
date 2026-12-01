@@ -81,7 +81,7 @@ export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string
       const where = x.url ? `<${x.url}|\`${x.label}\` ${esc(at)}>` : `\`${x.label}\` ${esc(at)}`;
       return section(`*${RISK[x.risk]}* · ${where} · ${esc(sentence(x.what))}\n${esc(sentence(x.why))}`);
     }),
-    ...(p.design ? [section(`*The design:* ${esc(sentence(p.design))}`), context("Vera can't see screens yet, so it can't point at places for design.")] : []),
+    ...(p.design ? [section(`*The design:* ${esc(sentence(p.design))}`), context("When the pull request has a preview, Vera adds before-and-after screenshots to its comment.")] : []),
     ...(p.docs.length ? [section(`*The docs:* ${p.docs.slice(0, 5).map((f) => `\`${esc(f)}\``).join(", ")}${p.docs.length > 5 ? ` and ${p.docs.length - 5} more` : ""}`)] : []),
   ];
   const answered = !!s.roles.find((r) => r.role === "engineer")?.by;

@@ -1,8 +1,9 @@
 // GitHub access for one pull request: what it changes, its commits, reviews
 // and comments, and the repo's ownership files. Reading needs no token
 // (GitHub allows 60 requests an hour without one); Vera's only writes are
-// its own comment, its sign-off check, a reaction to sign-off comments, and
-// (from the Slack server) a sign-off someone made in Slack.
+// its own comment, its sign-off check, a reaction to sign-off comments,
+// (from the Slack server) a sign-off someone made in Slack, and screenshots
+// for design calls on a branch of their own (vera-screens).
 
 const API = "https://api.github.com";
 
@@ -30,6 +31,11 @@ export type LineComment = { id: number; who: string; body: string; path: string;
   onFile?: boolean };
 /** A new comment on lines of the latest version of a file (`start` for more than one line). */
 export type NewLineComment = { path: string; line: number; start?: number; body: string };
+
+/** A deployment's address, as the host (Vercel, Netlify…) reported it to GitHub. */
+export type Deployed = { url: string; environment: string; sha: string; at: string };
+/** A file to save on the screenshots branch. */
+export type SavedFile = { name: string; data: Buffer };
 
 export class GitHubError extends Error {}
 
@@ -97,7 +103,65 @@ export function client(token: string | undefined, onCall: OnCall = () => {}) {
     return file?.content && file.encoding === "base64" ? Buffer.from(file.content, "base64").toString("utf8") : null;
   }
 
+  /** Deployments the host reported, newest first, each with its latest status when that's a success. */
+  async function deployed(repo: { owner: string; repo: string }, query: string, want: (d: { environment: string; production_environment?: boolean }) => boolean): Promise<Deployed[]> {
+    const base = `/repos/${repo.owner}/${repo.repo}/deployments`;
+    const list = (await get<{ id: number; sha: string; environment: string; production_environment?: boolean; created_at: string }[]>("github.deployments", `${base}?per_page=30${query}`, (d) => `${d.length} deployments`))!;
+    const out: Deployed[] = [];
+    for (const d of list.filter(want).slice(0, 10)) {
+      const [st] = (await get<{ state: string; environment_url?: string }[]>("github.deployment-status", `${base}/${d.id}/statuses?per_page=1`, (x) => x[0]?.state ?? "none"))!;
+      if (st?.state === "success" && st.environment_url && /^https:\/\//.test(st.environment_url)) out.push({ url: st.environment_url, environment: d.environment, sha: d.sha, at: d.created_at });
+    }
+    return out;
+  }
+  const production = (d: { environment: string; production_environment?: boolean }) => d.production_environment === true || /^prod/i.test(d.environment);
+
   return {
+    /** The preview of a commit that finished building, from the deployments its host reported. */
+    async preview(repo: { owner: string; repo: string }, sha: string): Promise<Deployed | null> {
+      return (await deployed(repo, `&sha=${sha}`, (d) => !production(d)))[0] ?? null;
+    },
+
+    /** The live site: the newest production deployment that finished, of the same project as
+     * `preview` when a repo has several (Vercel names them "Preview – web", "Production – web"). */
+    async live(repo: { owner: string; repo: string }, preview?: Deployed): Promise<Deployed | null> {
+      const project = (env: string) => env.split(/\s+[–-]\s+/)[1]?.trim().toLowerCase() ?? "";
+      const want = preview ? project(preview.environment) : "";
+      return (await deployed(repo, "", (d) => production(d) && project(d.environment) === want))[0] ?? null;
+    },
+
+    /** The open pull requests a commit is the head of (a preview names its commit, not its pull request). */
+    async pullsFor(repo: { owner: string; repo: string }, sha: string): Promise<number[]> {
+      const raw = (await get<{ number: number; state: string; head: { sha: string } }[]>("github.commit-pulls", `/repos/${repo.owner}/${repo.repo}/commits/${sha}/pulls`, (p) => `${p.length} pull requests`))!;
+      return raw.filter((p) => p.state === "open" && p.head.sha === sha).map((p) => p.number);
+    },
+
+    /** Saves files in one folder of a branch of their own, replacing what the folder held, and
+     * keeps the newest `keep` folders (by pull request number). Never rewrites the branch's
+     * history: each save is a new commit on top. Returns that commit, for links that don't move.
+     * Needs `contents: write`. */
+    async save(repo: { owner: string; repo: string }, branch: string, folder: string, files: SavedFile[], message: string, keep = 50): Promise<string> {
+      const git = `/repos/${repo.owner}/${repo.repo}/git`;
+      for (let attempt = 0; ; attempt++) {
+        const head = await get<{ object: { sha: string } }>("github.ref", `${git}/ref/heads/${branch}`, (r) => r.object.sha.slice(0, 7), true);
+        const parent = head ? (await get<{ tree: { sha: string } }>("github.commit", `${git}/commits/${head.object.sha}`, () => "found"))! : null;
+        const top = parent ? (await get<{ tree: { path: string; type: string }[] }>("github.tree", `${git}/trees/${parent.tree.sha}`, (t) => `${t.tree.length} entries`))!.tree : [];
+        const blobs = await Promise.all(files.map(async (f) => ({ path: f.name, mode: "100644", type: "blob",
+          sha: ((await send("github.blob", "POST", `${git}/blobs`, { content: f.data.toString("base64"), encoding: "base64" }, "Saving a screenshot")) as { sha: string }).sha })));
+        const sub = (await send("github.tree.create", "POST", `${git}/trees`, { tree: blobs }, "Saving the screenshots") as { sha: string }).sha;
+        const num = (p: string) => Number(/(\d+)$/.exec(p)?.[1] ?? 0);
+        const older = top.filter((e) => e.type === "tree" && e.path !== folder).sort((a, b) => num(b.path) - num(a.path)).slice(Math.max(0, keep - 1));
+        const entries = [{ path: folder, mode: "040000", type: "tree", sha: sub }, ...older.map((e) => ({ path: e.path, mode: "040000", type: "tree", sha: null }))];
+        const tree = (await send("github.tree.create", "POST", `${git}/trees`, { ...(parent ? { base_tree: parent.tree.sha } : {}), tree: entries }, "Saving the screenshots") as { sha: string }).sha;
+        const commit = (await send("github.commit.create", "POST", `${git}/commits`, { message, tree, parents: head ? [head.object.sha] : [] }, "Saving the screenshots") as { sha: string }).sha;
+        // Another run may have saved in between: start again from its commit, once.
+        const moved = head
+          ? await send("github.ref.update", "PATCH", `${git}/refs/heads/${branch}`, { sha: commit, force: false }, "Saving the screenshots").then(() => true, (e) => { if (attempt) throw e; return false; })
+          : await send("github.ref.create", "POST", `${git}/refs`, { ref: `refs/heads/${branch}`, sha: commit }, "Creating the screenshots branch").then(() => true, (e) => { if (attempt) throw e; return false; });
+        if (moved) return commit;
+      }
+    },
+
     async pull(ref: PullRef): Promise<Pull> {
       const base = `/repos/${ref.owner}/${ref.repo}/pulls/${ref.number}`;
       const pr = (await get<{ title: string; body: string | null; base: { ref: string }; head: { sha: string }; user: { login: string } }>("github.pull", base, (p) => p.title))!;

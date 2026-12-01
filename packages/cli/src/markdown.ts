@@ -44,8 +44,15 @@ export function fileLink(ref: { owner: string; repo: string; number: number }, f
  * walkthrough, each between its markers, as the sign-off block is between its own. */
 const open = (name: string) => `<!-- vera-${name} -->`;
 const close = (name: string) => `<!-- /vera-${name} -->`;
-export const section = (name: "head" | "walk", content: string[]) => [open(name), ...content, close(name)];
-export function withSection(body: string, name: "head" | "walk", content: string[]): string {
+/** `screens` holds the design call's screenshots (screens.ts), added when the preview is ready. */
+type SectionName = "head" | "walk" | "screens";
+export const section = (name: SectionName, content: string[]) => [open(name), ...content, close(name)];
+/** What a section holds now, or null when the comment doesn't have it. */
+export function sectionOf(body: string, name: SectionName): string[] | null {
+  const a = body.indexOf(open(name)), b = body.indexOf(close(name));
+  return a >= 0 && b > a ? body.slice(a + open(name).length, b).split("\n").slice(1, -1) : null;
+}
+export function withSection(body: string, name: SectionName, content: string[]): string {
   const a = body.indexOf(open(name)), b = body.indexOf(close(name));
   return a >= 0 && b > a ? body.slice(0, a) + section(name, content).join("\n") + body.slice(b + close(name).length) : body;
 }
@@ -125,6 +132,9 @@ export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.as
   if (r.design?.visible && !r.plan.asks.some((a) => a.role === "design")) {
     lines.push("###### DESIGN CALL", "", `${r.design.confidence === "high" ? "" : "Possibly a design call: "}${sentence(plain(r.design.what))} Nobody was asked to sign off on design, so whoever shaped it should take a look.`, "");
   }
+
+  // Screenshots of the design call, once its preview is ready (screens.ts): empty until then.
+  if (brief.design) lines.push(...section("screens", []), "");
 
   // The walkthrough replaces Also changed and Cleared; without it (the Guide gave no answer), they're back.
   if (walk?.length) lines.push("", ...section("walk", walkthroughSection(movedSteps(walk, lv.spots), lv.spots).slice(0, -1)));

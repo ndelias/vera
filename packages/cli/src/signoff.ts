@@ -152,12 +152,12 @@ export function statusBlock(s: Signoff, asks: Ask[], seal: Seal, u?: Understandi
     // design and docs don't read as one table: the spots link to their threads.
     const parts = brief.verify ? [
       ...(p.spots.length ? ["", "**Engineering · verify in each thread**", "", ...p.spots.map((x) => spotLine(x, p.who, view?.status?.[brief.spots.indexOf(x)]))] : []),
-      ...(p.design ? ["", "**Design · the design call**", "", `${text(sentence(p.design))} Vera can't see screens yet, so it can't point at places for design.`] : []),
+      ...(p.design ? ["", "**Design · the design call**", "", `${text(sentence(p.design))} When the pull request has a preview, Vera adds before-and-after screenshots to its comment.`] : []),
       ...(p.docs.length ? ["", "**Docs · what changed**", "", docs] : []),
     ] : [];
     const rows = brief.verify ? [] : [
       ...p.spots.map(spotRow),
-      ...(p.design ? [`| **The design:** ${cell(sentence(p.design))} | Vera can't see screens yet, so it can't point at places for design. |`] : []),
+      ...(p.design ? [`| **The design:** ${cell(sentence(p.design))} | When the pull request has a preview, Vera adds before-and-after screenshots to its comment. |`] : []),
       ...(p.docs.length ? [`| **The docs:** ${docs} | Documentation changed. |`] : []),
     ];
     // Once the engineer has signed off, the result shows on their line instead.

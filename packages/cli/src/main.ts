@@ -5,6 +5,10 @@
 // vera sign-off <pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]
 //   Updates the sign-off check from the PR's approvals and `/vera sign-off` comments. Its only
 //   model calls grade answers to the understanding check, once each (needs ANTHROPIC_API_KEY).
+// vera screens <pull request URL> | --sha <commit> [--preview <url>] [--environment <name>] [--comment-id <id>]
+//   Screenshots for a design call, once the pull request's preview is ready (screens.ts). The
+//   Action runs it when a host like Vercel reports a finished preview, or someone comments
+//   `/vera phone`. Needs playwright-core (VERA_PLAYWRIGHT) and `contents: write`.
 //
 // review needs ANTHROPIC_API_KEY (your own key; a review costs a few cents to about 50, depending on size).
 // GITHUB_TOKEN is optional for reading and raises GitHub's limit from 60 requests an hour;
@@ -14,7 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { secret, toJsonl, totals } from "@vera/core";
 import { review, type Review } from "./review.ts";
-import { briefOf, fileLink, MARKER, toMarkdown, withSection, type Threads } from "./markdown.ts";
+import { briefOf, fileLink, MARKER, sectionOf, toMarkdown, withSection, type Threads } from "./markdown.ts";
 import { foundMark, live, moveMark, type Todo } from "./moves.ts";
 import { lookRequest, parseLook } from "@vera/agents/investigate";
 import { headline, headlineFor, loadSteps, movedSteps, verifyView, walkthrough, walkthroughSection } from "./verify.ts";
@@ -28,11 +32,13 @@ import { explainRequest, parseExplanation } from "@vera/agents/explainer";
 import { refused, sealFor, type Seal } from "./sealed.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { gradeRequest, parseJson, type Grade } from "@vera/agents/examiner";
-import { counts, parseSignoff, signoff, slackIds, type Signoff } from "@vera/rules";
-import { client as github, parsePullUrl, type Comment, type LineComment, type PullRef, type PullReview } from "@vera/tools/github";
+import { ConfigError, counts, parseSignoff, screensConfig, signoff, slackIds, type Screens, type Signoff } from "@vera/rules";
+import { client as github, parsePullUrl, type Comment, type Deployed, type LineComment, type Pull, type PullRef, type PullReview } from "@vera/tools/github";
+import { BRANCH, designScreens, folderFor } from "./screens.ts";
 
 const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
-       vera sign-off <GitHub pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]`;
+       vera sign-off <GitHub pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]
+       vera screens <GitHub pull request URL> | --sha <commit> [--preview <url>] [--environment <name>]`;
 
 function optional(name: string): string | undefined {
   try {
@@ -261,14 +267,113 @@ async function explain(gh: ReturnType<typeof github>, ref: PullRef, pull: Awaite
     .catch((err) => console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Vera's answer wasn't posted: ${(err as Error).message}`));
 }
 
+/** `/vera phone` on the pull request, from someone who can write to the repo. */
+const PHONE = /^\s*\/vera\s+phone\b/im;
+
+/** The screenshots section for a pull request's design call (screens.ts), or null when there's
+ * no design call, no finished preview of its latest commit, or no way to take them here. */
+async function screensFor(gh: ReturnType<typeof github>, pull: Pull, body: string, seal: Seal, apiKey: string, preview?: Deployed): Promise<string[] | null> {
+  const { ref } = pull;
+  const repo = { owner: ref.owner, repo: ref.repo };
+  // Deployments and the screenshots branch go through the workflow's own token (VERA_REPO_TOKEN,
+  // github.token in the Action), so a GitHub App that posts Vera's comments needs no new permissions.
+  const repoToken = optional("VERA_REPO_TOKEN");
+  const store = repoToken ? github(repoToken) : gh;
+  const design = readBrief(body, seal)?.design;
+  if (!design) {
+    console.log(`No design call on #${ref.number}, so no screenshots.`);
+    return null;
+  }
+  const at = preview ?? (await store.preview(repo, pull.headSha).catch(() => null));
+  if (!at || at.sha !== pull.headSha) {
+    console.log(`No finished preview of ${pull.headSha.slice(0, 7)} yet: the screenshots come when its host reports one.`);
+    return null;
+  }
+  const [files, comments, live] = await Promise.all([gh.ownershipFiles(ref, pull.baseRef), gh.comments(ref), store.live(repo, at).catch(() => null)]);
+  let config: Screens;
+  try {
+    config = screensConfig(files.veraYml);
+  } catch (e) {
+    if (!(e instanceof ConfigError)) throw e;
+    console.log(`${WARN}.vera.yml: ${e.message}. Screenshots use the defaults until it's fixed.`);
+    config = screensConfig(null);
+  }
+  const folder = folderFor(ref.number);
+  return designScreens({
+    pull, design, preview: at, live: live && live.url !== at.url ? live : null, config,
+    phoneAsked: comments.some((c) => c.trusted && PHONE.test(c.body)),
+    apiKey, model: flag("--model", "claude-sonnet-5-5"),
+    ...(optional("VERCEL_AUTOMATION_BYPASS_SECRET") ? { bypass: optional("VERCEL_AUTOMATION_BYPASS_SECRET")! } : {}),
+    save: async (f) => {
+      const commit = await store.save(repo, BRANCH, folder, f, `Screenshots for #${ref.number} (${pull.headSha.slice(0, 7)})`);
+      return (name) => `https://github.com/${ref.owner}/${ref.repo}/blob/${commit}/${folder}/${name}?raw=true`;
+    },
+    log: (line) => console.log(line),
+  });
+}
+
+/** Puts the screenshots in Vera's comment as it is now, so a sign-off saved while they were
+ * being taken isn't lost. */
+async function putScreens(gh: ReturnType<typeof github>, ref: PullRef, lines: string[]): Promise<void> {
+  const now = (await gh.comments(ref)).find((c) => c.body.includes(MARKER));
+  const body = now && withSection(now.body, "screens", lines);
+  if (body && body !== now.body) console.log(`Screenshots added: ${await gh.comment(ref, body, MARKER)}`);
+}
+
+/** Saving needs `contents: write`; say so plainly rather than as GitHub's 403. */
+const screensWarning = (e: unknown) => console.log(`${WARN}No screenshots: ${(e as Error).message}${/403|404/.test((e as Error).message) ? " Screenshots are saved on a vera-screens branch, so the workflow needs contents: write (see SETUP.md)." : ""}`);
+
 const args = process.argv.slice(2);
 const flag = (name: string, fallback: string) => {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] ? args[i + 1]! : fallback;
 };
-if (!["review", "sign-off"].includes(args[0] ?? "") || !args[1]) {
+if (!["review", "sign-off", "screens"].includes(args[0] ?? "") || !args[1]) {
   console.error(USAGE);
   process.exit(2);
+}
+
+if (args[0] === "screens") {
+  const apiKey = optional("ANTHROPIC_API_KEY");
+  if (!apiKey) {
+    console.log(`${WARN}Without the repo's ANTHROPIC_API_KEY, Vera can't read its comment's records, so no screenshots.`);
+    process.exit(0);
+  }
+  if (/^prod/i.test(flag("--environment", ""))) {
+    console.log("A production deployment, not a preview: nothing to photograph.");
+    process.exit(0);
+  }
+  try {
+    const gh = github(optional("GITHUB_TOKEN"));
+    const sha = flag("--sha", "");
+    let refs: PullRef[];
+    if (args[1] === "--sha") {
+      const [owner, repo] = (process.env.GITHUB_REPOSITORY ?? flag("--repo", "")).split("/");
+      if (!owner || !repo || !/^[0-9a-f]{7,40}$/.test(sha)) throw new Error("--sha needs a commit, and GITHUB_REPOSITORY (or --repo owner/name)");
+      refs = (await gh.pullsFor({ owner, repo }, sha)).map((number) => ({ owner, repo, number, url: `https://github.com/${owner}/${repo}/pull/${number}` }));
+      if (!refs.length) console.log(`No open pull request has ${sha.slice(0, 7)} as its latest commit, so no screenshots.`);
+    } else refs = [parsePullUrl(args[1])];
+    const url = flag("--preview", "");
+    for (const ref of refs) {
+      const [pull, comments] = await Promise.all([gh.pull(ref), gh.comments(ref)]);
+      const vera = comments.find((c) => c.body.includes(MARKER));
+      if (!vera) {
+        console.log(`Vera hasn't reviewed #${ref.number} yet: its review takes the screenshots when it's done.`);
+        continue;
+      }
+      const preview = sha && /^https:\/\//.test(url) ? { url, environment: flag("--environment", ""), sha, at: "" } : undefined;
+      const lines = await screensFor(gh, pull, vera.body, sealFor(apiKey, ref), apiKey, preview).catch((e) => (screensWarning(e), null));
+      if (lines) await putScreens(gh, ref, lines);
+      // A 👍 tells whoever asked for phone screenshots that Vera read it.
+      const id = Number(flag("--comment-id", ""));
+      const asked = comments.find((c) => c.id === id && PHONE.test(c.body));
+      if (asked) await gh.react(ref, asked.id, asked.trusted ? "+1" : "confused").catch(() => {});
+    }
+  } catch (e) {
+    console.error(`vera: ${(e as Error).message}`);
+    process.exit(1);
+  }
+  process.exit(0);
 }
 
 if (args[0] === "sign-off") {
@@ -423,6 +528,9 @@ try {
     // New questions mean earlier answers don't count; the engineer answers these ones.
     const u: Understanding | undefined = r.exam ? { questions: r.exam.questions.length, answered: 0, passed: 0, graded: false, reasons: [] } : undefined;
     let body = toMarkdown(r, seal, s ?? undefined, u, threads);
+    // The screenshots from the last push stay until the new preview's replace them.
+    const shots = sectionOf(before, "screens");
+    if (shots?.length) body = withSection(body, "screens", shots);
     const slackToken = optional("SLACK_BOT_TOKEN");
     if (slackToken) {
       // The stored brief with reviewers' moves applied, so Slack shows what the comment shows.
@@ -444,6 +552,11 @@ try {
     console.log(`Posted: ${await gh.comment(r.pull.ref, body, MARKER)}`);
     if (s) await writeCheck(githubToken, r.pull.ref, r.pull.headSha, s, u);
     else console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Couldn't read the PR's reviews, so the ${CHECK} check wasn't updated.`);
+    // When the preview finished before this review, its "ready" has come and gone: the review takes the screenshots.
+    if (r.design?.visible && process.env.GITHUB_ACTIONS) {
+      const lines = await screensFor(gh, r.pull, body, seal, apiKey).catch((e) => (screensWarning(e), null));
+      if (lines) await putScreens(gh, r.pull.ref, lines);
+    }
   } else if (args.includes("--markdown")) {
     console.log(toMarkdown(r, sealFor(apiKey, r.pull.ref)));
   } else {
