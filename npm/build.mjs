@@ -2,14 +2,14 @@
 // Node doesn't run TypeScript from inside node_modules, so tsc compiles the CLI and
 // the workspace packages it uses into dist/, and this rewrites their imports of
 // each other ("@vera/agents/triage") to relative paths, from each package's exports.
-//   node packages/npm/build.mjs
+//   node npm/build.mjs
 import { execFileSync } from "node:child_process";
 import { chmodSync, cpSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(HERE, "../..");
+const ROOT = join(HERE, "..");
 const DIST = join(HERE, "dist");
 rmSync(DIST, { recursive: true, force: true });
 execFileSync(join(ROOT, "node_modules/.bin/tsc"), ["-p", join(HERE, "tsconfig.json")], { stdio: "inherit" });

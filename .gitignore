@@ -19,6 +19,6 @@ research/data/runs/
 research/data/walk09/
 
 # The npm package's build (packages/npm/build.mjs)
-packages/npm/dist/
-packages/npm/skills/
-packages/npm/*.tgz
+npm/dist/
+npm/skills/
+npm/*.tgz
