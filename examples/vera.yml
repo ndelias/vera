@@ -26,3 +26,8 @@ people:
 # up to three, unless you name them here.
 screens: desktop
 # pages: [/, /pricing]
+
+# Screenshots your own tests keep in the repo, shown before and after when a pull
+# request changes them. Vera looks in *-snapshots/, __image_snapshots__/,
+# __screenshots__/, screenshots/ and screens/ already; name other folders here.
+# screenshots-from: [tests/visual/]

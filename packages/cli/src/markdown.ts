@@ -20,6 +20,7 @@ import { answers } from "./threads.ts";
 import type { Sent } from "./slack.ts";
 import type { LineComment } from "@vera/tools/github";
 import type { Design, DesignState } from "./design.ts";
+import { testShotsSection } from "./test-shots.ts";
 
 export const MARKER = "<!-- vera-review -->";
 
@@ -139,6 +140,9 @@ export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.as
 
   // Screenshots of the design call, once its preview is ready (screens.ts): empty until then.
   if (brief.design) lines.push(...section("screens", []), "");
+  // Screenshots the team's own tests keep, when this pull request changes them: shown with or without
+  // a design call, since they mean something on screen changed.
+  if (r.testShots?.length) lines.push(...testShotsSection(r.testShots, r.pull.baseRef));
 
   // The walkthrough replaces Also changed and Cleared; without it (the Guide gave no answer), they're back.
   if (walk?.length) lines.push("", ...section("walk", walkthroughSection(movedSteps(walk, lv.spots), lv.spots).slice(0, -1)));

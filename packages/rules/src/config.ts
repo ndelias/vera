@@ -58,12 +58,14 @@ export function fromVeraYml(text: string): Ownership {
 /** Screenshots for design calls (Nahuel's calls, 1 Dec 2026): desktop by default, phone when the
  * team says so (or a change is for phones, or someone comments `/vera phone`), and the pages to
  * photograph when the team would rather name them than let Vera pick. */
-export type Screens = { sizes: "desktop" | "phone" | "both"; pages: string[] };
+export type Screens = { sizes: "desktop" | "phone" | "both"; pages: string[];
+  /** More folders where the team's tests keep screenshots (`screenshots-from`), besides the usual ones. */
+  from: string[] };
 export const SCREEN_SIZES = ["desktop", "phone", "both"] as const;
 
 /** The `screens` and `pages` settings in `.vera.yml`; defaults when it has neither. */
 export function screensConfig(text: string | null): Screens {
-  const none: Screens = { sizes: "desktop", pages: [] };
+  const none: Screens = { sizes: "desktop", pages: [], from: [] };
   if (!text) return none;
   let doc: unknown;
   try {
@@ -76,7 +78,11 @@ export function screensConfig(text: string | null): Screens {
   if (d.screens !== undefined && !SCREEN_SIZES.includes(d.screens as Screens["sizes"])) throw new ConfigError(`screens must be one of ${SCREEN_SIZES.join(", ")}`);
   const pages = d.pages === undefined ? [] : Array.isArray(d.pages) ? d.pages : null;
   if (!pages || !pages.every((p) => typeof p === "string" && /^\/(?!\/)[^\s\\`'"<>|]*$/.test(p) && !p.split(/[/?#]/).includes(".."))) throw new ConfigError("pages must be a list of paths on the app, like /pricing");
-  return { sizes: (d.screens as Screens["sizes"] | undefined) ?? "desktop", pages: [...new Set(pages as string[])].slice(0, 3) };
+  const from = d["screenshots-from"] === undefined ? [] : Array.isArray(d["screenshots-from"]) ? d["screenshots-from"] : null;
+  if (!from || !from.every((f) => typeof f === "string" && /^(?!\/)[\w./ -]+$/.test(f) && !f.split("/").includes("..")))
+    throw new ConfigError("screenshots-from must be a list of folders in the repo, like tests/visual/");
+  return { sizes: (d.screens as Screens["sizes"] | undefined) ?? "desktop", pages: [...new Set(pages as string[])].slice(0, 3),
+    from: [...new Set((from as string[]).map((f) => f.replace(/\/*$/, "/")))] };
 }
 
 /** Reads CODEOWNERS: each owner becomes an area holding the paths it owns. */

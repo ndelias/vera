@@ -31,7 +31,7 @@ AI doubled the code in every change, and review didn't get faster. Vera reads ea
 
 - **The spots that need a person.** The 3 to 5 places most likely to hide a bug or a product decision, each a thread on its exact lines, for whoever owns that code.
 - **A walkthrough of everything else.** Every change in reading order, a sentence or two each, marked Verify, Skim, or Cleared, with the reason anything is safe to skip.
-- **Sign-off where the work is.** Reply **ok** in a thread, ask a question (Vera answers from the whole change), or suggest a change. Design calls get their own threads with before-and-after screenshots, for the designer.
+- **Sign-off where the work is.** Reply **ok** in a thread, ask a question (Vera answers from the whole change), or suggest a change. Design calls get their own threads with before-and-after screenshots, for the designer, and the screenshots your own tests keep show up too.
 
 ## Quick start
 

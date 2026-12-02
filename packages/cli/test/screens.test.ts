@@ -31,12 +31,12 @@ test("file names come from the page, size and side", () => {
 });
 
 test("desktop by default; phone too when the team, the change or a comment asks", () => {
-  const d = { sizes: "desktop" as const, pages: [] };
+  const d = { sizes: "desktop" as const, pages: [], from: [] };
   assert.deepEqual(sizesFor(d, false, false), ["desktop"]);
   assert.deepEqual(sizesFor(d, true, false), ["desktop", "phone"]);
   assert.deepEqual(sizesFor(d, false, true), ["desktop", "phone"]);
-  assert.deepEqual(sizesFor({ sizes: "phone", pages: [] }, false, false), ["phone"]);
-  assert.deepEqual(sizesFor({ sizes: "both", pages: [] }, false, false), ["desktop", "phone"]);
+  assert.deepEqual(sizesFor({ sizes: "phone", pages: [], from: [] }, false, false), ["phone"]);
+  assert.deepEqual(sizesFor({ sizes: "both", pages: [], from: [] }, false, false), ["desktop", "phone"]);
 });
 
 test("the section shows before and after, folds phone away, and names pages it couldn't photograph", () => {
@@ -80,10 +80,13 @@ test("the screenshots section is kept between its markers, and swapped in place"
 });
 
 test(".vera.yml can set the sizes and name the pages", () => {
-  assert.deepEqual(screensConfig(null), { sizes: "desktop", pages: [] });
-  assert.deepEqual(screensConfig("lead: '@a'\n"), { sizes: "desktop", pages: [] });
-  assert.deepEqual(screensConfig("screens: both\npages: [/pricing, /, /a, /b]\n"), { sizes: "both", pages: ["/pricing", "/", "/a"] });
+  assert.deepEqual(screensConfig(null), { sizes: "desktop", pages: [], from: [] });
+  assert.deepEqual(screensConfig("lead: '@a'\n"), { sizes: "desktop", pages: [], from: [] });
+  assert.deepEqual(screensConfig("screens: both\npages: [/pricing, /, /a, /b]\n"), { sizes: "both", pages: ["/pricing", "/", "/a"], from: [] });
   assert.throws(() => screensConfig("screens: tablet\n"), ConfigError);
+  assert.deepEqual(screensConfig("screenshots-from: [tests/visual, e2e/shots/]\n").from, ["tests/visual/", "e2e/shots/"]);
+  assert.throws(() => screensConfig("screenshots-from: [../elsewhere]\n"), ConfigError);
+  assert.throws(() => screensConfig("screenshots-from: [/abs]\n"), ConfigError);
   assert.throws(() => screensConfig("pages: [pricing]\n"), ConfigError);
   assert.throws(() => screensConfig("pages: ['/a`b']\n"), ConfigError);
 });

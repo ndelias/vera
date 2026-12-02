@@ -100,6 +100,7 @@ function printVerify(r: Review, tracePath: string) {
       ...(r.pages?.changes ?? []).map((c, i) => `  ${i + 1}. ${c.what}  ${c.file.split("/").pop()} L${c.lines} · ${c.page}`),
       "",
     ] : []),
+    ...(r.testShots?.length ? [`Your tests' screenshots changed: ${r.testShots.length}, across ${new Set(r.testShots.map((s) => s.group)).size} ${new Set(r.testShots.map((s) => s.group)).size === 1 ? "page" : "pages"} (${[...new Set(r.testShots.map((s) => s.page))].slice(0, 6).join(", ")}).`, ""] : []),
     `$${t.costUsd.toFixed(4)} · ${t.modelCalls} model calls · ${(t.latencyMs / 1000).toFixed(1)} s · trace ${tracePath}`,
   ];
   if (args.includes("--json")) {
@@ -111,6 +112,7 @@ function printVerify(r: Review, tracePath: string) {
       spots: brief.spots.map((p) => ({ file: p.file, label: p.label, lines: p.lines, risk: p.risk, what: p.what, why: p.why, url: link(p.file, Number(/\d+/.exec(p.lines)?.[0] ?? 0)) })),
       walk: walk.map((s) => ({ title: s.title, level: s.level, explain: s.explain, places: s.places.map((p) => `${p.label} ${p.ranges}`), why: s.why.map((w) => w.reason) })),
       design: r.design?.visible ? r.design.what : null,
+      testScreenshots: (r.testShots ?? []).map((s) => ({ path: s.path, page: s.page, variant: s.variant, before: s.before, after: s.after })),
       designChanges: r.design?.visible ? (r.pages?.changes ?? []).map((c) => ({ what: c.what, file: c.file, lines: c.lines, page: c.page, url: link(c.file, Number(/\d+/.exec(c.lines)?.[0] ?? 0)) })) : [],
       cost: Number(t.costUsd.toFixed(4)), modelCalls: t.modelCalls, seconds: Number((t.latencyMs / 1000).toFixed(1)), model: flag("--model", "claude-sonnet-5-5"),
     }, null, 2));
@@ -658,7 +660,7 @@ try {
         const hunks = r.triage?.hunks ?? fileHunks(r.pull.files.map((f) => ({ path: f.path, patch: f.patch ?? null })));
         const patches = new Map(r.pull.files.map((f) => [f.path, f.patch ?? ""]));
         const who = designers(r.plan.asks);
-        const plan = planDesigns(changes, earlier, lines, hunks, patches, who, new Date().toISOString());
+        const plan = planDesigns(changes, earlier, lines, hunks, patches, who, new Date().toISOString(), !!r.testShots?.length);
         if (plan.start.length) {
           await gh.startThreads(r.pull.ref, r.pull.headSha, plan.start).catch((e) => warn("Vera's design threads weren't posted on the code", e));
           lines = await gh.lineComments(r.pull.ref).catch(() => lines!);

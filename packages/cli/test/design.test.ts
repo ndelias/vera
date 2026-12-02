@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fileHunks } from "@vera/agents/triage";
 import type { Ask } from "@vera/rules";
 import type { LineComment } from "@vera/tools/github";
-import { askAgain, attach, DESIGN_MARK, designBody, designEvent, designPlacement, designStates, planDesigns, printOf, shotsOf, staleDesign, withShots, type Design } from "../src/design.ts";
+import { askAgain, attach, DESIGN_MARK, TESTS_LINE, designBody, designEvent, designPlacement, designStates, planDesigns, printOf, shotsOf, staleDesign, withShots, type Design } from "../src/design.ts";
 import { designLines } from "../src/signoff.ts";
 
 const patch = ["@@ -1,3 +1,5 @@", " import x", "-<h1>Pricing</h1>", "+<h1>Plans</h1>", "+<p class=\"lead\">", " </main>", "+<footer/>"].join("\n");
@@ -25,6 +25,8 @@ test("a design thread holds its screenshots between markers, swapped in place", 
   const filled = withShots(body, ["| Before | After |", "x"]);
   assert.deepEqual(shotsOf(filled), ["| Before | After |", "x"]);
   assert.ok(filled.endsWith(body.slice(body.indexOf("<sub>"))));
+  assert.ok(designBody(change, 1, 2, ["@dana"], undefined, true).includes(TESTS_LINE));
+  assert.ok(!body.includes(TESTS_LINE));
   assert.match(staleDesign(filled), /~~Design 1 of 2~~ · `\/pricing` · for @dana · \*\*No longer a design change\*\*/);
   assert.doesNotMatch(staleDesign(filled), /Reply \*\*ok\*\*/);
 });

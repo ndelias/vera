@@ -8,13 +8,19 @@
 const API = "https://api.github.com";
 
 export type PullRef = { owner: string; repo: string; number: number; url: string };
-export type PullFile = { path: string; status: string; additions: number; deletions: number; patch?: string };
+export type PullFile = { path: string; status: string; additions: number; deletions: number; patch?: string;
+  /** A renamed file's name before. */
+  previous?: string };
 export type Pull = {
   ref: PullRef;
   title: string;
   body: string;
   baseRef: string;
   headSha: string;
+  /** The base branch's commit the pull request is compared with, and the repo its head is in
+   * (a fork's, for a pull request from a fork): where before and after files are read. */
+  baseSha?: string;
+  headRepo?: string;
   author: string;
   files: PullFile[];
   commitMessages: string[];
@@ -169,14 +175,21 @@ export function client(token: string | undefined, onCall: OnCall = () => {}) {
 
     async pull(ref: PullRef): Promise<Pull> {
       const base = `/repos/${ref.owner}/${ref.repo}/pulls/${ref.number}`;
-      const pr = (await get<{ title: string; body: string | null; base: { ref: string }; head: { sha: string }; user: { login: string } }>("github.pull", base, (p) => p.title))!;
-      const files = (await all<{ filename: string; status: string; additions: number; deletions: number; patch?: string }>("github.files", `${base}/files`))
-        .map((f) => ({ path: f.filename, status: f.status, additions: f.additions, deletions: f.deletions, ...(f.patch ? { patch: f.patch } : {}) }));
+      const pr = (await get<{ title: string; body: string | null; base: { ref: string; sha: string }; head: { sha: string; repo: { full_name: string } | null }; user: { login: string } }>("github.pull", base, (p) => p.title))!;
+      const files = (await all<{ filename: string; status: string; additions: number; deletions: number; patch?: string; previous_filename?: string }>("github.files", `${base}/files`))
+        .map((f) => ({ path: f.filename, status: f.status, additions: f.additions, deletions: f.deletions, ...(f.patch ? { patch: f.patch } : {}), ...(f.previous_filename ? { previous: f.previous_filename } : {}) }));
       const commits = (await get<{ commit: { message: string } }[]>("github.commits", `${base}/commits?per_page=100`, (c) => `${c.length} commits`))!;
-      return { ref, title: pr.title, body: pr.body ?? "", baseRef: pr.base.ref, headSha: pr.head.sha, author: pr.user.login, files, commitMessages: commits.map((c) => c.commit.message) };
+      return { ref, title: pr.title, body: pr.body ?? "", baseRef: pr.base.ref, headSha: pr.head.sha, baseSha: pr.base.sha, ...(pr.head.repo ? { headRepo: pr.head.repo.full_name } : {}), author: pr.user.login, files, commitMessages: commits.map((c) => c.commit.message) };
     },
 
     comments,
+
+    /** Where the pull request's branch left its base: the commit GitHub's "Files changed" compares
+     * with. Null when GitHub can't say (the base sha is used instead). */
+    async mergeBase(ref: PullRef, base: string, head: string): Promise<string | null> {
+      const c = await get<{ merge_base_commit?: { sha?: string } }>("github.compare", `/repos/${ref.owner}/${ref.repo}/compare/${base}...${head}?per_page=1`, () => "compared", true).catch(() => null);
+      return c?.merge_base_commit?.sha ?? null;
+    },
 
     /** Submitted reviews, oldest first. */
     async reviews(ref: PullRef): Promise<PullReview[]> {
