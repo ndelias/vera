@@ -307,7 +307,7 @@ async function screensFor(gh: ReturnType<typeof github>, pull: Pull, body: strin
     console.log(`No finished preview of ${pull.headSha.slice(0, 7)} yet: the screenshots come when its host reports one.`);
     return null;
   }
-  const [files, comments, live] = await Promise.all([gh.ownershipFiles(ref, pull.baseRef), gh.comments(ref), store.live(repo, at).catch(() => null)]);
+  const [files, comments, live] = await Promise.all([store.ownershipFiles(ref, pull.baseRef), gh.comments(ref), store.live(repo, at).catch(() => null)]);
   let config: Screens;
   try {
     config = screensConfig(files.veraYml);
@@ -433,7 +433,7 @@ if (args[0] === "screens") {
     if (args[1] === "--sha") {
       const [owner, repo] = (process.env.GITHUB_REPOSITORY ?? flag("--repo", "")).split("/");
       if (!owner || !repo || !/^[0-9a-f]{7,40}$/.test(sha)) throw new Error("--sha needs a commit, and GITHUB_REPOSITORY (or --repo owner/name)");
-      refs = (await gh.pullsFor({ owner, repo }, sha)).map((number) => ({ owner, repo, number, url: `https://github.com/${owner}/${repo}/pull/${number}` }));
+      refs = (await (optional("VERA_REPO_TOKEN") ? github(optional("VERA_REPO_TOKEN")) : gh).pullsFor({ owner, repo }, sha)).map((number) => ({ owner, repo, number, url: `https://github.com/${owner}/${repo}/pull/${number}` }));
       if (!refs.length) console.log(`No open pull request has ${sha.slice(0, 7)} as its latest commit, so no screenshots.`);
     } else refs = [parsePullUrl(args[1])];
     const url = flag("--preview", "");
@@ -611,7 +611,10 @@ try {
   const ref0 = parsePullUrl(args[1]);
   const prevBody = args.includes("--comment") ? ((await github(githubToken).comments(ref0).catch(() => [])).find((c) => c.body.includes(MARKER))?.body ?? "") : "";
   const earlier: Design[] = (prevBody && readBrief(prevBody, sealFor(apiKey, ref0))?.designs) || [];
-  const r = await review(args[1], { apiKey, model: flag("--model", "claude-sonnet-5-5"), ...(githubToken ? { githubToken } : {}), ...(config !== undefined ? { config } : {}), verify,
+  // Reading the pull request and .vera.yml goes through the workflow's own token when there is one,
+  // so an app that posts for Vera (Vera Agents, or the team's own) never needs to read code.
+  const readToken = optional("VERA_REPO_TOKEN") ?? githubToken;
+  const r = await review(args[1], { apiKey, model: flag("--model", "claude-sonnet-5-5"), ...(readToken ? { githubToken: readToken } : {}), ...(config !== undefined ? { config } : {}), verify,
     ...(earlier.length ? { earlier: earlier.map((d) => ({ what: d.what, file: d.file, lines: d.lines, page: d.page })) } : {}) });
   mkdirSync(out, { recursive: true });
   const path = join(out, `${r.trace.events[0]?.type === "run.start" ? r.trace.events[0].runId : Date.now()}.jsonl`);

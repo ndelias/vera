@@ -5,6 +5,7 @@ description: >
   suggest a change), and a walkthrough of every change marked Verify, Skim
   or Cleared. Each design change gets a design thread, with before-and-after
   screenshots from the pull request's preview, where the designer replies ok.
+  With the Vera Agents app installed, it all comes from Vera, with its name and logo.
   A "Vera: sign-off" check shows who has signed off. Never
   approves, blocks or runs the PR's code.
 author: Nahuel D'Elias
@@ -33,6 +34,10 @@ inputs:
   vercel-bypass:
     description: Optional. Your Vercel project's "Protection Bypass for Automation" secret (stored as a repository secret), so Vera can photograph previews that Vercel locks to your team. It's only ever sent to your deployments' own addresses.
     required: false
+  vera-agents:
+    description: "On by default. With the Vera Agents app installed on the repo (https://github.com/apps/vera-agents) and `id-token: write` in the workflow's permissions, Vera posts as Vera Agents instead of github-actions. Your own app's token in github-token takes its place. 'false' turns it off."
+    required: false
+    default: "true"
   model:
     description: The Claude model to use.
     required: false
@@ -56,6 +61,9 @@ runs:
         PHONE: ${{ github.event_name == 'issue_comment' && contains(github.event.comment.body, '/vera phone') }}
       run: |
         mode=skip
+        # Vera Agents' own posts start runs too (an app's do). They aren't skipped: GitHub keeps only
+        # the newest waiting run, so one of them may stand in for a person's reply, and the sign-off
+        # run catches up on every reply. Without new replies it posts nothing, so it settles.
         if [ "$EVENT" = deployment_status ]; then
           if [ "$DEPLOY_STATE" = success ] && [ "$HAS_KEY" = true ]; then mode=screens; fi
         elif [ "$PHONE" = true ] && [ -n "$PR_URL" ]; then
@@ -83,6 +91,16 @@ runs:
       working-directory: ${{ github.action_path }}
       run: npm ci --workspace @vera/cli --include-workspace-root=false --no-audit --no-fund
 
+    # Posting as Vera Agents: a pass for this repo from Vera Agents' token service, when the app is
+    # installed and the workflow lets GitHub vouch for the repo. Otherwise github-actions, as before.
+    - name: Post as Vera Agents
+      id: vera_agents
+      if: steps.mode.outputs.mode != 'skip' && inputs.vera-agents != 'false' && inputs.github-token == github.token
+      continue-on-error: true
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: node --disable-warning=ExperimentalWarning packages/cli/src/vera-agents.ts
+
     # Screenshots drive the Chrome already on GitHub's runners with playwright-core, installed here
     # only (never in the npm package). A review installs it too, for when the preview finished first.
     - name: Install the screenshot tool
@@ -99,7 +117,7 @@ runs:
       working-directory: ${{ github.action_path }}
       env:
         ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
-        GITHUB_TOKEN: ${{ inputs.github-token }}
+        GITHUB_TOKEN: ${{ steps.vera_agents.outputs.token || inputs.github-token }}
         SLACK_BOT_TOKEN: ${{ inputs.slack-bot-token }}
         SLACK_APP: ${{ inputs.slack-app }}
         PR_URL: ${{ github.event.pull_request.html_url }}
@@ -115,12 +133,13 @@ runs:
       working-directory: ${{ github.action_path }}
       env:
         ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
-        GITHUB_TOKEN: ${{ inputs.github-token }}
+        GITHUB_TOKEN: ${{ steps.vera_agents.outputs.token || inputs.github-token }}
         SLACK_BOT_TOKEN: ${{ inputs.slack-bot-token }}
         SLACK_APP: ${{ inputs.slack-app }}
         PR_URL: ${{ github.event.pull_request.html_url || github.event.issue.pull_request.html_url }}
         COMMENT_ID: ${{ github.event.comment.id }}
         MODEL: ${{ inputs.model }}
+        VERA_REPO_TOKEN: ${{ github.token }}
       run: node --disable-warning=ExperimentalWarning packages/cli/src/main.ts sign-off "$PR_URL" --model "$MODEL" ${COMMENT_ID:+--comment-id "$COMMENT_ID"}
 
     - name: Take screenshots for the design call
@@ -129,7 +148,7 @@ runs:
       working-directory: ${{ github.action_path }}
       env:
         ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
-        GITHUB_TOKEN: ${{ inputs.github-token }}
+        GITHUB_TOKEN: ${{ steps.vera_agents.outputs.token || inputs.github-token }}
         VERA_REPO_TOKEN: ${{ github.token }}
         VERCEL_AUTOMATION_BYPASS_SECRET: ${{ inputs.vercel-bypass }}
         PR_URL: ${{ github.event.issue.pull_request.html_url }}
