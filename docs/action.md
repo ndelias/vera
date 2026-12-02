@@ -70,6 +70,7 @@ permissions:
   pull-requests: write
   checks: write
   deployments: read
+  id-token: write
 concurrency:
   group: vera-${{ github.event_name == 'pull_request' && 'review' || github.event_name == 'deployment_status' && 'screens' || 'sign-off' }}-${{ github.event.pull_request.number || github.event.issue.number || github.event.deployment.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -84,7 +85,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.12.0
+      - uses: ndelias/vera@v0.13.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -101,7 +102,16 @@ jobs:
    your key can't change under you. Each release's notes give its commit.
 4. Optionally add a `.vera.yml` naming your areas and people (see
    [`examples/vera.yml`](../examples/vera.yml)); without it Vera uses CODEOWNERS.
-5. Optionally, have Vera post under your team's own name and logo instead
+5. **Vera Agents.** With the [Vera Agents app](https://github.com/apps/vera-agents)
+   installed on the repo and `id-token: write` in the workflow's permissions,
+   Vera posts as Vera Agents. Each run trades GitHub's signed proof of which
+   repo it's in for a one-hour pass from Vera's token service
+   ([`apps/token`](../apps/token/src/token.ts)), good for that repo only, to
+   post comments, threads, and the check. Reading the pull request goes
+   through the workflow's own token, so the app can't read code. Without the
+   app, without `id-token: write`, or on pull requests from forks, Vera posts
+   as github-actions; `vera-agents: false` turns it off.
+6. Optionally, have Vera post under your team's own name and logo instead
    of "github-actions": make a GitHub App (Contents read; Pull requests,
    Issues and Checks read and write; webhook off), install it on the repo,
    save its ID as the variable `VERA_APP_ID` and a private key as the

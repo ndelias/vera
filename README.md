@@ -59,9 +59,9 @@ Nothing is posted anywhere: the review is yours to read. It runs on your own [An
 
 ### Your team: the GitHub Action
 
-Vera reviews every pull request on the repo and keeps one comment up to date on each: the spots as threads on their lines, the walkthrough, design threads with screenshots from your preview, and a **Vera: sign-off** check showing who has signed off. Slack is optional.
+Vera reviews every pull request on the repo and keeps one comment up to date on each: the spots as threads on their lines, the walkthrough, design threads with screenshots from your preview, and a **Vera: sign-off** check showing who has signed off. Install the [Vera Agents app](https://github.com/apps/vera-agents) and it all comes from Vera, with its name and logo. Slack is optional.
 
-**[Set it up in 5 minutes](SETUP.md):** add your key as a repo secret, add one workflow file, open a pull request.
+**[Set it up in 5 minutes](SETUP.md):** add your key as a repo secret, add one workflow file, install the app, open a pull request.
 
 ## See it on real pull requests
 
@@ -92,7 +92,7 @@ Vera is free and open source. It runs on your own Anthropic key: a review costs 
 <details>
 <summary><strong>Where does my code go?</strong></summary>
 
-The pull request's title, file list, and diff go to Anthropic's API under your key. Vera has no server of its own, and nothing goes anywhere else. Screenshots of design calls are taken on GitHub's machine running your workflow and saved in your repo.
+The pull request's title, file list, and diff go to Anthropic's API under your key, and nowhere else. Screenshots of design calls are taken on GitHub's machine running your workflow and saved in your repo. The review runs in your own workflow: the Vera Agents app only posts it, and can't read your code.
 
 </details>
 

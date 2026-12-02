@@ -5,6 +5,7 @@ description: >
   suggest a change), and a walkthrough of every change marked Verify, Skim
   or Cleared. Each design change gets a design thread, with before-and-after
   screenshots from the pull request's preview, where the designer replies ok.
+  With the Vera Agents app installed, it all comes from Vera, with its name and logo.
   A "Vera: sign-off" check shows who has signed off. Never
   approves, blocks or runs the PR's code.
 author: Nahuel D'Elias

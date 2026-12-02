@@ -49,6 +49,7 @@ permissions:
   pull-requests: write
   checks: write
   deployments: read
+  id-token: write
 concurrency:
   group: vera-${{ github.event_name == 'pull_request' && 'review' || github.event_name == 'deployment_status' && 'screens' || 'sign-off' }}-${{ github.event.pull_request.number || github.event.issue.number || github.event.deployment.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -63,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.12.0
+      - uses: ndelias/vera@v0.13.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -71,7 +72,21 @@ jobs:
 4. Click **Commit changes…**, keep **Commit directly to the main branch**,
    and click **Commit changes**.
 
-## 3. Say who reviews (1 minute, optional)
+## 3. Post as Vera (1 minute, optional)
+
+Out of the box, Vera's comments come from **github-actions**. To have them
+come from **Vera Agents**, with Vera's name and logo, install the app:
+open [github.com/apps/vera-agents](https://github.com/apps/vera-agents),
+click **Install**, and pick this repo (or all of them).
+
+That's all: the `id-token: write` line in the workflow lets GitHub vouch for
+your repo, and Vera picks the app up on its next run. The review still runs
+in your workflow on your key; the app only posts it. It can post comments,
+threads, and the sign-off check on the repos you install it on, and it
+can't read or change your code. Without it, or on pull requests from forks,
+Vera posts as github-actions, as before.
+
+## 4. Say who reviews (1 minute, optional)
 
 If your repo has a `CODEOWNERS` file, Vera already knows, so skip this step.
 
@@ -99,7 +114,7 @@ wording or a new step for users), it asks the `lead` to sign off on design
 too. When it's only possibly one, it shows the design call to everyone
 instead, without a sign-off.
 
-## 4. Open a pull request (1 minute)
+## 5. Open a pull request (1 minute)
 
 Open any pull request: **Pull requests → New pull request**, pick a
 branch, then **Create pull request** twice. Use the green button itself,
@@ -240,9 +255,12 @@ for it to post as: about 30 minutes more, in
   nothing. A design call adds about half a cent a review, for finding its
   changes and their pages.
 - **What's sent where:** the pull request's title, file list, and diff go to
-  Anthropic's API under your key. Vera has no server of its own, and nothing
-  goes anywhere else. Screenshots are taken on GitHub's machine running the
-  workflow, and saved in your repo.
+  Anthropic's API under your key, and nowhere else. Screenshots are taken on
+  GitHub's machine running the workflow, and saved in your repo. With Vera
+  Agents installed, each run also asks Vera's token service for a one-hour
+  pass to post on your repo: it sends GitHub's signed proof of which repo
+  the run is in, and nothing about your code. The service keeps nothing and
+  logs only which repo asked and when.
 - **Skipped:** draft pull requests (until they're ready for review), and
   pull requests from forks, which don't get your secrets.
 - **To turn it off:** delete `.github/workflows/vera.yml`.
