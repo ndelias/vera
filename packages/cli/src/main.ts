@@ -324,17 +324,16 @@ async function screensFor(gh: ReturnType<typeof github>, pull: Pull, body: strin
 
 /** Puts the screenshots in Vera's comment as it is now, so a sign-off saved while they were
  * being taken isn't lost, and each design change's in its thread. */
-async function putScreens(gh: ReturnType<typeof github>, ref: PullRef, taken: Taken, seal: Seal): Promise<void> {
+async function putScreens(gh: ReturnType<typeof github>, ref: PullRef, taken: Taken): Promise<void> {
   const now = (await gh.comments(ref)).find((c) => c.body.includes(MARKER));
   const body = now && withSection(now.body, "screens", taken.section);
   if (body && body !== now.body) console.log(`Screenshots added: ${await gh.comment(ref, body, MARKER)}`);
-  const designs = (now && readBrief(now.body, seal)?.designs) ?? [];
-  if (!designs.some((d) => d.thread) || !taken.threads.length) return;
+  // By thread, not by position: a push while they were being taken may have changed the list.
+  if (!taken.threads.length) return;
   const lines = await gh.lineComments(ref).catch(() => []);
-  for (const [i, d] of designs.entries()) {
-    const root = d.thread ? lines.find((c) => c.id === d.thread) : undefined;
-    const shots = taken.threads[i];
-    if (!root || !shots) continue;
+  for (const { thread, shots } of taken.threads) {
+    const root = lines.find((c) => c.id === thread);
+    if (!root) continue;
     const next = withShots(root.body, shots);
     if (next !== root.body) await gh.editLine(ref, root.id, next).catch((e) => console.log(`${WARN}A design thread's screenshots weren't added: ${(e as Error).message}`));
   }
@@ -393,7 +392,7 @@ if (args[0] === "screens") {
       const preview = sha && /^https:\/\//.test(url) ? { url, environment: flag("--environment", ""), sha, at: "" } : undefined;
       const seal = sealFor(apiKey, ref);
       const taken = await screensFor(gh, pull, vera.body, seal, apiKey, preview).catch((e) => (screensWarning(e), null));
-      if (taken) await putScreens(gh, ref, taken, seal);
+      if (taken) await putScreens(gh, ref, taken);
       // A 👍 tells whoever asked for phone screenshots that Vera read it.
       if (asked) await gh.react(ref, asked.id, "+1").catch(() => {});
     }
@@ -624,7 +623,7 @@ try {
     // When the preview finished before this review, its "ready" has come and gone: the review takes the screenshots.
     if (r.design?.visible && process.env.GITHUB_ACTIONS) {
       const taken = await screensFor(gh, r.pull, body, seal, apiKey).catch((e) => (screensWarning(e), null));
-      if (taken) await putScreens(gh, r.pull.ref, taken, seal);
+      if (taken) await putScreens(gh, r.pull.ref, taken);
     }
   } else if (args.includes("--markdown")) {
     console.log(toMarkdown(r, sealFor(apiKey, r.pull.ref)));

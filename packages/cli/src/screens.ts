@@ -240,8 +240,8 @@ export type Run = {
   log: (line: string) => void;
 };
 
-/** The comment's section, and each design change's pictures for its thread (by the changes' order). */
-export type Taken = { section: string[]; threads: string[][] };
+/** The comment's section, and each design thread's pictures, by the thread they were taken for. */
+export type Taken = { section: string[]; threads: { thread: number; shots: string[] }[] };
 
 /** Photographs the design changes (picking pages first when there are none), saves the images and
  * returns the comment's section and each thread's pictures. */
@@ -307,6 +307,6 @@ export async function designScreens(run: Run): Promise<Taken | null> {
   const live = !!run.live;
   return {
     section: screensSection(shots, url, pull.headSha, live, sizes, looked, designs.map((d) => d.what)),
-    threads: designs.map((_, i) => threadShots(shots.filter((s) => s.change === i), url, pull.headSha, live, sizes, looked)),
+    threads: designs.flatMap((d, i) => (d.thread ? [{ thread: d.thread, shots: threadShots(shots.filter((s) => s.change === i), url, pull.headSha, live, sizes, looked) }] : [])),
   };
 }
