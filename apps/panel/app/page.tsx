@@ -33,6 +33,7 @@ export default function Product() {
       </section>
 
       <section className="section" aria-label="How Vera works on one change">
+        <p className="flow-lede">One pull request in. The right people brought in, each with only their part.</p>
         <NodeFlow />
       </section>
 
