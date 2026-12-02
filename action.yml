@@ -58,13 +58,12 @@ runs:
         HAS_KEY: ${{ inputs.anthropic-api-key != '' }}
         DEPLOY_STATE: ${{ github.event.deployment_status.state }}
         PHONE: ${{ github.event_name == 'issue_comment' && contains(github.event.comment.body, '/vera phone') }}
-        SENDER: ${{ github.event.sender.login }}
       run: |
         mode=skip
-        # Vera Agents' own posts start workflows (an app's do): they need nothing from Vera.
-        if [ "$SENDER" = "vera-agents[bot]" ]; then
-          echo "Vera Agents' own post: nothing to do."
-        elif [ "$EVENT" = deployment_status ]; then
+        # Vera Agents' own posts start runs too (an app's do). They aren't skipped: GitHub keeps only
+        # the newest waiting run, so one of them may stand in for a person's reply, and the sign-off
+        # run catches up on every reply. Without new replies it posts nothing, so it settles.
+        if [ "$EVENT" = deployment_status ]; then
           if [ "$DEPLOY_STATE" = success ] && [ "$HAS_KEY" = true ]; then mode=screens; fi
         elif [ "$PHONE" = true ] && [ -n "$PR_URL" ]; then
           if [ "$HAS_KEY" = true ]; then mode=screens; fi
