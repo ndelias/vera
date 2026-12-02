@@ -3,8 +3,9 @@ description: >
   Brings reviewers the parts of a change that matter, so review goes faster.
   On each pull request Vera posts the few spots that need a person as threads on their lines (reply ok, ask, or
   suggest a change), and a walkthrough of every change marked Verify, Skim
-  or Cleared. A design call gets before-and-after screenshots from the pull
-  request's preview. A "Vera: sign-off" check shows who has signed off. Never
+  or Cleared. Each design change gets a design thread, with before-and-after
+  screenshots from the pull request's preview, where the designer replies ok.
+  A "Vera: sign-off" check shows who has signed off. Never
   approves, blocks or runs the PR's code.
 author: Nahuel D'Elias
 branding:

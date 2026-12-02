@@ -7,11 +7,12 @@ import { costUsd } from "@vera/core/pricing";
 import { createTrace, record, totals, type AgentName, type Trace } from "@vera/core/trace";
 import { mapperRequest, parseMapper, type Change, type Directory, type MapperOutput } from "@vera/agents/mapper";
 import { parseVisibility, visibilityRequest, type Visibility } from "@vera/agents/visibility";
+import { pagesRequest, parsePages, type Earlier, type Pages } from "@vera/agents/pages";
 import { briefRequest, parseBrief, type Brief } from "@vera/agents/briefer";
 import { examRequest, parseJson, type Exam, type Question } from "@vera/agents/examiner";
 import { fileHunks, parseAbout, parseTriage, triageRequest, type FileHunk, type Skip } from "@vera/agents/triage";
 import { guideRequest, OTHER, parseGuideParts, type Step } from "@vera/agents/guide";
-import { areasFor, ConfigError, fromCodeowners, fromVeraYml, matches, route, type Ownership, type Plan } from "@vera/rules";
+import { areasFor, ConfigError, fromCodeowners, fromVeraYml, matches, route, screensConfig, type Ownership, type Plan } from "@vera/rules";
 import { client as github, parsePullUrl, type Pull } from "@vera/tools/github";
 
 export type Review = {
@@ -20,6 +21,8 @@ export type Review = {
   ownershipError?: string;
   areas: MapperOutput | null;
   design: Visibility | null;
+  /** With a design call: its changes, each with its lines and page (design threads, screenshots). */
+  pages?: Pages | null;
   /** Where an engineer should look first. Only the engineer's brief is
    * used: it beat the baseline (study 06); a design brief needs screenshots. */
   brief: Brief | null;
@@ -73,11 +76,13 @@ function directory(o: Ownership, paths: string[]): Directory {
   };
 }
 
-export async function review(url: string, opts: { apiKey: string; githubToken?: string; model: string; config?: string; verify?: boolean }): Promise<Review> {
+export async function review(url: string, opts: { apiKey: string; githubToken?: string; model: string; config?: string; verify?: boolean;
+  /** The design changes from Vera's last review, so each keeps its thread. */
+  earlier?: Earlier[] }): Promise<Review> {
   const trace = createTrace();
   const ref = parsePullUrl(url);
   const t0 = Date.now();
-  record(trace, { at: t0, type: "run.start", runId: `${ref.owner}-${ref.repo}-${ref.number}-${t0}`, change: { host: "github", repo: `${ref.owner}/${ref.repo}`, number: ref.number, url: ref.url }, models: { mapper: opts.model, visibility: opts.model, briefer: opts.model, examiner: opts.model } });
+  record(trace, { at: t0, type: "run.start", runId: `${ref.owner}-${ref.repo}-${ref.number}-${t0}`, change: { host: "github", repo: `${ref.owner}/${ref.repo}`, number: ref.number, url: ref.url }, models: { mapper: opts.model, visibility: opts.model, pages: opts.model, briefer: opts.model, examiner: opts.model } });
   record(trace, { at: Date.now(), type: "agent.start", agent: "coordinator", task: "read the pull request and the repo's ownership files" });
   const gh = github(opts.githubToken, (c) => record(trace, { at: Date.now(), type: "tool.call", agent: "coordinator", ...c }));
 
@@ -109,6 +114,14 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
       } : {}),
     };
 
+    // Pages the team named in .vera.yml for screenshots: the design changes are placed on these.
+    const teamPages = (() => {
+      try {
+        return screensConfig(files.veraYml).pages;
+      } catch {
+        return [];
+      }
+    })();
     const anthropic = new Anthropic({ apiKey: opts.apiKey });
     async function call<T>(agent: AgentName, task: string, params: Anthropic.MessageCreateParamsNonStreaming, parse: (m: Anthropic.Message) => T | null): Promise<T | null> {
       const start = Date.now();
@@ -131,9 +144,17 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
     // The agents don't depend on each other, so they run at once.
     const hunks = opts.verify ? fileHunks(pull.files.map((f) => ({ path: f.path, patch: f.patch ?? null }))) : [];
     const ids = new Set(hunks.map((h) => h.id));
-    const [areas, design, brief, skips, walk] = await Promise.all([
+    const [areas, seen, brief, skips, walk] = await Promise.all([
       call("mapper", "which areas this change touches", mapperRequest(opts.model, directory(ownership, paths), change, "cli"), parseMapper),
-      call("visibility", "does this change make a design decision?", visibilityRequest(opts.model, change, "v2"), parseVisibility),
+      // With a design call, its changes are picked as soon as it's known, while the others run.
+      call("visibility", "does this change make a design decision?", visibilityRequest(opts.model, change, "v2"), parseVisibility).then(async (d) => {
+        if (!d?.visible) return { d, pages: null };
+        const files = pull.files.map((f) => ({ path: f.path, patch: f.patch ?? "" }));
+        const pages = await call("pages", "the design changes: their lines, pages and text on screen",
+          pagesRequest(opts.model, { title: pull.title, design: d.what, files, ...(opts.earlier?.length ? { earlier: opts.earlier } : {}), ...(teamPages.length ? { teamPages } : {}) }),
+          (m) => parsePages(m, files.map((f) => f.path), opts.earlier?.length ?? 0, teamPages)).catch(() => null);
+        return { d, pages };
+      }),
       call("briefer", "where an engineer should look first", briefRequest(opts.model, change, "engineer", "v2"), parseBrief),
       opts.verify && hunks.length
         ? call("triage", "which parts a reviewer can skip, and what the change does", triageRequest(opts.model, pull.title, hunks, "v1", { about: true }), (m) => {
@@ -146,6 +167,7 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
         ? call("guide", "the walkthrough: every change in steps, in reading order", guideRequest(opts.model, pull.title, hunks), (m) => parseGuideParts(m, hunks.map((h) => h.id)))
         : Promise.resolve(null),
     ]);
+    const design = seen.d;
     // Parts the Guide left ungrouped get one more pass of their own, so "Other changes" (which
     // explains nothing) only holds what's still left after that (study 09, round 2).
     let steps: Step[] | null = walk?.steps ?? null;
@@ -175,7 +197,7 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
       : null;
     const exam = asked?.questions?.length ? { questions: asked.questions.slice(0, 3), why } : null;
     record(trace, { at: Date.now(), type: "run.end", status: "ok" });
-    return { pull, ownership, ...(ownershipError ? { ownershipError } : {}), areas, design, brief, exam, ...(opts.verify ? { triage: { hunks, skips: skips?.skips ?? null, ...(skips?.about ? { about: skips.about } : {}), steps } } : {}), ai, plan, trace };
+    return { pull, ownership, ...(ownershipError ? { ownershipError } : {}), areas, design, ...(seen.pages ? { pages: seen.pages } : {}), brief, exam, ...(opts.verify ? { triage: { hunks, skips: skips?.skips ?? null, ...(skips?.about ? { about: skips.about } : {}), steps } } : {}), ai, plan, trace };
   } catch (e) {
     record(trace, { at: Date.now(), type: "run.end", status: "error", error: (e as Error).message });
     throw Object.assign(e as Error, { trace });
