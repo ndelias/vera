@@ -6,6 +6,7 @@
 
 import type { Ask } from "@vera/rules";
 import { record, readRecord, type Seal } from "./sealed.ts";
+import type { Design } from "./design.ts";
 
 export type Risk = "high" | "medium" | "low";
 /** A place from the engineer's brief, with who checks it and its link. */
@@ -29,7 +30,11 @@ export type Brief = { spots: Spot[]; design: string | null; docs: string[]; summ
   owners?: Record<string, string[]>;
   /** With Verify: the walkthrough and the headline's numbers, so a move redraws them without the agents. */
   steps?: StoredStep[];
-  head?: { total: number; spotLines: number; clearedLines: number; triaged: boolean } };
+  head?: { total: number; spotLines: number; clearedLines: number; triaged: boolean };
+  /** With a design call: its changes, each with its thread on the code (design.ts). */
+  designs?: Design[];
+  /** Whether the design call is a change for phones (the pages step), for the screenshots. */
+  phone?: boolean };
 /** A walkthrough step, kept small in Vera's comment: each place's link is rebuilt from its file. */
 export type StoredStep = { t: string; e: string; l: "verify" | "skim" | "cleared"; n: number; p: [file: string, label: string, ranges: string, lines: number][]; s: number[]; w: [label: string, reason: string][] };
 export type Person = { who: string; asks: Ask[]; spots: Spot[]; design: string | null; docs: string[]; questions: string[] };

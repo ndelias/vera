@@ -45,8 +45,11 @@ chmodSync(main, 0o755);
 // Checks, so a broken package can't be published: the compiled command runs (loading it
 // resolves every file and import, or fails), and the outside packages the code imports
 // are exactly the manifest's dependencies.
-const usage = spawnSync(process.execPath, [main], { encoding: "utf8" });
-if (!/^Usage: vera review/m.test(usage.stderr)) throw new Error(`the compiled command didn't start:\n${usage.stderr}`);
+const usage = spawnSync(process.execPath, [main, "--help"], { encoding: "utf8" });
+if (!/npx vera-agents setup/.test(usage.stdout)) throw new Error(`the compiled command didn't start:\n${usage.stderr}`);
+// And knows its own version, from this package.json (setup and --version show it).
+const shown = spawnSync(process.execPath, [main, "--version"], { encoding: "utf8" }).stdout.trim();
+if (shown !== JSON.parse(readFileSync(join(HERE, "package.json"), "utf8")).version) throw new Error(`--version says "${shown}", not the package's version`);
 const bare = new Set();
 for (const file of files(DIST)) {
   for (const [, spec] of readFileSync(file, "utf8").matchAll(/(?:from\s+|import\s*\(\s*)"([^".][^"]*)"/g)) {
