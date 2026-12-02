@@ -247,6 +247,10 @@ export type Taken = { section: string[]; threads: { thread: number; shots: strin
  * returns the comment's section and each thread's pictures. */
 export async function designScreens(run: Run): Promise<Taken | null> {
   const { pull } = run;
+  if (run.designs?.length && !run.designs.some((d) => d.page)) {
+    run.log("No screenshots: none of the design changes is on a page of the app.");
+    return null;
+  }
   // Chrome first, so a run that can't take screenshots doesn't pay for picking pages.
   const c = await chrome();
   if ("error" in c) {
@@ -263,7 +267,8 @@ export async function designScreens(run: Run): Promise<Taken | null> {
     let units: { page: string; find: Mark[]; change?: number }[];
     let phoneChange = run.phone ?? false;
     if (designs.length) {
-      units = designs.map((d, i) => ({ page: d.page, find: d.now ? [{ now: d.now, was: d.was }] : [], change: i }));
+      // Changes that aren't on a page of the app (page "") have nothing to photograph.
+      units = designs.flatMap((d, i) => (d.page ? [{ page: d.page, find: d.now ? [{ now: d.now, was: d.was }] : [], change: i }] : []));
     } else {
       const files = pull.files.map((f) => ({ path: f.path, patch: f.patch ?? "" }));
       const teamPages = run.config.pages.filter(isPagePath);
@@ -307,6 +312,6 @@ export async function designScreens(run: Run): Promise<Taken | null> {
   const live = !!run.live;
   return {
     section: screensSection(shots, url, pull.headSha, live, sizes, looked, designs.map((d) => d.what)),
-    threads: designs.flatMap((d, i) => (d.thread ? [{ thread: d.thread, shots: threadShots(shots.filter((s) => s.change === i), url, pull.headSha, live, sizes, looked) }] : [])),
+    threads: designs.flatMap((d, i) => (d.thread && d.page ? [{ thread: d.thread, shots: threadShots(shots.filter((s) => s.change === i), url, pull.headSha, live, sizes, looked) }] : [])),
   };
 }

@@ -31,7 +31,7 @@ const INSTRUCTIONS = `You are part of Vera, a code review assistant. A pull requ
 A design change is one thing a person would notice on screen: new wording, a new section, a different colour or spacing, a control that behaves differently. Edits that make one decision together (a component and its styles, say) are one change. Give the ones a designer should look at, most important first, at most three. For each:
 - what: a caption in plain words, under ten words, like "New wording on the pricing heading".
 - file and lines: the changed lines in this diff that make the change, as one line number ("42") or a range ("40-44"), using the new-file line numbers shown at the start of each line. Pick the lines a designer would read to see the decision (the wording, the style values), not imports.
-- page: the URL path (like "/", "/pricing" or "/settings/billing") where a person sees it. Work it out from the changed files: in frameworks with file-based routes (Next.js app/ or pages/, Remix, SvelteKit, Nuxt, Astro), the file's path is the page's path, with route groups like (marketing) left out. For a shared component, the page that uses it most visibly, from imports or names in the diff. Fill a dynamic segment like [slug] only with a value the diff or its content shows; otherwise pick a different page. If nothing shows where it appears, give "/".
+- page: the URL path (like "/", "/pricing" or "/settings/billing") where a person sees it. Work it out from the changed files: in frameworks with file-based routes (Next.js app/ or pages/, Remix, SvelteKit, Nuxt, Astro), the file's path is the page's path, with route groups like (marketing) left out. For a shared component, the page that uses it most visibly, from imports or names in the diff. Fill a dynamic segment like [slug] only with a value the diff or its content shows; otherwise pick a different page. If nothing shows where it appears, give "/". If the change isn't on a page of the app at all (messages a bot or a command-line tool prints, emails, API responses, documentation), give an empty string: there's nothing to photograph.
 - now and was: a short piece of text a person reads on the page in or next to the change (a label, heading, button or link text), exactly as the page shows it after the change ("now"), and as it showed before ("was": the old wording when this pull request changes it, otherwise the same text). Use only text the diff shows, preferring text that appears once on the page. For a change with no text of its own (a colour, spacing, an icon), the nearest text the diff shows. If there is none, give empty strings.
 - keep: when the request lists changes picked on an earlier commit and this is one of them (the same decision, even if its lines moved or were edited since), that change's number, so its thread carries on. Otherwise -1.
 
@@ -125,9 +125,10 @@ export function parsePages(message: Anthropic.Message, files: string[], earlier 
       const file = typeof raw?.file === "string" ? raw.file.trim() : "";
       const lines = typeof raw?.lines === "string" ? raw.lines.trim().replace(/^L/i, "").replace(/\s*[–-]\s*/, "-") : "";
       if (!what || !files.includes(file) || !/^\d+(-\d+)?$/.test(lines)) continue;
-      let page = typeof raw?.page === "string" ? raw.page.trim() : "";
-      if (!isPagePath(page)) page = "/";
-      if (teamPages.length && !teamPages.includes(page)) page = teamPages[0]!;
+      // "" is a change that isn't on a page of the app (a bot's or a tool's messages, emails): no screenshots.
+      let page = typeof raw?.page === "string" ? raw.page.trim() : "/";
+      if (page && !isPagePath(page)) page = "/";
+      if (page && teamPages.length && !teamPages.includes(page)) page = teamPages[0]!;
       const now = line(raw?.now, 80);
       const was = now ? line(raw?.was, 80) || now : "";
       const k = raw?.keep;
@@ -136,7 +137,7 @@ export function parsePages(message: Anthropic.Message, files: string[], earlier 
       changes.push({ what, file, lines, page, now, was, ...(keep !== undefined ? { keep } : {}) });
       if (changes.length === 3) break;
     }
-    const pages = [...new Set(changes.map((c) => c.page))];
+    const pages = [...new Set(changes.map((c) => c.page).filter(Boolean))];
     return {
       pages: pages.length ? pages : [teamPages[0] ?? "/"],
       phone: out.phone === true,

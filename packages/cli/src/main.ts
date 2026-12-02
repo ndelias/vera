@@ -97,7 +97,7 @@ function printVerify(r: Review, tracePath: string) {
     ...(r.design?.visible ? [
       `Design call: ${r.design.what}`,
       // Each design change, with where it's made and where it shows (the Action opens a thread on each).
-      ...(r.pages?.changes ?? []).map((c, i) => `  ${i + 1}. ${c.what}  ${c.file.split("/").pop()} L${c.lines} · ${c.page}`),
+      ...(r.pages?.changes ?? []).map((c, i) => `  ${i + 1}. ${c.what}  ${c.file.split("/").pop()} L${c.lines} · ${c.page || "not on a page"}`),
       "",
     ] : []),
     ...(r.testShots?.length ? [`Your tests' screenshots changed: ${r.testShots.length}, across ${new Set(r.testShots.map((s) => s.group)).size} ${new Set(r.testShots.map((s) => s.group)).size === 1 ? "page" : "pages"} (${[...new Set(r.testShots.map((s) => s.page))].slice(0, 6).join(", ")}).`, ""] : []),
