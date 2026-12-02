@@ -38,7 +38,7 @@ ANTHROPIC_API_KEY=... npx -y vera-agents review https://github.com/owner/repo/pu
 
 **In Claude Code:** copy [`skills/vera-review`](skills/vera-review) into `~/.claude/skills/`, then ask *"review this pull request"* with a link, or about the one for your branch.
 
-**For your team:** the GitHub Action posts each spot as a thread on its lines, a walkthrough, before-and-after screenshots when a change makes a design call, and a sign-off check, on every pull request. **[Set it up in 5 minutes](SETUP.md)**, with Slack as an option.
+**For your team:** the GitHub Action posts each spot as a thread on its lines, a walkthrough, a design thread with before-and-after screenshots for each design change, and a sign-off check, on every pull request. **[Set it up in 5 minutes](SETUP.md)**, with Slack as an option.
 
 ## See it on real pull requests
 
@@ -163,7 +163,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.11.0
+      - uses: ndelias/vera@v0.12.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```

@@ -12,6 +12,7 @@ import { record, readRecord, type Seal } from "./sealed.ts";
 import type { Sent } from "./slack.ts";
 import type { SpotStatus } from "./threads.ts";
 import { movedLine } from "./moves.ts";
+import type { DesignState } from "./design.ts";
 
 export const CHECK = "Vera: sign-off";
 export const planMarker = (asks: Ask[], seal: Seal) => record("vera-plan", asks, seal);
@@ -113,7 +114,20 @@ const MAX_DOCS = 5;
  * before v0.6.0) each block is just the person and their roles. */
 export type View = { brief: Brief; exam: { questions: string[]; why: string } | null;
   /** With Verify: each spot's answers in its thread (threads.ts), in the brief's order. */
-  status?: SpotStatus[] };
+  status?: SpotStatus[];
+  /** Where each design thread stands (design.ts), in the brief's order. */
+  designs?: DesignState[] };
+
+/** The design call for a designer: each design change linked to its thread, and where it stands. */
+export function designLines(brief: Brief, states?: DesignState[]): string[] {
+  const threads = (brief.designs ?? []).map((d, i) => [d, states?.[i]] as const).filter(([d]) => d.thread);
+  if (!threads.length) return [`${text(sentence(brief.design ?? ""))} When the pull request has a preview, Vera adds before-and-after screenshots to its comment.`];
+  return [
+    `${text(sentence(brief.design ?? ""))} Each change has a thread on the code, with its screenshots once the preview is ready: reply **ok** in each.`,
+    "",
+    ...threads.map(([d, st]) => `- [${text(d.what)}](${d.threadUrl ?? "#"}) · \`${d.page}\` **${st?.ok ? `ok by @${st.ok.who.replace(/^@/, "")}` : st?.change ? `waiting on @${st.change.replace(/^@/, "")}'s ok` : "to look at"}**`),
+  ];
+}
 
 /** A spot to verify, for one person (Verify): a link to its thread and where they are with it. */
 export function spotLine(p: Spot, who: string, st?: SpotStatus): string {
@@ -152,12 +166,14 @@ export function statusBlock(s: Signoff, asks: Ask[], seal: Seal, u?: Understandi
     // design and docs don't read as one table: the spots link to their threads.
     const parts = brief.verify ? [
       ...(p.spots.length ? ["", "**Engineering · verify in each thread**", "", ...p.spots.map((x) => spotLine(x, p.who, view?.status?.[brief.spots.indexOf(x)]))] : []),
-      ...(p.design ? ["", "**Design · the design call**", "", `${text(sentence(p.design))} When the pull request has a preview, Vera adds before-and-after screenshots to its comment.`] : []),
+      ...(p.design ? ["", "**Design · the design call**", "", ...designLines(brief, view?.designs)] : []),
       ...(p.docs.length ? ["", "**Docs · what changed**", "", docs] : []),
     ] : [];
     const rows = brief.verify ? [] : [
       ...p.spots.map(spotRow),
-      ...(p.design ? [`| **The design:** ${cell(sentence(p.design))} | When the pull request has a preview, Vera adds before-and-after screenshots to its comment. |`] : []),
+      ...(p.design ? [`| **The design:** ${cell(sentence(p.design))} | ${brief.designs?.some((d) => d.thread)
+        ? `Reply **ok** in each design thread: ${brief.designs.filter((d) => d.thread).map((d, i) => `[${i + 1}](${d.threadUrl ?? "#"} "${cell(d.what)}")`).join(", ")}. Screenshots come in each once the preview is ready.`
+        : "When the pull request has a preview, Vera adds before-and-after screenshots to its comment."} |`] : []),
       ...(p.docs.length ? [`| **The docs:** ${docs} | Documentation changed. |`] : []),
     ];
     // Once the engineer has signed off, the result shows on their line instead.

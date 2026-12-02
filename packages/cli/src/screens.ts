@@ -1,10 +1,12 @@
 // Screenshots for design calls (Nahuel's calls, 1 Dec 2026). When Vera flags a
 // design call and the pull request has a preview (Vercel, Netlify… report it
-// to GitHub), Vera photographs up to three pages the change shows up on, on
-// the live site (before) and the preview (after), at desktop size, and at
+// to GitHub), Vera photographs each design change (up to three, design.ts) on
+// its page, around its text, on the live site (before) and the preview
+// (after), at desktop size, and at
 // phone size too when the team asks for it, the change is for phones, or
 // someone comments `/vera phone`. The images go on a branch of the team's own
-// repo (vera-screens) and into a section of Vera's comment.
+// repo (vera-screens), into a section of Vera's comment, and each change's
+// into its design thread.
 //
 // Chrome is driven by playwright-core, installed by the Action only (never in
 // the npm package): VERA_PLAYWRIGHT points at it. Vera opens the pages in the
@@ -15,6 +17,7 @@ import { costUsd } from "@vera/core/pricing";
 import { isPagePath, pagesRequest, parsePages, type Mark } from "@vera/agents/pages";
 import type { Screens } from "@vera/rules";
 import type { Deployed, Pull, SavedFile } from "@vera/tools/github";
+import type { Design } from "./design.ts";
 
 export type Size = "desktop" | "phone";
 export const SIZES: Record<Size, { width: number; height: number; scale: number; maxHeight: number }> = {
@@ -26,15 +29,18 @@ export const folderFor = (n: number) => `pr-${n}`;
 
 /** One page at one size, on one side: an image, or why there isn't one. `focused`: taken around
  * the change's text (outlined), rather than the top of the page. */
-export type Shot = { page: string; size: Size; side: "before" | "after"; png?: Buffer; note?: string; focused?: boolean };
+export type Shot = { page: string; size: Size; side: "before" | "after"; png?: Buffer; note?: string; focused?: boolean;
+  /** Which design change it shows (design.ts), when Vera has them. */
+  change?: number };
 
 /** Runs in the page: finds the first of the texts that's on screen (whole text first, then as a
  * word, then anywhere in a line), outlines the link, button or heading it's in, scrolls it into
  * view (so images near it load), and says where it is on the page. */
 export function locate(texts: string[]): string {
   return `(() => {
-  const want = ${JSON.stringify(texts).replace(/</g, "\\u003c")};
-  const norm = (s) => s.replace(/\\s+/g, " ").trim();
+  const want = ${JSON.stringify(texts).replace(/</g, "\\u003c")}.map((s) => s.normalize("NFC"));
+  // The same letters however they're encoded ("é" as one character or two).
+  const norm = (s) => s.normalize("NFC").replace(/\\s+/g, " ").trim();
   const esc = (s) => s.replace(/[.*+?^\${}()|[\\]\\\\]/g, "\\\\$&");
   const shown = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && Number(cs.opacity) > 0; };
   const nodes = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) nodes.push(n);
@@ -73,9 +79,9 @@ export function noteFor(side: "before" | "after", asked: URL, landed: URL, statu
 }
 
 /** File names on the screenshots branch: /settings/billing at desktop, after → settings-billing-desktop-after.png. */
-export function fileName(s: { page: string; size: Size; side: string }): string {
+export function fileName(s: { page: string; size: Size; side: string; change?: number }): string {
   const slug = s.page.replace(/[?#].*$/, "").split("/").filter(Boolean).join("-").replace(/[^A-Za-z0-9._-]/g, "_") || "home";
-  return `${slug}-${s.size}-${s.side}.png`;
+  return `${s.change !== undefined ? `${s.change + 1}-` : ""}${slug}-${s.size}-${s.side}.png`;
 }
 
 type Browser = { newContext(o: unknown): Promise<Context>; close(): Promise<void> };
@@ -160,42 +166,68 @@ export function sizesFor(config: Screens, phoneChange: boolean, phoneAsked: bool
 const cellFor = (s: Shot | undefined, url: (name: string) => string, alt: string) =>
   s?.png ? `<a href="${url(fileName(s))}"><img src="${url(fileName(s))}" width="400" alt="${alt}"></a>` : `_${s?.note === "new page" ? "New page" : s?.note ? "No screenshot" : "—"}_`;
 
-/** The section in Vera's comment: before and after for each page, desktop first, phone folded away
- * when there's both, and a line for each page that couldn't be photographed. */
-export function screensSection(shots: Shot[], url: (name: string) => string, sha: string, live: boolean, sizes: Size[], looked = false): string[] {
-  const pages = [...new Set(shots.map((s) => s.page))];
-  // Nothing taken for one reason (a locked preview, say): that reason, once.
-  const reasons = [...new Set(shots.map((s) => s.note))];
-  if (!shots.some((s) => s.png) && reasons.length === 1 && reasons[0]) return ["###### SCREENSHOTS", "", `> No screenshots of this pull request's preview: ${reasons[0]}.`, ""];
-  const table = (size: Size) => pages.flatMap((page) => {
-    const get = (side: "before" | "after") => shots.find((s) => s.page === page && s.size === size && s.side === side);
+/** Shots belong together by design change when there are changes, by page otherwise. */
+const groupOf = (s: Shot) => (s.change !== undefined ? `c${s.change}` : `p${s.page}`);
+const nameOf = (s: Shot, captions: string[]) => (s.change !== undefined && captions[s.change] ? `${s.change + 1}. ${captions[s.change]!.replace(/</g, "&lt;")} · \`${s.page}\`` : `\`${s.page}\``);
+
+/** Before and after for each group, desktop first, phone folded away when there's both; then a line
+ * for each one that couldn't be photographed, and one for shots that are the top of the page. */
+function tables(shots: Shot[], url: (name: string) => string, sizes: Size[], looked: boolean, captions: string[], titled: boolean): string[] {
+  const groups = [...new Set(shots.map(groupOf))];
+  const lines: string[] = [];
+  const table = (size: Size) => groups.flatMap((g) => {
+    const get = (side: "before" | "after") => shots.find((s) => groupOf(s) === g && s.size === size && s.side === side);
     const after = get("after");
     if (!after?.png) return [];
-    return [`**\`${page}\`**`, "", `| Before | After |`, `|:---:|:---:|`, `| ${cellFor(get("before"), url, `${page} before, ${size}`)} | ${cellFor(after, url, `${page} after, ${size}`)} |`, ""];
+    return [...(titled ? [`**${nameOf(after, captions)}**`, ""] : []), `| Before | After |`, `|:---:|:---:|`, `| ${cellFor(get("before"), url, `${after.page} before, ${size}`)} | ${cellFor(after, url, `${after.page} after, ${size}`)} |`, ""];
   });
-  const outlined = shots.some((s) => s.focused) ? " The change is outlined in red." : "";
-  const lines = ["###### SCREENSHOTS", "", `Before (the live site) and after (this pull request's preview of \`${sha.slice(0, 7)}\`), for the design call.${outlined}${live ? "" : " No live site was found, so there's no before."}`, ""];
   const [first, ...rest] = sizes;
   lines.push(...table(first!));
   for (const size of rest) {
     const t = table(size);
     if (t.length) lines.push(`<details><summary>${size === "phone" ? "Phone" : "Desktop"}</summary>`, "", ...t, "</details>", "");
   }
-  // Each page that has no "after" image, once, with why.
-  const missed = pages.map((page) => shots.find((s) => s.page === page && s.side === "after" && !s.png)).filter((s): s is Shot => !!s);
-  const said = new Set<string>();
-  for (const m of missed) if (!said.has(m.page)) (said.add(m.page), lines.push(`> Couldn't photograph \`${m.page}\`: ${m.note}.`));
+  // Each group with no "after" image, once, with why.
+  const missed = groups.map((g) => shots.find((s) => groupOf(s) === g && s.side === "after" && !s.png)).filter((s): s is Shot => !!s);
+  for (const m of missed) lines.push(`> Couldn't photograph \`${m.page}\`: ${m.note}.`);
   if (missed.length) lines.push("");
-  // Pages where the change's text wasn't found: the top of the page instead, said so.
+  // Where the change's text wasn't found: the top of the page instead, said so.
   const top = looked ? [...new Set(shots.filter((s) => s.side === "after" && s.png && !s.focused).map((s) => `\`${s.page}\`${sizes.length > 1 ? ` (${s.size})` : ""}`))] : [];
   if (top.length) lines.push(`> Vera couldn't find the change's text on ${top.join(", ")}, so ${top.length === 1 ? "that shot is" : "those shots are"} the top of the page.`, "");
+  return lines;
+}
+
+/** The section in Vera's comment: before and after for each design change (or page), and a line for
+ * each one that couldn't be photographed. `captions`: the design changes' captions, by index. */
+export function screensSection(shots: Shot[], url: (name: string) => string, sha: string, live: boolean, sizes: Size[], looked = false, captions: string[] = []): string[] {
+  // Nothing taken for one reason (a locked preview, say): that reason, once.
+  const reasons = [...new Set(shots.map((s) => s.note))];
+  if (!shots.some((s) => s.png) && reasons.length === 1 && reasons[0]) return ["###### SCREENSHOTS", "", `> No screenshots of this pull request's preview: ${reasons[0]}.`, ""];
+  const outlined = shots.some((s) => s.focused && s.side === "after") ? " The change is outlined in red." : "";
+  const lines = ["###### SCREENSHOTS", "", `Before (the live site) and after (this pull request's preview of \`${sha.slice(0, 7)}\`), for the design call.${outlined}${live ? "" : " No live site was found, so there's no before."}`, ""];
+  lines.push(...tables(shots, url, sizes, looked, captions, true));
   if (!sizes.includes("phone")) lines.push("<sub>Comment `/vera phone` for phone screenshots too.</sub>");
   return lines;
+}
+
+/** What one design thread shows: that change's before and after, or why there are none. */
+export function threadShots(shots: Shot[], url: (name: string) => string, sha: string, live: boolean, sizes: Size[], looked: boolean): string[] {
+  if (!shots.some((s) => s.png)) {
+    const why = shots.find((s) => s.note)?.note;
+    return [`_No screenshots of the preview of \`${sha.slice(0, 7)}\`${why ? `: ${why}` : ""}._`];
+  }
+  const outlined = shots.some((s) => s.focused && s.side === "after") ? " The change is outlined in red." : "";
+  return [`Before (the live site) and after (the preview of \`${sha.slice(0, 7)}\`).${outlined}${live ? "" : " No live site was found, so there's no before."}`, "", ...tables(shots, url, sizes, looked, [], false)].filter((l, i, a) => !(l === "" && i === a.length - 1));
 }
 
 export type Run = {
   pull: Pull;
   design: string;
+  /** The design changes Vera keeps (design.ts): each is photographed on its page, around its text.
+   * Without them (a review from before v0.12, or the pick gave no answer), the pages are picked here. */
+  designs?: Design[];
+  /** The pages step said the change is for phones. */
+  phone?: boolean;
   preview: Deployed;
   live: Deployed | null;
   config: Screens;
@@ -208,8 +240,12 @@ export type Run = {
   log: (line: string) => void;
 };
 
-/** Picks the pages, photographs them, saves the images and returns the comment's section. */
-export async function designScreens(run: Run): Promise<string[] | null> {
+/** The comment's section, and each design thread's pictures, by the thread they were taken for. */
+export type Taken = { section: string[]; threads: { thread: number; shots: string[] }[] };
+
+/** Photographs the design changes (picking pages first when there are none), saves the images and
+ * returns the comment's section and each thread's pictures. */
+export async function designScreens(run: Run): Promise<Taken | null> {
   const { pull } = run;
   // Chrome first, so a run that can't take screenshots doesn't pay for picking pages.
   const c = await chrome();
@@ -219,35 +255,48 @@ export async function designScreens(run: Run): Promise<string[] | null> {
   }
   const shots: Shot[] = [];
   let sizes: Size[];
-  let find: Mark[] = [];
+  let looked = false;
+  const designs = run.designs ?? [];
   try {
-    // The pick always runs, for the text to photograph around; pages named in .vera.yml win.
-    let pages = run.config.pages.filter(isPagePath);
-    let phoneChange = false;
-    {
-      const params = pagesRequest(run.model, { title: pull.title, design: run.design, files: pull.files.map((f) => ({ path: f.path, patch: f.patch ?? "" })) });
+    // What to photograph: each design change on its page, around its text. Without them, the pages
+    // step runs here, as in v0.11; pages named in .vera.yml win.
+    let units: { page: string; find: Mark[]; change?: number }[];
+    let phoneChange = run.phone ?? false;
+    if (designs.length) {
+      units = designs.map((d, i) => ({ page: d.page, find: d.now ? [{ now: d.now, was: d.was }] : [], change: i }));
+    } else {
+      const files = pull.files.map((f) => ({ path: f.path, patch: f.patch ?? "" }));
+      const teamPages = run.config.pages.filter(isPagePath);
+      const params = pagesRequest(run.model, { title: pull.title, design: run.design, files, ...(teamPages.length ? { teamPages } : {}) });
       const m = await new Anthropic({ apiKey: run.apiKey }).messages.create(params);
       const u = m.usage;
       run.log(`Pages picked for $${costUsd(params.model, { inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0 }).toFixed(4)}.`);
-      const picked = parsePages(m);
-      if (!pages.length) pages = picked?.pages ?? ["/"];
+      const picked = parsePages(m, files.map((f) => f.path), 0, teamPages);
+      const pages = teamPages.length ? teamPages : picked?.pages ?? ["/"];
       phoneChange = picked?.phone ?? false;
-      find = picked?.find ?? [];
+      units = pages.map((page) => ({ page, find: picked?.find ?? [] }));
     }
+    looked = units.some((u) => u.find.length);
     sizes = sizesFor(run.config, phoneChange, run.phoneAsked);
     // About two and a half minutes in all, so a slow preview can't hold up the workflow.
     const until = Date.now() + 150_000;
-    for (const page of pages) for (const size of sizes) {
+    for (const unit of units) for (const size of sizes) {
+      const { page } = unit;
+      const tag = unit.change !== undefined ? { change: unit.change } : {};
       if (Date.now() > until) {
-        shots.push({ page, size, side: "after", note: "it ran out of time" });
+        shots.push({ page, size, side: "after", note: "it ran out of time", ...tag });
         continue;
       }
       // A locked preview is locked for every page: no use trying the rest.
       const locked = shots.find((s) => s.note?.includes("locked by Vercel"));
-      const after = locked ? { ...locked, page, size } : await shoot(c.browser, run.preview.url, page, size, "after", run.bypass, find.map((m) => m.now));
+      const after: Shot = locked ? { page, size, side: "after", note: locked.note!, ...tag }
+        : { ...(await shoot(c.browser, run.preview.url, page, size, "after", run.bypass, unit.find.map((m) => m.now))), ...tag };
       shots.push(after);
-      // No "before" when there's nothing to compare it with.
-      if (after.png && run.live) shots.push(await shoot(c.browser, run.live.url, page, size, "before", run.bypass, [...find.map((m) => m.was), ...find.map((m) => m.now)]));
+      // No "before" when there's nothing to compare it with. It's taken around the change only when
+      // the "after" is, so the two show the same part of the page: text found only on the live site
+      // may be something else that reads the same.
+      const near = after.focused ? [...unit.find.map((m) => m.was), ...unit.find.map((m) => m.now)] : [];
+      if (after.png && run.live) shots.push({ ...(await shoot(c.browser, run.live.url, page, size, "before", run.bypass, near)), ...tag });
     }
   } finally {
     await c.browser.close().catch(() => {});
@@ -255,5 +304,9 @@ export async function designScreens(run: Run): Promise<string[] | null> {
   run.log(`Screenshots: ${shots.filter((s) => s.png).length} taken, ${shots.filter((s) => !s.png).map((s) => `${s.page} ${s.size} ${s.side}: ${s.note}`).join("; ") || "none missed"}.`);
   const files = shots.filter((s) => s.png).map((s) => ({ name: fileName(s), data: s.png! }));
   const url = files.length ? await run.save(files) : () => "";
-  return screensSection(shots, url, pull.headSha, !!run.live, sizes, find.length > 0);
+  const live = !!run.live;
+  return {
+    section: screensSection(shots, url, pull.headSha, live, sizes, looked, designs.map((d) => d.what)),
+    threads: designs.flatMap((d, i) => (d.thread ? [{ thread: d.thread, shots: threadShots(shots.filter((s) => s.change === i), url, pull.headSha, live, sizes, looked) }] : [])),
+  };
 }

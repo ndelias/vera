@@ -19,6 +19,7 @@ import { live } from "./moves.ts";
 import { answers } from "./threads.ts";
 import type { Sent } from "./slack.ts";
 import type { LineComment } from "@vera/tools/github";
+import type { Design, DesignState } from "./design.ts";
 
 export const MARKER = "<!-- vera-review -->";
 
@@ -64,7 +65,7 @@ const MAX_STEPS = 24_000;
 export type Threads = { comments: LineComment[]; ids: (number | null)[]; app?: string; sent?: Sent };
 
 /** The brief the blocks per person are drawn from: each place goes to the engineers who check it. */
-export function briefOf(r: Review, threads?: Threads): Brief {
+export function briefOf(r: Review, threads?: Threads, designs?: Design[]): Brief {
   const label = labels(r.brief?.places.map((p) => p.file) ?? []);
   return {
     spots: (r.brief?.places ?? []).map((p, i) => {
@@ -73,6 +74,9 @@ export function briefOf(r: Review, threads?: Threads): Brief {
       return { ...p, label: label.get(p.file)!, url: linesLink(r, p.file, p.lines), who: checkerFor(r.ownership, r.plan.asks, p.file), ...(id ? { thread: id } : {}), ...(url ? { threadUrl: url } : {}) };
     }),
     design: r.design?.visible ? r.design.what : null,
+    // The design changes, with their threads once they're on the code (design.ts).
+    ...(r.design?.visible && (designs ?? r.pages?.changes)?.length ? { designs: designs ?? r.pages!.changes.map(({ keep: _, ...c }) => c) } : {}),
+    ...(r.design?.visible && r.pages?.phone ? { phone: true } : {}),
     docs: r.pull.files.map((f) => f.path).filter((f) => DOCS.test(f)),
     ...(r.brief?.summary ? { summary: r.brief.summary } : {}),
     ...(r.ai.length ? { ai: r.ai } : {}),
@@ -87,13 +91,13 @@ const HEADER = `<picture><source media="(prefers-color-scheme: dark)" srcset="ht
 
 /** `seal` signs the hidden records (sealed.ts) and seals what a good answer covers (understanding.ts).
  * `threads`: with Verify, the spots' threads on the code and the answers in them. */
-export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.asks, r.pull.author, []), u?: Understanding, threads?: Threads): string {
+export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.asks, r.pull.author, []), u?: Understanding, threads?: Threads, designs?: Design[], states?: DesignState[]): string {
   const t = totals(r.trace);
   const add = r.pull.files.reduce((n, f) => n + f.additions, 0);
   const del = r.pull.files.reduce((n, f) => n + f.deletions, 0);
   const owners = r.ownership.source === "none" ? "nothing declared (no `.vera.yml` or CODEOWNERS)" : `\`${r.ownership.source}\``;
   const exam = r.exam;
-  const brief = briefOf(r, threads);
+  const brief = briefOf(r, threads, designs);
   const every = labels(r.pull.files.map((f) => f.path));
   const v = r.triage ? verifyView(r.triage.hunks, r.triage.skips, brief.spots, (f) => every.get(f) ?? f, (f, line) => linesLink(r, f, String(line))) : null;
   const walk = r.triage?.steps ? walkthrough(r.triage.hunks, r.triage.skips, r.triage.steps, brief.spots, (f) => every.get(f) ?? f, (f, line) => linesLink(r, f, String(line))) : null;
@@ -118,7 +122,7 @@ export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.as
   if (brief.about) lines.push("", `**What this change does:** ${plain(brief.about)}`);
   if (r.ai.length) lines.push("", `> ${aiFlag()} ${plain(sentence(r.ai.join(", ")))}`);
 
-  const view = { brief: lv, exam: exam ? { questions: exam.questions.map((q) => q.question), why: exam.why } : null, ...(threads ? { status: answers(lv.spots, threads.comments, threads.app, threads.sent).status } : {}) };
+  const view = { brief: lv, exam: exam ? { questions: exam.questions.map((q) => q.question), why: exam.why } : null, ...(threads ? { status: answers(lv.spots, threads.comments, threads.app, threads.sent).status } : {}), ...(states ? { designs: states } : {}) };
   lines.push("", statusBlock(s, r.plan.asks, seal, u, {}, view), "");
   // With no engineer asked, the places have nobody's block to sit in.
   const unclaimed = lv.spots.filter((p) => !p.who.length && !p.cleared);

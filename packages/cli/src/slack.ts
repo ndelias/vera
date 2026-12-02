@@ -66,7 +66,10 @@ function spotBlocks(x: Spot, who: string, pr: Pr, v: VerifyExtra, buttons: boole
   return [head, { type: "actions", elements: [button("Verified", SPOT_VERIFIED, true), button("Explain this", SPOT_EXPLAIN), button("Needs a change", SPOT_CHANGE), button("Not needed", SPOT_SKIP)] }];
 }
 
-export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string; ai?: string[]; why?: string; signOff?: boolean; verify?: VerifyExtra; walk?: { steps: number; verify: number; skim: number; cleared: number } }, u?: Understanding): Message {
+/** A design thread, for the designer's message: its caption, link, page and whether it has an ok. */
+export type DesignLink = { what: string; url: string; page: string; ok: boolean };
+
+export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string; ai?: string[]; why?: string; signOff?: boolean; verify?: VerifyExtra; walk?: { steps: number; verify: number; skim: number; cleared: number }; designs?: DesignLink[] }, u?: Understanding): Message {
   const roles = p.asks.map((a) => {
     const r = s.roles.find((x) => x.role === a.role);
     const someoneElse = r?.by && r.by.toLowerCase() !== p.who.toLowerCase();
@@ -81,7 +84,9 @@ export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string
       const where = x.url ? `<${x.url}|\`${x.label}\` ${esc(at)}>` : `\`${x.label}\` ${esc(at)}`;
       return section(`*${RISK[x.risk]}* · ${where} · ${esc(sentence(x.what))}\n${esc(sentence(x.why))}`);
     }),
-    ...(p.design ? [section(`*The design:* ${esc(sentence(p.design))}`), context("When the pull request has a preview, Vera adds before-and-after screenshots to its comment.")] : []),
+    ...(p.design ? [section(`*The design:* ${esc(sentence(p.design))}`), ...(extra.designs?.length
+      ? [section(extra.designs.map((d) => `${d.ok ? "✓" : "○"} <${d.url}|${esc(d.what)}> · \`${esc(d.page)}\``).join("\n")), context("Reply ok in each design thread on GitHub. Screenshots come in each once the preview is ready.")]
+      : [context("When the pull request has a preview, Vera adds before-and-after screenshots to its comment.")])] : []),
     ...(p.docs.length ? [section(`*The docs:* ${p.docs.slice(0, 5).map((f) => `\`${esc(f)}\``).join(", ")}${p.docs.length > 5 ? ` and ${p.docs.length - 5} more` : ""}`)] : []),
   ];
   const answered = !!s.roles.find((r) => r.role === "engineer")?.by;

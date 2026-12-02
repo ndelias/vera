@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { around, bypassCookies, fileName, locate, noteFor, screensSection, sizesFor, type Shot } from "../src/screens.ts";
+import { around, bypassCookies, fileName, locate, noteFor, screensSection, sizesFor, threadShots, type Shot } from "../src/screens.ts";
 import { createServer } from "node:http";
 import { section, sectionOf, withSection } from "../src/markdown.ts";
 import { ConfigError, screensConfig } from "@vera/rules";
-import { isPagePath, parsePages } from "@vera/agents/pages";
+import { isPagePath, numbered, parsePages } from "@vera/agents/pages";
 import type Anthropic from "@anthropic-ai/sdk";
 
 const png = Buffer.from("png");
@@ -90,15 +90,37 @@ test(".vera.yml can set the sizes and name the pages", () => {
 
 const message = (text: string) => ({ stop_reason: "end_turn", content: [{ type: "text", text }] }) as unknown as Anthropic.Message;
 
-test("the pages pick keeps up to three safe paths, and falls back to the home page", () => {
-  assert.deepEqual(parsePages(message(JSON.stringify({ pages: ["/pricing", "/pricing", "https://evil.com", "//evil.com", "/a b", "/x`y", "/../etc", "/ok", "/more"], phone: true }))), { pages: ["/pricing", "/ok", "/more"], phone: true, find: [] });
-  assert.deepEqual(parsePages(message(JSON.stringify({ pages: ["nope"], phone: false }))), { pages: ["/"], phone: false, find: [] });
-  // The change's text: one line each, the old wording defaulting to the new, nothing paragraph-long.
-  const find = [{ now: " CV\n", was: "Resume" }, { now: "Pricing", was: "" }, { now: "x".repeat(81), was: "y" }, { now: "a", was: "b" }, { now: "c", was: "d" }];
-  assert.deepEqual(parsePages(message(JSON.stringify({ pages: ["/"], phone: false, find })))!.find, [{ now: "CV", was: "Resume" }, { now: "Pricing", was: "Pricing" }, { now: "a", was: "b" }]);
-  assert.equal(parsePages(message("not json")), null);
+test("the design changes keep to the changed files, line numbers and safe paths, three at most", () => {
+  const files = ["src/pages/pricing.astro", "src/ui/Nav.tsx"];
+  const c = (o: Record<string, unknown>) => ({ what: "New heading", file: files[0], lines: "12", page: "/pricing", now: "Plans", was: "Pricing", keep: -1, ...o });
+  const out = parsePages(message(JSON.stringify({ phone: true, changes: [
+    c({}),
+    c({ file: "elsewhere.ts" }), // not in this pull request
+    c({ lines: "twelve" }),
+    c({ page: "https://evil.com", lines: "L4 – 6", now: " CV\n", was: "" }),
+    c({ page: "/../etc", now: "x".repeat(81) }),
+    c({ what: "A fourth" }),
+  ] })), files, 1);
+  assert.deepEqual(out, {
+    pages: ["/pricing", "/"], phone: true,
+    find: [{ now: "Plans", was: "Pricing" }, { now: "CV", was: "CV" }],
+    changes: [
+      { what: "New heading", file: files[0], lines: "12", page: "/pricing", now: "Plans", was: "Pricing" },
+      { what: "New heading", file: files[0], lines: "4-6", page: "/", now: "CV", was: "CV" },
+      { what: "New heading", file: files[0], lines: "12", page: "/", now: "", was: "" },
+    ],
+  });
+  // keep points at an earlier change, once; the team's pages are the only pages.
+  const kept = parsePages(message(JSON.stringify({ phone: false, changes: [c({ keep: 0 }), c({ keep: 0 }), c({ keep: 5 })] })), files, 1, ["/a", "/b"])!;
+  assert.deepEqual(kept.changes.map((x) => [x.keep, x.page]), [[0, "/a"], [undefined, "/a"], [undefined, "/a"]]);
+  assert.deepEqual(parsePages(message(JSON.stringify({ phone: false, changes: [] })), files)!.pages, ["/"]);
+  assert.equal(parsePages(message("not json"), files), null);
   assert.ok(isPagePath("/settings/billing?tab=2"));
   assert.ok(!isPagePath("/<img>"));
+});
+
+test("the diff the pages step reads numbers each line of the new file", () => {
+  assert.equal(numbered("@@ -10,3 +20,4 @@ x\n a\n-b\n+c\n+d"), "@@ -10,3 +20,4 @@ x\n  20  a\n     -b\n  21 +c\n  22 +d");
 });
 
 test("the shot is a screen's height around the change, kept inside the page", () => {
@@ -142,4 +164,26 @@ test("the Vercel bypass becomes cookies for that one host, and its redirect isn'
   } finally {
     server.close();
   }
+});
+
+test("with design changes, the section titles each change, and each thread gets only its own", () => {
+  const shots: Shot[] = [
+    { page: "/pricing", size: "desktop", side: "after", png, focused: true, change: 0 },
+    { page: "/pricing", size: "desktop", side: "before", png, focused: true, change: 0 },
+    { page: "/pricing", size: "desktop", side: "after", png, change: 1 },
+    { page: "/about", size: "desktop", side: "after", note: "it needs a login", change: 2 },
+  ];
+  assert.equal(fileName(shots[0]!), "1-pricing-desktop-after.png");
+  const text = screensSection(shots, url, "abcdef1", true, ["desktop"], true, ["New heading", "Wider <cards>", "Team photo"]).join("\n");
+  assert.match(text, /\*\*1\. New heading · `\/pricing`\*\*[\s\S]*1-pricing-desktop-before[\s\S]*\*\*2\. Wider &lt;cards> · `\/pricing`\*\*/);
+  assert.match(text, /Couldn't photograph `\/about`: it needs a login/);
+  const one = threadShots(shots.filter((s) => s.change === 0), url, "abcdef1", true, ["desktop"], true).join("\n");
+  assert.match(one, /outlined in red/);
+  assert.match(one, /1-pricing-desktop-before[\s\S]*1-pricing-desktop-after/);
+  assert.doesNotMatch(one, /2-pricing|New heading/);
+  assert.deepEqual(threadShots(shots.filter((s) => s.change === 2), url, "abcdef1", true, ["desktop"], true), ["_No screenshots of the preview of `abcdef1`: it needs a login._"]);
+  // A "before" outlined without its "after" doesn't count as the change outlined.
+  const lonely: Shot[] = [{ page: "/", size: "desktop", side: "after", png, change: 0 }, { page: "/", size: "desktop", side: "before", png, focused: true, change: 0 }];
+  assert.doesNotMatch(threadShots(lonely, url, "abcdef1", true, ["desktop"], true).join("\n"), /outlined in red/);
+  assert.match(threadShots(shots.filter((s) => s.change === 1), url, "abcdef1", true, ["desktop"], true).join("\n"), /couldn't find the change's text/);
 });
