@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.11.0
+      - uses: ndelias/vera@v0.12.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -131,12 +131,20 @@ a **Vera: sign-off** check.
 - **The check** turns green when everyone asked has signed off. Until then
   it's grey, not red: it never blocks merging.
 
-## Screenshots of design calls
+## Design threads and screenshots
 
-When a pull request makes a design call and your host builds a preview of
-it (Vercel and Netlify do, and tell GitHub), Vera photographs the pages the
-change shows up on, before (your live site) and after (the preview), and
-adds them to its comment. The workflow in step 2 already turns this on:
+When a pull request makes a design call, Vera opens a **design thread** on
+the code for each design change, up to three, on the lines that make it.
+The designer it asks replies **ok** in each one; once every design thread
+has an ok, design is signed off. Approving, or `/vera sign-off design`,
+still covers them all at once. If a later push changes a thread's lines,
+Vera asks again in that thread, and only a new ok counts there. Threads it
+didn't touch keep theirs.
+
+When your host builds a preview (Vercel and Netlify do, and tell GitHub),
+Vera photographs each change on its page, before (your live site) and after
+(the preview), outlined in red. Each thread gets its own change's pictures,
+and Vera's comment shows them all. The workflow in step 2 already turns this on:
 that's what `deployment_status`, `contents: write` and `deployments: read`
 are for. The images are saved on a `vera-screens` branch of your repo
 (Vera keeps the newest 50 pull requests there), so on a private repo only
@@ -152,8 +160,9 @@ your team can see them.
   On desktop only, Vera still adds phone screenshots when a change is
   clearly for phones, and anyone can ask for them on a pull request by
   commenting `/vera phone`.
-- **Which pages:** Vera picks up to three from the change. To name them
-  yourself, add `pages: [/, /pricing]` to `.vera.yml`.
+- **Which pages:** Vera works out each change's page from the code. To
+  name the pages yourself, add `pages: [/, /pricing]` to `.vera.yml`, and
+  Vera picks from those.
 - **On Vercel, add its bypass key.** Vercel locks previews to your team by
   default, so Vera can't see them until you give it the key. In Vercel, open
   your project, then **Settings → Deployment Protection → Protection Bypass
@@ -228,7 +237,8 @@ for it to post as: about 30 minutes more, in
 
 - **Cost:** a few cents to about 50 cents a review on your key, depending
   on the pull request's size. Answering spots and signing off cost little or
-  nothing, and picking pages for screenshots about a cent.
+  nothing. A design call adds about half a cent a review, for finding its
+  changes and their pages.
 - **What's sent where:** the pull request's title, file list, and diff go to
   Anthropic's API under your key. Vera has no server of its own, and nothing
   goes anywhere else. Screenshots are taken on GitHub's machine running the

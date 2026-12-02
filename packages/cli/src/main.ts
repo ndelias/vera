@@ -34,9 +34,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { gradeRequest, parseJson, type Grade } from "@vera/agents/examiner";
 import { ConfigError, counts, parseSignoff, screensConfig, signoff, slackIds, type Screens, type Signoff } from "@vera/rules";
 import { client as github, parsePullUrl, type Comment, type Deployed, type LineComment, type Pull, type PullRef, type PullReview } from "@vera/tools/github";
-import { BRANCH, designScreens, folderFor } from "./screens.ts";
+import { BRANCH, designScreens, folderFor, type Taken } from "./screens.ts";
+import { askAgain, attach, designers, designEvent, designStates, okReplies, planDesigns, withShots, type Design, type DesignState } from "./design.ts";
+import { fileHunks } from "@vera/agents/triage";
 import { ACTION_HELP, currentPull, explain as plainly, ghInstalled, ghToken, HELP, MISSING_KEY, version } from "./solo.ts";
-import { claudeDir, describe, install, NEXT, plan, skillSource } from "./setup.ts";
+import { claudeDir, describe as setupLines, install, NEXT, plan as setupPlan, skillSource } from "./setup.ts";
 import { createInterface } from "node:readline/promises";
 
 const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
@@ -270,19 +272,26 @@ async function explain(gh: ReturnType<typeof github>, ref: PullRef, pull: Awaite
     .catch((err) => console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Vera's answer wasn't posted: ${(err as Error).message}`));
 }
 
+/** The design threads for a designer's Slack message. */
+const designLinks = (designs: Design[] | undefined, states: DesignState[] | undefined) => {
+  const links = (designs ?? []).flatMap((d, i) => (d.threadUrl ? [{ what: d.what, url: d.threadUrl, page: d.page, ok: !!states?.[i]?.ok }] : []));
+  return links.length ? { designs: links } : {};
+};
+
 /** `/vera phone` on the pull request, from someone who can write to the repo. */
 const PHONE = /^\s*\/vera\s+phone\b/im;
 
 /** The screenshots section for a pull request's design call (screens.ts), or null when there's
  * no design call, no finished preview of its latest commit, or no way to take them here. */
-async function screensFor(gh: ReturnType<typeof github>, pull: Pull, body: string, seal: Seal, apiKey: string, preview?: Deployed): Promise<string[] | null> {
+async function screensFor(gh: ReturnType<typeof github>, pull: Pull, body: string, seal: Seal, apiKey: string, preview?: Deployed): Promise<Taken | null> {
   const { ref } = pull;
   const repo = { owner: ref.owner, repo: ref.repo };
   // Deployments and the screenshots branch go through the workflow's own token (VERA_REPO_TOKEN,
   // github.token in the Action), so a GitHub App that posts Vera's comments needs no new permissions.
   const repoToken = optional("VERA_REPO_TOKEN");
   const store = repoToken ? github(repoToken) : gh;
-  const design = readBrief(body, seal)?.design;
+  const brief = readBrief(body, seal);
+  const design = brief?.design;
   if (!design) {
     console.log(`No design call on #${ref.number}, so no screenshots.`);
     return null;
@@ -304,6 +313,7 @@ async function screensFor(gh: ReturnType<typeof github>, pull: Pull, body: strin
   const folder = folderFor(ref.number);
   return designScreens({
     pull, design, preview: at, live: live && live.url !== at.url ? live : null, config,
+    ...(brief.designs?.length ? { designs: brief.designs } : {}), ...(brief.phone ? { phone: true } : {}),
     phoneAsked: comments.some((c) => c.trusted && PHONE.test(c.body)),
     apiKey, model: flag("--model", "claude-sonnet-5-5"),
     ...(optional("VERCEL_AUTOMATION_BYPASS_SECRET") ? { bypass: optional("VERCEL_AUTOMATION_BYPASS_SECRET")! } : {}),
@@ -316,11 +326,20 @@ async function screensFor(gh: ReturnType<typeof github>, pull: Pull, body: strin
 }
 
 /** Puts the screenshots in Vera's comment as it is now, so a sign-off saved while they were
- * being taken isn't lost. */
-async function putScreens(gh: ReturnType<typeof github>, ref: PullRef, lines: string[]): Promise<void> {
+ * being taken isn't lost, and each design change's in its thread. */
+async function putScreens(gh: ReturnType<typeof github>, ref: PullRef, taken: Taken): Promise<void> {
   const now = (await gh.comments(ref)).find((c) => c.body.includes(MARKER));
-  const body = now && withSection(now.body, "screens", lines);
+  const body = now && withSection(now.body, "screens", taken.section);
   if (body && body !== now.body) console.log(`Screenshots added: ${await gh.comment(ref, body, MARKER)}`);
+  // By thread, not by position: a push while they were being taken may have changed the list.
+  if (!taken.threads.length) return;
+  const lines = await gh.lineComments(ref).catch(() => []);
+  for (const { thread, shots } of taken.threads) {
+    const root = lines.find((c) => c.id === thread);
+    if (!root) continue;
+    const next = withShots(root.body, shots);
+    if (next !== root.body) await gh.editLine(ref, root.id, next).catch((e) => console.log(`${WARN}A design thread's screenshots weren't added: ${(e as Error).message}`));
+  }
 }
 
 /** Saving needs `contents: write`; say so plainly rather than as GitHub's 403. */
@@ -348,9 +367,9 @@ if (command === "setup") {
     process.exit(1);
   }
   const skill = readFileSync(source, "utf8");
-  const p = plan(claudeDir(), skill);
+  const p = setupPlan(claudeDir(), skill);
   const gh = !ghInstalled() ? "missing" : ghToken() ? "in" : "out";
-  console.log(describe(p, version(), !!optional("ANTHROPIC_API_KEY"), gh).join("\n"));
+  console.log(setupLines(p, version(), !!optional("ANTHROPIC_API_KEY"), gh).join("\n"));
   if (p.action === "current") {
     console.log(`\n${NEXT}`);
     process.exit(0);
@@ -429,8 +448,9 @@ if (args[0] === "screens") {
         continue;
       }
       const preview = sha && /^https:\/\//.test(url) ? { url, environment: flag("--environment", ""), sha, at: "" } : undefined;
-      const lines = await screensFor(gh, pull, vera.body, sealFor(apiKey, ref), apiKey, preview).catch((e) => (screensWarning(e), null));
-      if (lines) await putScreens(gh, ref, lines);
+      const seal = sealFor(apiKey, ref);
+      const taken = await screensFor(gh, pull, vera.body, seal, apiKey, preview).catch((e) => (screensWarning(e), null));
+      if (taken) await putScreens(gh, ref, taken);
       // A 👍 tells whoever asked for phone screenshots that Vera read it.
       if (asked) await gh.react(ref, asked.id, "+1").catch(() => {});
     }
@@ -475,11 +495,11 @@ if (args[0] === "sign-off") {
     // A comment from before the blocks per person has no brief, and shows its questions elsewhere.
     const stored = readBrief(vera.body, seal);
     // With Verify, each spot's answers are replies in its thread on the code, and GitHub says who wrote them.
-    let lines = stored?.verify ? await gh.lineComments(ref).catch(() => null) : null;
+    let lines = stored?.verify || stored?.designs?.some((d) => d.thread) ? await gh.lineComments(ref).catch(() => null) : null;
     // Reviewers' moves first (moves.ts): Vera's owed replies and second looks, then the moves read
     // again, so a skip it agrees with counts in this run. The stored brief stays the Briefer's.
     let brief = stored;
-    if (stored && lines) {
+    if (stored?.verify && lines) {
       let lv = live(stored, lines, pull.author, asks, SLACK_APP, sent);
       if (lv.todos.length && (await settle(gh, ref, pull, lv.brief, lv.todos))) {
         lines = (await gh.lineComments(ref).catch(() => null)) ?? lines;
@@ -487,13 +507,16 @@ if (args[0] === "sign-off") {
       }
       brief = lv.brief;
     }
-    const answered = brief && lines ? answers(brief.spots, lines, SLACK_APP, sent) : null;
-    const s = status(asks, pull.author, reviews, comments, MARKER, answered && lines ? verifiedEvents(answered.verified, lines) : []);
+    const answered = brief?.verify && lines ? answers(brief.spots, lines, SLACK_APP, sent) : null;
+    // Design threads: ok in every one signs off design (design.ts).
+    const states = brief?.designs && lines ? designStates(brief.designs, lines, asks, pull.author) : undefined;
+    const ticks = [...(answered && lines ? verifiedEvents(answered.verified, lines) : []), ...(brief?.designs && states ? designEvent(brief.designs, states) : [])];
+    const s = status(asks, pull.author, reviews, comments, MARKER, ticks);
     const { u, grades } = await understanding(vera.body, seal, s, reviews, comments);
     await writeCheck(token, ref, pull.headSha, s, u);
     // The comment's status block too, so it doesn't say "waiting" after someone signed off.
     const exam = brief && readExam(vera.body, seal);
-    let body = withStatus(vera.body, statusBlock(s, asks, seal, u, grades, brief ? { brief, exam: exam ? { questions: exam.questions, why: exam.why } : null, ...(answered ? { status: answered.status } : {}) } : undefined));
+    let body = withStatus(vera.body, statusBlock(s, asks, seal, u, grades, brief ? { brief, exam: exam ? { questions: exam.questions, why: exam.why } : null, ...(answered ? { status: answered.status } : {}), ...(states ? { designs: states } : {}) } : undefined));
     // The headline and walkthrough too, with the moves (a comment from before v0.10 has neither stored).
     if (body && brief && stored?.head) body = withSection(body, "head", [headlineFor(stored.head, brief.spots)]);
     if (body && brief && stored?.steps) body = withSection(body, "walk", walkthroughSection(movedSteps(loadSteps(stored.steps, (f, l) => fileLink(ref, f, l)), brief.spots), brief.spots).slice(0, -1));
@@ -502,7 +525,8 @@ if (args[0] === "sign-off") {
     if (slackToken && brief && Object.keys(sent).length) {
       const pr = { url: ref.url, repo: `${ref.owner}/${ref.repo}`, number: ref.number, title: pull.title, author: pull.author };
       const extra = { ...(brief.summary ? { summary: brief.summary } : {}), ...(brief.ai ? { ai: brief.ai } : {}), ...(brief.walk ? { walk: brief.walk } : {}), ...(exam ? { why: exam.why } : {}), signOff: !!SLACK_APP,
-        ...(brief.verify ? { verify: { spots: brief.spots, ...(answered ? { status: answered.status } : {}) } } : {}) };
+        ...(brief.verify ? { verify: { spots: brief.spots, ...(answered ? { status: answered.status } : {}) } } : {}),
+        ...designLinks(brief.designs, states) };
       const { problems } = await sendAll(slackToken, new Map(), people(asks, brief, exam?.questions ?? []), (p) => message(p, pr, s, extra, u), sent);
       for (const p of problems) console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Slack message not updated for ${p}`);
     }
@@ -511,7 +535,14 @@ if (args[0] === "sign-off") {
     // answer for each question. All of them, not just the reply this run is for: when people reply
     // quickly, GitHub cancels the runs waiting in between, and their replies would go unanswered.
     const id = Number(flag("--comment-id", ""));
-    if (brief && lines) {
+    // A 👍 on each design ok that counts.
+    if (brief?.designs && states && lines) {
+      for (const x of okReplies(brief.designs, states, lines)) {
+        const mine = await gh.lineReactions(ref, x).catch(() => null);
+        if (mine && !mine.some((m) => m.content === "+1" && m.who.endsWith("[bot]"))) await gh.reactLine(ref, x, "+1").catch(() => {});
+      }
+    }
+    if (brief?.verify && lines) {
       const todo = pending(brief.spots, lines);
       for (const x of todo.react) {
         const mine = await gh.lineReactions(ref, x.id).catch(() => null);
@@ -570,7 +601,12 @@ try {
   // Verify spots, the walkthrough and Cleared: the default since v0.9 (studies 08 and 09
   // passed). --no-verify, or the Action's verify: false, keeps the earlier flow with questions.
   const verify = !args.includes("--no-verify") && !/^(false|no|off|0)$/i.test((process.env.VERA_VERIFY ?? "").trim());
-  const r = await review(args[1], { apiKey, model: flag("--model", "claude-sonnet-5-5"), ...(githubToken ? { githubToken } : {}), ...(config !== undefined ? { config } : {}), verify });
+  // The design changes from Vera's last review, so the same ones keep their threads.
+  const ref0 = parsePullUrl(args[1]);
+  const prevBody = args.includes("--comment") ? ((await github(githubToken).comments(ref0).catch(() => [])).find((c) => c.body.includes(MARKER))?.body ?? "") : "";
+  const earlier: Design[] = (prevBody && readBrief(prevBody, sealFor(apiKey, ref0))?.designs) || [];
+  const r = await review(args[1], { apiKey, model: flag("--model", "claude-sonnet-5-5"), ...(githubToken ? { githubToken } : {}), ...(config !== undefined ? { config } : {}), verify,
+    ...(earlier.length ? { earlier: earlier.map((d) => ({ what: d.what, file: d.file, lines: d.lines, page: d.page })) } : {}) });
   mkdirSync(out, { recursive: true });
   const path = join(out, `${r.trace.events[0]?.type === "run.start" ? r.trace.events[0].runId : Date.now()}.jsonl`);
   writeFileSync(path, toJsonl(r.trace));
@@ -601,14 +637,38 @@ try {
         await gh.editLine(r.pull.ref, e.id, e.body).catch((err) => console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}A thread from an earlier review wasn't updated: ${(err as Error).message}`));
       }
     }
+    // Design threads (design.ts): one per design change, on its lines, carried over from the last
+    // review when it's the same change; asked again when this push changed its lines.
+    let designs: Design[] | undefined;
+    let states: DesignState[] | undefined;
+    const changes = r.design?.visible ? r.pages?.changes : [];
+    if (changes && (changes.length || earlier.some((d) => d.thread))) {
+      const warn = (what: string, e: unknown) => console.log(`${WARN}${what}: ${(e as Error).message}`);
+      let lines = threads?.comments ?? (await gh.lineComments(r.pull.ref).catch(() => null));
+      if (lines) {
+        const hunks = r.triage?.hunks ?? fileHunks(r.pull.files.map((f) => ({ path: f.path, patch: f.patch ?? null })));
+        const patches = new Map(r.pull.files.map((f) => [f.path, f.patch ?? ""]));
+        const who = designers(r.plan.asks);
+        const plan = planDesigns(changes, earlier, lines, hunks, patches, who, new Date().toISOString());
+        if (plan.start.length) {
+          await gh.startThreads(r.pull.ref, r.pull.headSha, plan.start).catch((e) => warn("Vera's design threads weren't posted on the code", e));
+          lines = await gh.lineComments(r.pull.ref).catch(() => lines!);
+        }
+        designs = attach(plan.designs, plan.start, lines);
+        for (const a of plan.again) await gh.reply(r.pull.ref, a.thread, askAgain(r.pull.headSha, who)).catch((e) => warn("Vera didn't ask again in a design thread", e));
+        for (const e of plan.edits) await gh.editLine(r.pull.ref, e.id, e.body).catch((err) => warn("A design thread from an earlier review wasn't updated", err));
+        states = designStates(designs, lines, r.plan.asks, r.pull.author);
+        if (threads) threads = { ...threads, comments: lines };
+      }
+    } else if (!r.pages && earlier.length && r.design?.visible) designs = earlier; // no answer from the pick this time: keep the last ones
     // Engineers who already answered ok on all their spots stay signed off, as approvals do,
     // with reviewers' moves (moves.ts) applied: a cleared spot is done, an added one waits.
     const moved = threads ? live(briefOf(r, threads), threads.comments, r.pull.author, r.plan.asks, SLACK_APP, prior).brief : null;
-    const done = threads && moved ? verifiedEvents(answers(moved.spots, threads.comments, SLACK_APP, prior).verified, threads.comments) : [];
+    const done = [...(threads && moved ? verifiedEvents(answers(moved.spots, threads.comments, SLACK_APP, prior).verified, threads.comments) : []), ...(designs && states ? designEvent(designs, states) : [])];
     const s = read && status(r.plan.asks, r.pull.author, read[0], fromSlack(read[1], SLACK_APP, prior).comments, MARKER, done);
     // New questions mean earlier answers don't count; the engineer answers these ones.
     const u: Understanding | undefined = r.exam ? { questions: r.exam.questions.length, answered: 0, passed: 0, graded: false, reasons: [] } : undefined;
-    let body = toMarkdown(r, seal, s ?? undefined, u, threads);
+    let body = toMarkdown(r, seal, s ?? undefined, u, threads, designs, states);
     // The screenshots from the last push stay until the new preview's replace them.
     const shots = sectionOf(before, "screens");
     if (shots?.length) body = withSection(body, "screens", shots);
@@ -621,7 +681,8 @@ try {
       const pr = { url: r.pull.ref.url, repo: `${r.pull.ref.owner}/${r.pull.ref.repo}`, number: r.pull.ref.number, title: r.pull.title, author: r.pull.author };
       const now = s ?? signoff(r.plan.asks, r.pull.author, []);
       const extra = { ...(brief.summary ? { summary: brief.summary } : {}), ...(brief.ai ? { ai: brief.ai } : {}), ...(brief.walk ? { walk: brief.walk } : {}), ...(r.exam ? { why: r.exam.why } : {}), signOff: !!SLACK_APP,
-        ...(brief.verify && threads ? { verify: { spots: brief.spots, status: answers(brief.spots, threads.comments, SLACK_APP, prior).status } } : {}) };
+        ...(brief.verify && threads ? { verify: { spots: brief.spots, status: answers(brief.spots, threads.comments, SLACK_APP, prior).status } } : {}),
+        ...designLinks(brief.designs, states) };
       const ids = slackIds(r.ownership);
       const { sent, problems } = await sendAll(slackToken, ids, everyone, (p) => message(p, pr, now, extra, u), prior);
       body = withSent(body, sent, seal);
@@ -635,8 +696,8 @@ try {
     else console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Couldn't read the PR's reviews, so the ${CHECK} check wasn't updated.`);
     // When the preview finished before this review, its "ready" has come and gone: the review takes the screenshots.
     if (r.design?.visible && process.env.GITHUB_ACTIONS) {
-      const lines = await screensFor(gh, r.pull, body, seal, apiKey).catch((e) => (screensWarning(e), null));
-      if (lines) await putScreens(gh, r.pull.ref, lines);
+      const taken = await screensFor(gh, r.pull, body, seal, apiKey).catch((e) => (screensWarning(e), null));
+      if (taken) await putScreens(gh, r.pull.ref, taken);
     }
   } else if (args.includes("--markdown")) {
     console.log(toMarkdown(r, sealFor(apiKey, r.pull.ref)));
