@@ -38,6 +38,7 @@ AI doubled the code in every change, and review didn't get faster. Vera reads ea
 ### Just you: one command
 
 ```bash
+export ANTHROPIC_API_KEY=sk-ant-...   # your own key, from console.anthropic.com
 npx vera-agents setup
 ```
 
