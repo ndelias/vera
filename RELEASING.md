@@ -18,8 +18,11 @@ what the README and the website promote is what people get:
 2. **After it merges**, from an up-to-date `main`:
    - Tag and release: `gh release create vX.Y.Z --target main --title "vX.Y.Z" --notes "..."`. A full
      release, not a pre-release, so it's the repo's Latest and can be listed on the Marketplace.
-   - The GitHub Marketplace lists the Action from its release: on the release's page, **Edit**, keep
-     **Publish this Action to the GitHub Marketplace** ticked, **Update release**. Its description
+   - The GitHub Marketplace lists the Action from its release, and a release made with gh isn't listed
+     on its own: on the release's page, **Edit**, tick **Publish this Action to the GitHub
+     Marketplace** (categories Code review and Agent apps), **Update release**.
+   - The website's What's new (`apps/panel/lib/product-content.ts`, `WHATS_NEW`): the newest
+     release first, three in all. Its description
      in `action.yml` must stay within 125 characters.
    - Build the package: `node npm/build.mjs`. It fails if the command doesn't start, if
      `--version` doesn't match `npm/package.json`, or if the imports don't match the
