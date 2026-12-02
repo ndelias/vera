@@ -85,7 +85,7 @@ export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string
       return section(`*${RISK[x.risk]}* · ${where} · ${esc(sentence(x.what))}\n${esc(sentence(x.why))}`);
     }),
     ...(p.design ? [section(`*The design:* ${esc(sentence(p.design))}`), ...(extra.designs?.length
-      ? [section(extra.designs.map((d) => `${d.ok ? "✓" : "○"} <${d.url}|${esc(d.what)}> · \`${esc(d.page)}\``).join("\n")), context("Reply ok in each design thread on GitHub. Screenshots come in each once the preview is ready.")]
+      ? [section(extra.designs.map((d) => `${d.ok ? "✓" : "○"} <${d.url}|${esc(d.what)}>${d.page ? ` · \`${esc(d.page)}\`` : ""}`).join("\n")), context("Reply ok in each design thread on GitHub. Screenshots come in each once the preview is ready.")]
       : [context("When the pull request has a preview, Vera adds before-and-after screenshots to its comment.")])] : []),
     ...(p.docs.length ? [section(`*The docs:* ${p.docs.slice(0, 5).map((f) => `\`${esc(f)}\``).join(", ")}${p.docs.length > 5 ? ` and ${p.docs.length - 5} more` : ""}`)] : []),
   ];

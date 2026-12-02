@@ -117,6 +117,10 @@ test("the design changes keep to the changed files, line numbers and safe paths,
   const kept = parsePages(message(JSON.stringify({ phone: false, changes: [c({ keep: 0 }), c({ keep: 0 }), c({ keep: 5 })] })), files, 1, ["/a", "/b"])!;
   assert.deepEqual(kept.changes.map((x) => [x.keep, x.page]), [[0, "/a"], [undefined, "/a"], [undefined, "/a"]]);
   assert.deepEqual(parsePages(message(JSON.stringify({ phone: false, changes: [] })), files)!.pages, ["/"]);
+  // A change that isn't on a page of the app keeps no page, and leaves the pages to photograph.
+  const off = parsePages(message(JSON.stringify({ phone: false, changes: [c({ page: "" }), c({ page: "/pricing" })] })), files, 0, ["/a"])!;
+  assert.deepEqual(off.changes.map((x) => x.page), ["", "/a"]);
+  assert.deepEqual(off.pages, ["/a"]);
   assert.equal(parsePages(message("not json"), files), null);
   assert.ok(isPagePath("/settings/billing?tab=2"));
   assert.ok(!isPagePath("/<img>"));

@@ -28,6 +28,8 @@ const SHOTS_OPEN = "<!-- vera-design-shots -->";
 const SHOTS_CLOSE = "<!-- /vera-design-shots -->";
 const STALE = "**No longer a design change** in Vera's latest review";
 const WAITING = "_Screenshots of this change come here once this pull request's preview is ready. Without a preview, check it in the code or the app._";
+/** A change that isn't on a page of the app (a bot's or a tool's messages, emails): nothing to photograph. */
+const OFF_PAGE = "_This change isn't on a page of the app, so there are no screenshots: check it in the code._";
 export const DESIGN_HINT = "<sub>Reply **ok** when this looks right, or say what should change; the latest answer counts. ok in every design thread signs you off as design. Approving, or `/vera sign-off design`, covers them all at once.</sub>";
 /** When nobody was asked for design: the thread is for whoever shaped it. */
 const NOBODY_HINT = "<sub>Nobody was asked to sign off on design, so whoever shaped it should take a look here.</sub>";
@@ -51,12 +53,12 @@ export function designBody(d: Pick<Design, "what" | "page">, k: number, n: numbe
   const forWho = who.length ? ` · for ${who.join(", ")}` : "";
   return [
     DESIGN_MARK,
-    `**Design ${k} of ${n}** · \`${d.page}\`${forWho}`,
+    `**Design ${k} of ${n}**${d.page ? ` · \`${d.page}\`` : ""}${forWho}`,
     "",
     sentence(d.what),
     "",
     SHOTS_OPEN,
-    ...(shots?.length ? shots : [WAITING]),
+    ...(shots?.length ? shots : [d.page ? WAITING : OFF_PAGE]),
     SHOTS_CLOSE,
     "",
     ...(tested ? [TESTS_LINE, ""] : []),
@@ -75,7 +77,7 @@ export function shotsOf(body: string): string[] | null {
   const a = body.indexOf(SHOTS_OPEN), b = body.indexOf(SHOTS_CLOSE);
   if (a < 0 || b <= a) return null;
   const lines = body.slice(a + SHOTS_OPEN.length, b).split("\n").slice(1, -1);
-  return lines.length === 1 && lines[0] === WAITING ? null : lines;
+  return lines.length === 1 && (lines[0] === WAITING || lines[0] === OFF_PAGE) ? null : lines;
 }
 
 /** A thread whose change Vera no longer picks: its label says so, its pictures and replies stay. */

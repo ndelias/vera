@@ -31,6 +31,14 @@ test("a design thread holds its screenshots between markers, swapped in place", 
   assert.doesNotMatch(staleDesign(filled), /Reply \*\*ok\*\*/);
 });
 
+test("a change that isn't on a page of the app says so, with no page and no screenshots to wait for", () => {
+  const body = designBody({ what: "Clearer comment wording", page: "" }, 1, 1, ["@dana"]);
+  assert.match(body, /^\*\*Design 1 of 1\*\* · for @dana$/m);
+  assert.match(body, /isn't on a page of the app, so there are no screenshots/);
+  assert.equal(shotsOf(body), null);
+  assert.doesNotMatch(designLines({ spots: [], design: "x", docs: [], designs: [{ ...change, page: "", thread: 1, threadUrl: "u" }] }).join("\n"), /``/);
+});
+
 test("a change's thread goes on its lines, or on its file's first changed line", () => {
   assert.deepEqual(designPlacement(change, hunks), { line: 3, start: 2 });
   assert.deepEqual(designPlacement({ file, lines: "40" }, hunks), { line: 2 });

@@ -125,7 +125,7 @@ export function designLines(brief: Brief, states?: DesignState[]): string[] {
   return [
     `${text(sentence(brief.design ?? ""))} Each change has a thread on the code, with its screenshots once the preview is ready: reply **ok** in each.`,
     "",
-    ...threads.map(([d, st]) => `- [${text(d.what)}](${d.threadUrl ?? "#"}) · \`${d.page}\` **${st?.ok ? `ok by @${st.ok.who.replace(/^@/, "")}` : st?.change ? `waiting on @${st.change.replace(/^@/, "")}'s ok` : "to look at"}**`),
+    ...threads.map(([d, st]) => `- [${text(d.what)}](${d.threadUrl ?? "#"})${d.page ? ` · \`${d.page}\`` : ""} **${st?.ok ? `ok by @${st.ok.who.replace(/^@/, "")}` : st?.change ? `waiting on @${st.change.replace(/^@/, "")}'s ok` : "to look at"}**`),
   ];
 }
 
