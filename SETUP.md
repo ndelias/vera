@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.13.0
+      - uses: ndelias/vera@v0.14.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -185,7 +185,19 @@ your team can see them.
   (as in step 1), then add this line under `with:` in the workflow:
   `vercel-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}`.
 - **Pages behind your app's own login** are skipped, and the comment says
-  which.
+  which. If your tests already photograph them, see the next part.
+
+**Screenshots your tests already take.** If your visual tests keep
+screenshots in the repo (Playwright's `toHaveScreenshot`, jest-image-snapshot,
+or your own) and a pull request updates them, Vera shows each changed one
+before (the branch it merges into) and after (the pull request) in a **From
+your tests** section of its comment, grouped by page: one pair per page,
+desktop and light first, the other versions folded. Design threads point to
+it. It needs no preview and no key, logins and dark mode come for free, and
+nothing runs: Vera links the images straight from your repo. It looks in
+`*-snapshots/`, `__image_snapshots__/`, `__screenshots__/`, `screenshots/` and
+`screens/`; for another folder, add `screenshots-from: [tests/visual/]` to
+`.vera.yml`.
 
 ## Optional: get it in Slack (about 10 minutes)
 

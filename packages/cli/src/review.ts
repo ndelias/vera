@@ -8,6 +8,7 @@ import { createTrace, record, totals, type AgentName, type Trace } from "@vera/c
 import { mapperRequest, parseMapper, type Change, type Directory, type MapperOutput } from "@vera/agents/mapper";
 import { parseVisibility, visibilityRequest, type Visibility } from "@vera/agents/visibility";
 import { pagesRequest, parsePages, type Earlier, type Pages } from "@vera/agents/pages";
+import { testShots, type TestShot } from "./test-shots.ts";
 import { briefRequest, parseBrief, type Brief } from "@vera/agents/briefer";
 import { examRequest, parseJson, type Exam, type Question } from "@vera/agents/examiner";
 import { fileHunks, parseAbout, parseTriage, triageRequest, type FileHunk, type Skip } from "@vera/agents/triage";
@@ -23,6 +24,8 @@ export type Review = {
   design: Visibility | null;
   /** With a design call: its changes, each with its lines and page (design threads, screenshots). */
   pages?: Pages | null;
+  /** Screenshots the team's own tests keep, that this pull request changes (test-shots.ts). */
+  testShots?: TestShot[];
   /** Where an engineer should look first. Only the engineer's brief is
    * used: it beat the baseline (study 06); a design brief needs screenshots. */
   brief: Brief | null;
@@ -115,13 +118,15 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
     };
 
     // Pages the team named in .vera.yml for screenshots: the design changes are placed on these.
-    const teamPages = (() => {
+    // And any folders, besides the usual ones, where its tests keep screenshots.
+    const { pages: teamPages, from: shotFolders } = (() => {
       try {
-        return screensConfig(files.veraYml).pages;
+        return screensConfig(files.veraYml);
       } catch {
-        return [];
+        return { pages: [] as string[], from: [] as string[] };
       }
     })();
+    const shots = testShots(pull, shotFolders);
     const anthropic = new Anthropic({ apiKey: opts.apiKey });
     async function call<T>(agent: AgentName, task: string, params: Anthropic.MessageCreateParamsNonStreaming, parse: (m: Anthropic.Message) => T | null): Promise<T | null> {
       const start = Date.now();
@@ -197,7 +202,7 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
       : null;
     const exam = asked?.questions?.length ? { questions: asked.questions.slice(0, 3), why } : null;
     record(trace, { at: Date.now(), type: "run.end", status: "ok" });
-    return { pull, ownership, ...(ownershipError ? { ownershipError } : {}), areas, design, ...(seen.pages ? { pages: seen.pages } : {}), brief, exam, ...(opts.verify ? { triage: { hunks, skips: skips?.skips ?? null, ...(skips?.about ? { about: skips.about } : {}), steps } } : {}), ai, plan, trace };
+    return { pull, ownership, ...(ownershipError ? { ownershipError } : {}), areas, design, ...(seen.pages ? { pages: seen.pages } : {}), ...(shots.length ? { testShots: shots } : {}), brief, exam, ...(opts.verify ? { triage: { hunks, skips: skips?.skips ?? null, ...(skips?.about ? { about: skips.about } : {}), steps } } : {}), ai, plan, trace };
   } catch (e) {
     record(trace, { at: Date.now(), type: "run.end", status: "error", error: (e as Error).message });
     throw Object.assign(e as Error, { trace });

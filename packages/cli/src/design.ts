@@ -42,8 +42,12 @@ const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? plain(s) : `${plain(s
 /** Who is asked for design: the people and teams Vera named for it. */
 export const designers = (asks: Ask[]) => [...new Set(asks.filter((a) => a.role === "design").map((a) => a.who))];
 
-/** The first comment of a design thread. `shots`: that change's screenshots, once taken. */
-export function designBody(d: Pick<Design, "what" | "page">, k: number, n: number, who: string[], shots?: string[]): string {
+/** Points from a design thread to the screenshots the team's own tests keep, when they changed. */
+export const TESTS_LINE = "Your tests' screenshots changed too: see **From your tests** in Vera's comment on this pull request.";
+
+/** The first comment of a design thread. `shots`: that change's screenshots, once taken; `tested`:
+ * the pull request changes screenshots its tests keep (test-shots.ts). */
+export function designBody(d: Pick<Design, "what" | "page">, k: number, n: number, who: string[], shots?: string[], tested = false): string {
   const forWho = who.length ? ` · for ${who.join(", ")}` : "";
   return [
     DESIGN_MARK,
@@ -55,6 +59,7 @@ export function designBody(d: Pick<Design, "what" | "page">, k: number, n: numbe
     ...(shots?.length ? shots : [WAITING]),
     SHOTS_CLOSE,
     "",
+    ...(tested ? [TESTS_LINE, ""] : []),
     who.length ? DESIGN_HINT : NOBODY_HINT,
   ].join("\n");
 }
@@ -127,7 +132,7 @@ export type DesignPlan = {
 
 /** What this push does to the design threads. `earlier`: the changes as Vera kept them on the
  * last review; `now`: the time, for a change asked again. */
-export function planDesigns(changes: DesignChange[], earlier: Design[], comments: LineComment[], hunks: FileHunk[], patches: Map<string, string>, who: string[], now: string): DesignPlan {
+export function planDesigns(changes: DesignChange[], earlier: Design[], comments: LineComment[], hunks: FileHunk[], patches: Map<string, string>, who: string[], now: string, tested = false): DesignPlan {
   const roots = new Map(comments.filter((c) => !c.replyTo && isBot(c.who) && c.body.includes(DESIGN_MARK)).map((c) => [c.id, c]));
   const n = changes.length;
   const designs: Design[] = [];
@@ -148,7 +153,7 @@ export function planDesigns(changes: DesignChange[], earlier: Design[], comments
       const since = touched ? now : before.since;
       designs.push({ ...base, thread: root.id, threadUrl: root.url, ...(print ? { print } : {}), ...(since ? { since } : {}) });
       if (touched) again.push({ i, thread: root.id });
-      const body = designBody(c, i + 1, n, who, shotsOf(root.body) ?? undefined);
+      const body = designBody(c, i + 1, n, who, shotsOf(root.body) ?? undefined, tested);
       if (body !== root.body) edits.push({ id: root.id, body });
       return;
     }
@@ -157,7 +162,7 @@ export function planDesigns(changes: DesignChange[], earlier: Design[], comments
     if (at) {
       const print = printOf(patches.get(c.file), at.start ?? at.line, at.line);
       if (print) designs[i]!.print = print;
-      start.push({ i, path: c.file, line: at.line, ...(at.start ? { start: at.start } : {}), body: designBody(c, i + 1, n, who) });
+      start.push({ i, path: c.file, line: at.line, ...(at.start ? { start: at.start } : {}), body: designBody(c, i + 1, n, who, undefined, tested) });
     }
   });
   for (const r of roots.values()) {
