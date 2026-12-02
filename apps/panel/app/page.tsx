@@ -1,37 +1,34 @@
 import Link from "next/link";
 import { AgentsShowcase } from "@/components/AgentsShowcase";
 import { Arrow } from "@/components/Arrow";
-import { DotNumber } from "@/components/DotNumber";
 import { HeroTitle } from "@/components/HeroTitle";
+import { InstallCommand } from "@/components/InstallCommand";
 import { Mark } from "@/components/Mark";
 import { NodeFlow } from "@/components/NodeFlow";
-import { AGENTS, MILESTONES, SURFACES, type Status } from "@/lib/product-content";
-import { headline } from "@/lib/case";
+import showcase from "@/lib/showcase.json";
+import { AGENTS, APP_URL, INSTALL, MARKETPLACE_URL, RELEASES_URL, SAFE, SETUP_URL, WHATS_NEW } from "@/lib/product-content";
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-
-const STATUS_LABEL: Record<Status, string> = { done: "Done", next: "Next", planned: "Planned" };
-
-function Progress({ status, label }: { status: Status; label?: string }) {
-  return <span className={`progress is-${status}`}>{label ?? STATUS_LABEL[status]}</span>;
-}
-
+// The product page (Nahuel's calls, 2 Dec 2026): it sells Vera as a tool to install. The install
+// command leads; the research behind it is on /research, linked from the footer.
 export default function Product() {
-  const h = headline();
-
   return (
     <>
       <section className="hero reveal" aria-labelledby="hero-title">
         <p className="eyebrow">Vera · review for the AI era</p>
         <HeroTitle />
         <p className="lede hero-lede">
-          AI doubled the code in every change, and review didn&apos;t get faster. Vera marks the spots that need a person,
-          walks through the rest in plain words, and brings each spot to the reviewer who should see it. They can approve
-          it, ask about it, or suggest a change.
+          AI doubled the code in every change, and review didn&apos;t get faster. Vera reads each pull request and brings
+          reviewers the parts that matter: the few spots that need a person, a walkthrough of the rest, and sign-off
+          right where the work is.
+        </p>
+        <InstallCommand command={INSTALL} />
+        <p className="muted hero-note">
+          Adds Vera to Claude Code. Or review any pull request straight from the terminal. Free and open source, on your
+          own key.
         </p>
         <div className="hero-actions">
-          <Link href="/demo" className="pill">Try the demo<Arrow /></Link>
-          <Link href="/why" className="pill is-quiet">Why I&apos;m building it</Link>
+          <a href={SETUP_URL} className="pill">Set up for your team<Arrow /></a>
+          <Link href="/demo" className="pill is-quiet">Watch the demo</Link>
         </div>
       </section>
 
@@ -52,7 +49,7 @@ export default function Product() {
       <section className="section" id="preview">
         <div className="section-head">
           <h2>What a reviewer sees</h2>
-          <p>One comment on the pull request, a thread on each spot, and one check. Neither blocks the merge.</p>
+          <p>One comment on the pull request, a thread on each spot, and one check. None of them blocks the merge.</p>
         </div>
         <figure className="pr-mock">
           <div className="pr-mock-head">
@@ -100,6 +97,73 @@ export default function Product() {
         </figure>
       </section>
 
+      <section className="section" id="design">
+        <div className="grid-2 split">
+          <div className="section-head" style={{ marginBottom: 0 }}>
+            <h2>Designers see the change, not the code</h2>
+            <p>
+              When a pull request makes a design call, each design change gets its own thread, on the lines that make
+              it, for the designer. Their ok there is their sign-off.
+            </p>
+            <ul className="ticks">
+              <li><strong>From your preview.</strong> Vera photographs each change on your live site and on the preview, zoomed in and outlined in red.</li>
+              <li><strong>From your tests.</strong> If your visual tests keep screenshots in the repo, the ones a pull request updates show up before and after, with no preview needed.</li>
+              <li><strong>Only what changed is asked again.</strong> A later push to a change&apos;s lines asks the designer again in that thread; the others keep their ok.</li>
+            </ul>
+          </div>
+          <figure className="pr-mock design-mock" aria-label="An example design thread">
+            <div className="pr-mock-head">
+              <span className="pr-mock-avatar" aria-hidden="true"><Mark size={18} /></span>
+              <strong>vera-agents</strong>
+              <span className="muted">on Header.tsx L60</span>
+            </div>
+            <div className="pr-mock-body">
+              <p><strong>Design 1 of 2</strong> <span className="muted">· / · for @lena</span></p>
+              <p>New wording on the r&eacute;sum&eacute; link in the header.</p>
+              <div className="frames">
+                <div className="frame">
+                  <span className="frame-label">Before</span>
+                  <div className="frame-page" aria-hidden="true">
+                    <span className="frame-bar" /><span className="frame-link">Resume</span>
+                  </div>
+                </div>
+                <div className="frame">
+                  <span className="frame-label">After</span>
+                  <div className="frame-page" aria-hidden="true">
+                    <span className="frame-bar" /><span className="frame-link is-outlined">R&eacute;sum&eacute;</span>
+                  </div>
+                </div>
+              </div>
+              <p className="pr-mock-reply"><strong>@lena</strong> ok</p>
+            </div>
+            <figcaption className="muted">An example in the layout Vera posts, drawn for this page.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section className="section" id="posts-as-vera">
+        <div className="grid-2 split">
+          <div className="section-head" style={{ marginBottom: 0 }}>
+            <h2>Comments from Vera, not a bot account</h2>
+            <p>
+              Install the <a href={APP_URL}>Vera Agents</a> app on your repo and every comment, thread, and check comes from
+              Vera, with its name and logo. The review still runs in your own workflow, on your own key: the app only
+              posts it, and can&apos;t read your code.
+            </p>
+          </div>
+          <div className="card app-card">
+            <div className="app-card-head">
+              <span className="pr-mock-avatar" aria-hidden="true"><Mark size={22} /></span>
+              <div>
+                <strong>vera-agents</strong> <span className="bot-label">bot</span>
+                <p className="muted">Posts comments, threads, and the sign-off check. No access to code.</p>
+              </div>
+            </div>
+            <a href={APP_URL} className="pill is-quiet">Install Vera Agents<Arrow /></a>
+          </div>
+        </div>
+      </section>
+
       <section className="section" id="rules">
         <div className="grid-2 rules">
           <div className="section-head" style={{ marginBottom: 0 }}>
@@ -133,96 +197,87 @@ people:
         </div>
       </section>
 
-      <section className="section" id="surfaces">
+      <section className="section" id="safe">
         <div className="section-head">
-          <h2>Where it runs</h2>
-          <p>
-            Free and open source (Apache 2.0), on your own Anthropic key. No server, so nobody&apos;s code sits on my
-            machines.
-          </p>
+          <h2>Safe to try on a real repo</h2>
+          <p>Free and open source under Apache 2.0. Four promises hold whichever way you run it.</p>
         </div>
-        <div className="grid-2">
-          {SURFACES.map((s) => (
-            <div key={s.name} className="card list" style={{ gap: 8 }}>
-              <div className="row-between">
-                <h3>{s.name}</h3>
-                <Progress status={s.status} {...(s.label ? { label: s.label } : {})} />
-              </div>
-              <p className="muted">{s.body}</p>
+        <div className="grid-4">
+          {SAFE.map((x) => (
+            <div key={x.title} className="card list" style={{ gap: 8 }}>
+              <h3>{x.title}</h3>
+              <p className="muted">{x.body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="section" id="install">
+      <section className="section" id="showcase">
         <div className="section-head">
-          <h2>Try it on your repo</h2>
-          <p>Four steps, about five minutes.</p>
+          <h2>On real pull requests</h2>
+          <p>Well-known open-source projects, each run once through Vera. About seven seconds and a few cents each.</p>
         </div>
-        <ol className="install-steps">
-          <li>Add your Anthropic API key as a repository secret named <code>ANTHROPIC_API_KEY</code>.</li>
-          <li>
-            Add the workflow from the setup guide, which runs <code>ndelias/vera@v0.9.4</code> on each pull request.
-          </li>
-          <li>
-            Optionally, add a <code>.vera.yml</code> naming your reviewers. Without one, Vera uses CODEOWNERS, and without
-            either it still posts the spots and the walkthrough.
-          </li>
-          <li>Open a pull request. Vera&apos;s comment appears in about a minute.</li>
-        </ol>
-        <div className="hero-actions">
-          <a href="https://github.com/ndelias/vera/blob/main/SETUP.md" className="pill">The 5-minute setup guide<Arrow /></a>
-        </div>
-      </section>
-
-      <section className="section" aria-label="The problem in numbers">
-        <div className="section-head">
-          <h2>Why it&apos;s needed</h2>
-          <p>Measured on GitLab&apos;s product repo, which is developed in public.</p>
-        </div>
-        <div className="stats">
-          <div className="stat">
-            <span className="stat-value"><DotNumber value={`2×`} /></span>
-            <span className="stat-label">code per change</span>
-            <span className="stat-note">Median lines per merge request, {h.linesFirst} to {h.linesLast} in two years.</span>
-          </div>
-          <div className="stat">
-            <span className="stat-value"><DotNumber value={`-${pct(h.attentionDrop)}`} /></span>
-            <span className="stat-label">review attention per line</span>
-            <span className="stat-note">Review comments per line of code, same period.</span>
-          </div>
-          <div className="stat is-lime">
-            <span className="stat-value"><DotNumber value={`${pct(h.aiShareLast)}`} /></span>
-            <span className="stat-label">of changes written with AI</span>
-            <span className="stat-note">Up from {pct(h.aiShareFirst)} a year earlier, counting only those that say so.</span>
-          </div>
-          <div className="stat">
-            <span className="stat-value"><DotNumber value={`${h.crossRoleRatio}×`} /></span>
-            <span className="stat-label">wait when several roles sign off</span>
-            <span className="stat-note">Small changes reviewed by people from two or more roles.</span>
-          </div>
-        </div>
+        <ul className="teaser">
+          {showcase.runs.map((r) => (
+            <li key={r.pull.url}>
+              <a href={r.pull.url} className="teaser-repo">{r.pull.repo.split("/")[1]}</a>
+              <span className="teaser-title">{r.pull.title.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))}</span>
+              <span className="muted">Flagged first: {r.spots[0]?.what ?? "nothing to verify"}</span>
+            </li>
+          ))}
+        </ul>
         <p className="chart-note">
-          <Link href="/why">The full case: quotes, the market, trade-offs and what the data ruled out<Arrow /></Link>
+          <Link href="/showcase">See each one in full, exactly as Vera wrote it<Arrow /></Link>
         </p>
       </section>
 
-      <section className="section" id="status">
+      <section className="section" id="install">
         <div className="section-head">
-          <h2>Where it&apos;s at</h2>
-          <p>
-            Vera is installable now. Next, a few teams are trying it before I announce it publicly.
-          </p>
+          <h2>Install</h2>
+          <p>Two ways in. Both run on your own Anthropic key.</p>
         </div>
-        <ol className="roadmap">
-          {MILESTONES.map((m) => (
-            <li key={m.title} className={`roadmap-step is-${m.status}`}>
-              <span className="roadmap-id">{m.id}</span>
+        <div className="grid-2">
+          <div className="card list path-card">
+            <p className="eyebrow">Just you</p>
+            <h3>One command</h3>
+            <InstallCommand command={INSTALL} />
+            <p className="muted">
+              Adds Vera to Claude Code, after showing what it adds and where. Then ask it to{" "}
+              <em>review the pull request for my branch</em>. Or review straight from the terminal:
+            </p>
+            <InstallCommand command="npx vera-agents review <pull request link>" />
+            <p className="muted">Nothing is posted anywhere: the review is yours to read.</p>
+          </div>
+          <div className="card list path-card">
+            <p className="eyebrow">Your team</p>
+            <h3>The GitHub Action, in 5 minutes</h3>
+            <ol className="install-steps">
+              <li>Add your Anthropic key as a repository secret, <code>ANTHROPIC_API_KEY</code>.</li>
+              <li>Add the workflow from the setup guide.</li>
+              <li>Install <a href={APP_URL}>Vera Agents</a>, so comments come from Vera.</li>
+              <li>Open a pull request. Vera&apos;s comment appears in about a minute.</li>
+            </ol>
+            <div className="path-actions">
+              <a href={SETUP_URL} className="pill">The setup guide<Arrow /></a>
+              <a href={MARKETPLACE_URL} className="pill is-quiet">On the Marketplace</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section" id="new">
+        <div className="section-head">
+          <h2>What&apos;s new</h2>
+          <p><a href={RELEASES_URL}>All releases</a></p>
+        </div>
+        <ol className="whats-new">
+          {WHATS_NEW.map((r) => (
+            <li key={r.version}>
+              <span className="whats-new-version">{r.version}</span>
               <div>
-                <h3>{m.title}</h3>
-                <p className="muted">{m.body}</p>
+                <h3>{r.title}</h3>
+                <p className="muted">{r.body}</p>
               </div>
-              <Progress status={m.status} />
             </li>
           ))}
         </ol>

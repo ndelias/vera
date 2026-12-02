@@ -9,7 +9,7 @@ export const PAINS: { code: string; label: string }[] = [
   { code: "approval-delays", label: "Approvals stall work" },
 ];
 
-// The quotes on /why, picked by hand from the first-hand accounts in the
+// The quotes on /research, picked by hand from the first-hand accounts in the
 // coded sample. The text is the passage the coder marked, verbatim, read
 // from the database; only the choice of post is mine.
 export const QUOTES: { docId: string; code: string }[] = [
