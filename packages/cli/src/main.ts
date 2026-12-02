@@ -94,7 +94,12 @@ function printVerify(r: Review, tracePath: string) {
       ]),
       "",
     ] : []),
-    ...(r.design?.visible ? [`Design call: ${r.design.what}`, ""] : []),
+    ...(r.design?.visible ? [
+      `Design call: ${r.design.what}`,
+      // Each design change, with where it's made and where it shows (the Action opens a thread on each).
+      ...(r.pages?.changes ?? []).map((c, i) => `  ${i + 1}. ${c.what}  ${c.file.split("/").pop()} L${c.lines} · ${c.page}`),
+      "",
+    ] : []),
     `$${t.costUsd.toFixed(4)} · ${t.modelCalls} model calls · ${(t.latencyMs / 1000).toFixed(1)} s · trace ${tracePath}`,
   ];
   if (args.includes("--json")) {
@@ -106,6 +111,7 @@ function printVerify(r: Review, tracePath: string) {
       spots: brief.spots.map((p) => ({ file: p.file, label: p.label, lines: p.lines, risk: p.risk, what: p.what, why: p.why, url: link(p.file, Number(/\d+/.exec(p.lines)?.[0] ?? 0)) })),
       walk: walk.map((s) => ({ title: s.title, level: s.level, explain: s.explain, places: s.places.map((p) => `${p.label} ${p.ranges}`), why: s.why.map((w) => w.reason) })),
       design: r.design?.visible ? r.design.what : null,
+      designChanges: r.design?.visible ? (r.pages?.changes ?? []).map((c) => ({ what: c.what, file: c.file, lines: c.lines, page: c.page, url: link(c.file, Number(/\d+/.exec(c.lines)?.[0] ?? 0)) })) : [],
       cost: Number(t.costUsd.toFixed(4)), modelCalls: t.modelCalls, seconds: Number((t.latencyMs / 1000).toFixed(1)), model: flag("--model", "claude-sonnet-5-5"),
     }, null, 2));
     return;
