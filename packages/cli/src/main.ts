@@ -37,6 +37,9 @@ import { client as github, parsePullUrl, type Comment, type Deployed, type LineC
 import { BRANCH, designScreens, folderFor, type Taken } from "./screens.ts";
 import { askAgain, attach, designers, designEvent, designStates, okReplies, planDesigns, withShots, type Design, type DesignState } from "./design.ts";
 import { fileHunks } from "@vera/agents/triage";
+import { ACTION_HELP, currentPull, explain as plainly, ghInstalled, ghToken, HELP, MISSING_KEY, version } from "./solo.ts";
+import { claudeDir, describe as setupLines, install, NEXT, plan as setupPlan, skillSource } from "./setup.ts";
+import { createInterface } from "node:readline/promises";
 
 const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
        vera sign-off <GitHub pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]
@@ -91,7 +94,12 @@ function printVerify(r: Review, tracePath: string) {
       ]),
       "",
     ] : []),
-    ...(r.design?.visible ? [`Design call: ${r.design.what}`, ""] : []),
+    ...(r.design?.visible ? [
+      `Design call: ${r.design.what}`,
+      // Each design change, with where it's made and where it shows (the Action opens a thread on each).
+      ...(r.pages?.changes ?? []).map((c, i) => `  ${i + 1}. ${c.what}  ${c.file.split("/").pop()} L${c.lines} · ${c.page}`),
+      "",
+    ] : []),
     `$${t.costUsd.toFixed(4)} · ${t.modelCalls} model calls · ${(t.latencyMs / 1000).toFixed(1)} s · trace ${tracePath}`,
   ];
   if (args.includes("--json")) {
@@ -103,6 +111,7 @@ function printVerify(r: Review, tracePath: string) {
       spots: brief.spots.map((p) => ({ file: p.file, label: p.label, lines: p.lines, risk: p.risk, what: p.what, why: p.why, url: link(p.file, Number(/\d+/.exec(p.lines)?.[0] ?? 0)) })),
       walk: walk.map((s) => ({ title: s.title, level: s.level, explain: s.explain, places: s.places.map((p) => `${p.label} ${p.ranges}`), why: s.why.map((w) => w.reason) })),
       design: r.design?.visible ? r.design.what : null,
+      designChanges: r.design?.visible ? (r.pages?.changes ?? []).map((c) => ({ what: c.what, file: c.file, lines: c.lines, page: c.page, url: link(c.file, Number(/\d+/.exec(c.lines)?.[0] ?? 0)) })) : [],
       cost: Number(t.costUsd.toFixed(4)), modelCalls: t.modelCalls, seconds: Number((t.latencyMs / 1000).toFixed(1)), model: flag("--model", "claude-sonnet-5-5"),
     }, null, 2));
     return;
@@ -347,7 +356,62 @@ const flag = (name: string, fallback: string) => {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] ? args[i + 1]! : fallback;
 };
-if (!["review", "sign-off", "screens"].includes(args[0] ?? "") || !args[1]) {
+const command = args[0] ?? "";
+if (!command || ["--help", "-h", "help"].includes(command)) {
+  console.log(`${HELP}\n\n${ACTION_HELP}`);
+  process.exit(0);
+}
+if (["--version", "-v", "version"].includes(command)) {
+  console.log(version());
+  process.exit(0);
+}
+if (command === "setup") {
+  // Adds the Vera skill to Claude Code (setup.ts), after saying what and where, and asking.
+  const source = skillSource();
+  if (!source) {
+    console.error("vera: this copy of Vera has no skills/vera-review/SKILL.md to install.");
+    process.exit(1);
+  }
+  const skill = readFileSync(source, "utf8");
+  const p = setupPlan(claudeDir(), skill);
+  const gh = !ghInstalled() ? "missing" : ghToken() ? "in" : "out";
+  console.log(setupLines(p, version(), !!optional("ANTHROPIC_API_KEY"), gh).join("\n"));
+  if (p.action === "current") {
+    console.log(`\n${NEXT}`);
+    process.exit(0);
+  }
+  let yes = args.includes("--yes") || args.includes("-y");
+  if (!yes && process.stdin.isTTY) {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    yes = /^y(es)?$/i.test((await rl.question(`\n${p.action === "add" ? "Add" : "Update"} it? [y/N] `)).trim());
+    rl.close();
+  } else if (!yes) {
+    console.log("\nNothing written. Run it again with --yes to add it.");
+    process.exit(0);
+  }
+  if (!yes) {
+    console.log("Nothing written.");
+    process.exit(0);
+  }
+  install(p, skill);
+  console.log(`\n${p.action === "add" ? "Added" : "Updated"}: ${p.target}\n\n${NEXT}`);
+  process.exit(0);
+}
+if (command === "review" && (!args[1] || args[1].startsWith("--"))) {
+  // No link: the pull request for the branch this is run on, through gh.
+  const found = currentPull();
+  if ("error" in found) {
+    console.error(`vera: ${found.error}`);
+    process.exit(2);
+  }
+  console.error(`The pull request for this branch: ${found.url}`);
+  args.splice(1, 0, found.url);
+}
+if (!["review", "sign-off", "screens"].includes(command)) {
+  console.error(`vera: there's no "${command}" command.\n\n${HELP}`);
+  process.exit(2);
+}
+if (!args[1]) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -505,14 +569,30 @@ if (args[0] === "sign-off") {
   process.exit(0);
 }
 const out = flag("--out", ".vera/runs");
+// The link first: a typo shouldn't be answered with "set your key".
+try {
+  parsePullUrl(args[1]);
+} catch (e) {
+  console.error(`vera: ${(e as Error).message}`);
+  process.exit(2);
+}
 let apiKey: string;
 try {
   apiKey = secret("ANTHROPIC_API_KEY");
 } catch (e) {
-  console.error((e as Error).message);
+  console.error(process.env.GITHUB_ACTIONS ? (e as Error).message : MISSING_KEY);
   process.exit(2);
 }
-const githubToken = optional("GITHUB_TOKEN");
+// On someone's own machine, gh's login stands in for GITHUB_TOKEN, so private repos just work.
+let githubToken = optional("GITHUB_TOKEN");
+if (!githubToken && !process.env.GITHUB_ACTIONS) {
+  githubToken = ghToken() ?? undefined;
+  if (githubToken) console.error("Using your GitHub login from gh.");
+}
+if (process.stderr.isTTY && !args.includes("--comment")) {
+  const ref = parsePullUrl(args[1]);
+  console.error(`Reviewing ${ref.owner}/${ref.repo}#${ref.number}: Vera reads the change, then its agents look at it together. Usually under a minute.`);
+}
 const configPath = args.includes("--config") ? flag("--config", "") : "";
 let config: string | undefined;
 if (configPath) {
@@ -631,6 +711,6 @@ try {
     print(r, path);
   }
 } catch (e) {
-  console.error(`vera: ${(e as Error).message}`);
+  console.error(`vera: ${plainly(e)}`);
   process.exit(1);
 }
