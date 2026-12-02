@@ -16,7 +16,11 @@ what the README and the website promote is what people get:
    - The docs' Action pins (`ndelias/vera@vX.Y.Z` in README.md, SETUP.md and
      apps/slack/README.md) set to the new tag.
 2. **After it merges**, from an up-to-date `main`:
-   - Tag and release: `gh release create vX.Y.Z --target main --title "vX.Y.Z" --notes "..."`.
+   - Tag and release: `gh release create vX.Y.Z --target main --title "vX.Y.Z" --notes "..."`. A full
+     release, not a pre-release, so it's the repo's Latest and can be listed on the Marketplace.
+   - The GitHub Marketplace lists the Action from its release: on the release's page, **Edit**, keep
+     **Publish this Action to the GitHub Marketplace** ticked, **Update release**. Its description
+     in `action.yml` must stay within 125 characters.
    - Build the package: `node npm/build.mjs`. It fails if the command doesn't start, if
      `--version` doesn't match `npm/package.json`, or if the imports don't match the
      dependencies.
