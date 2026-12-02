@@ -14,7 +14,7 @@ const doto = localFont({ src: "./fonts/doto-latin.woff2", weight: "700 900", var
 
 const SITE = "https://vera-agent.vercel.app";
 const DESCRIPTION =
-  "An agent that speeds up code review for teams shipping AI-written code: what to look at first, a brief for each role, everyone signing off at once, and proof someone understood the change.";
+  "Brings reviewers the parts of a pull request that matter, so AI-written code ships faster: the spots that need a person, a walkthrough of every change, design threads with screenshots, and sign-off. Free and open source, on your own key.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -56,7 +56,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </div>
         <footer className="foot">
           <span>
-            Vera, by Nahuel Delias. <a href="https://github.com/ndelias/vera">The code</a>
+            Vera, by Nahuel Delias. Free and open source. <a href="https://github.com/ndelias/vera">GitHub</a> ·{" "}
+            <a href="https://www.npmjs.com/package/vera-agents">npm</a> ·{" "}
+            <a href="https://github.com/marketplace/actions/vera-review">Marketplace</a> ·{" "}
+            <Link href="/research">How Vera was built: the research</Link>
           </span>
           <MotionToggle />
         </footer>

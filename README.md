@@ -133,7 +133,7 @@ Not yet: GitHub only.
 
 ## Built from research
 
-The research chose the problem, not the other way round. I started with a different idea, which the data ranked last, then studied 78,276 public posts and 105,397 merge requests: AI doubled the code in each change while review didn't speed up. **[The case and the evidence](https://vera-agent.vercel.app/why)**.
+The research chose the problem, not the other way round. I started with a different idea, which the data ranked last, then studied 78,276 public posts and 105,397 merge requests: AI doubled the code in each change while review didn't speed up. **[The case and the evidence](https://vera-agent.vercel.app/research)**.
 
 ## Docs
 

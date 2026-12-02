@@ -1,7 +1,12 @@
-// Copy for the product page. Draft in Nahuel's voice, for him to edit.
-// Agents, surfaces and milestones follow BUILD-PLAN.md.
+// Copy for the product pages (/ and /why). A draft in Nahuel's voice, for him to edit.
+// The site sells Vera as a tool to install (Nahuel's call, 2 Dec 2026); the research
+// behind it is on /research, linked from the footer.
 
-export type Status = "done" | "next" | "planned";
+export const INSTALL = "npx vera-agents setup";
+export const SETUP_URL = "https://github.com/ndelias/vera/blob/main/SETUP.md";
+export const APP_URL = "https://github.com/apps/vera-agents";
+export const MARKETPLACE_URL = "https://github.com/marketplace/actions/vera-review";
+export const RELEASES_URL = "https://github.com/ndelias/vera/releases";
 
 export const AGENTS: { name: string; job: string; body: string; icon: string }[] = [
   {
@@ -26,95 +31,45 @@ export const AGENTS: { name: string; job: string; body: string; icon: string }[]
     name: "Sign-off",
     icon: "signoff",
     job: "Everyone at once",
-    body: "Your .vera.yml or CODEOWNERS decides who's asked, not a model. Each reviewer approves, asks, or suggests a change on their spots, and a check shows who's left. It works the same from Slack.",
+    body: "Your .vera.yml or CODEOWNERS decides who's asked, not a model. Engineers reply ok on their spots, designers on their design threads, and a check shows who's left. It works the same from Slack.",
   },
 ];
 
-export const SURFACES: { name: string; status: Status; label?: string; body: string }[] = [
-  {
-    name: "GitHub Action",
-    status: "done",
-    label: "Live",
-    body: "Runs in your CI on your own Anthropic key, a few cents to about 50 cents a review depending on size. One comment and a thread on each spot per pull request, and a sign-off check. No server.",
-  },
-  {
-    name: "Slack",
-    status: "done",
-    label: "Live, optional",
-    body: "Each reviewer gets their spots as a message, kept current. The basic version takes about 10 minutes and needs no server. With a small server you deploy, reviewers can approve, ask, or suggest a change from Slack, and ask Vera about the change in chat.",
-  },
-  {
-    name: "CLI",
-    status: "done",
-    label: "Live",
-    body: "vera review <pull request URL> with your own key, on any GitHub pull request you can read. It prints the review without posting anything.",
-  },
-  {
-    name: "Run viewer",
-    status: "planned",
-    body: "Real runs on public pull requests, replayed step by step, with no install. For now, the demo plays a scripted run.",
-  },
+/** Why it's safe to try: the promises that hold whichever way you run it. */
+export const SAFE: { title: string; body: string }[] = [
+  { title: "Your own key", body: "It runs on your Anthropic key, a few cents to about 50 cents a review. No account, no plan, nothing to cancel." },
+  { title: "No server holds your code", body: "The pull request goes from GitHub to Anthropic's API under your key, and nowhere else. Vera has no database of anyone's code." },
+  { title: "Never runs your code", body: "It reads the change. The Vera Agents app can post comments and checks, and can't read or change your code." },
+  { title: "Never blocks a merge", body: "The sign-off check stays grey until everyone asked has signed off. It never turns red. People approve; Vera shows them where to look." },
 ];
 
-export const MILESTONES: { id: string; title: string; status: Status; body: string }[] = [
-  {
-    id: "R",
-    title: "Research",
-    status: "done",
-    body: "Six rounds of research on public data, each planned and committed before its data was pulled, picked the problem. This site shows all of it.",
-  },
-  {
-    id: "M0",
-    title: "Foundations",
-    status: "done",
-    body: "Workspace, CI, secrets handling and the trace format every run writes.",
-  },
-  {
-    id: "M1",
-    title: "Evals before agents",
-    status: "done",
-    body: "Datasets from GitLab's history and a rules-only baseline: the number the agents have to beat.",
-  },
-  {
-    id: "M2",
-    title: "The agents, from the CLI",
-    status: "done",
-    body: "The agents on any public pull request, each scored on the Evals page before it shipped. Two didn't pass and stay out: a judge of fix-ups, and questions for designers without screenshots.",
-  },
-  {
-    id: "M4",
-    title: "GitHub Action",
-    status: "done",
-    body: "Installable from a tagged release, running on Vera's repo and my portfolio.",
-  },
-  {
-    id: "M6",
-    title: "Slack",
-    status: "done",
-    body: "Each reviewer's spots as a message, answers about the change in chat, and approve, ask, or suggest a change with buttons.",
-  },
-  {
-    id: "v0.9",
-    title: "Bring reviewers what matters",
-    status: "done",
-    body: "The spots as threads on the code, a walkthrough of every change, and cleared parts with a reason. Tested on 105 real pull requests before it shipped.",
-  },
-  {
-    id: "Trial",
-    title: "A few teams try it",
-    status: "next",
-    body: "Two or three teams use it for two weeks. What they hit gets fixed before I announce it.",
-  },
-  {
-    id: "M4",
-    title: "Screenshots for designers",
-    status: "planned",
-    body: "Preview deployments, so design calls come with what changed on screen.",
-  },
-  {
-    id: "M3",
-    title: "Run viewer",
-    status: "planned",
-    body: "Recorded runs on real pull requests, replayed here.",
-  },
+/** The last three releases, one line each (RELEASING.md: update with each release). */
+export const WHATS_NEW: { version: string; title: string; body: string; date: string }[] = [
+  { version: "v0.14", title: "Screenshots your tests already take", body: "When a pull request updates your visual tests' screenshots, Vera shows them before and after, grouped by page. Also: Vera is on the GitHub Marketplace.", date: "Dec 2026" },
+  { version: "v0.13", title: "Posts as Vera", body: "Install the Vera Agents app and every comment, thread, and check comes from Vera, with its name and logo.", date: "Dec 2026" },
+  { version: "v0.12", title: "Design threads, and one-line setup", body: "Each design change gets its own thread with its before and after, where the designer signs off. And npx vera-agents setup adds Vera to Claude Code.", date: "Dec 2026" },
+];
+
+/** /why: Vera next to the other ways teams review, as kinds of tools, no names. "Usually" where it varies. */
+export const COMPARE: { what: string; vera: string; bots: string; hand: string }[] = [
+  { what: "Where a person is needed", vera: "The 3 to 5 spots most likely to hide a bug or a product decision, on their lines, for whoever owns that code", bots: "Comments on everything they find, so the important ones sit among the rest", hand: "Whatever the reviewer happens to read closely" },
+  { what: "The rest of the change", vera: "A walkthrough in reading order, each step marked Verify, Skim, or Cleared, with why", bots: "Usually a summary at the top", hand: "Read it all, or skim and hope" },
+  { what: "Design", vera: "A thread per design change, with before-and-after screenshots, where the designer signs off", bots: "Rarely more than code comments", hand: "Pull the branch, or wait for a demo" },
+  { what: "Questions", vera: "Ask in the thread: Vera answers from the whole change, or tags the author", bots: "Varies", hand: "Ask the author, then wait" },
+  { what: "Who signs off", vera: "Engineering, design, and docs, each from your .vera.yml or CODEOWNERS, tracked in one check", bots: "Not their job", hand: "Chasing people in chat" },
+  { what: "Your code", vera: "Goes to Anthropic's API under your key, and nowhere else", bots: "Usually sent to the vendor's servers", hand: "Stays with you" },
+  { what: "Cost", vera: "Free and open source; a few cents a review on your key", bots: "Usually per seat, per month", hand: "Reviewers' time" },
+];
+
+export const FOR_WHO: { who: string; body: string; cta: string }[] = [
+  { who: "You, with Claude Code", body: "Run one command and ask Claude to review the pull request for your branch, or any link. You get the spots and the walkthrough in your terminal before you open a file. Nothing is posted.", cta: "npx vera-agents setup" },
+  { who: "Teams where more than engineers sign off", body: "Designers, PMs, and docs people get only their part, on GitHub or in Slack, and the sign-off check shows who's left. Changes stop waiting on whoever forgot to look.", cta: "The 5-minute team setup" },
+];
+
+export const FAQ: { q: string; a: string }[] = [
+  { q: "Does it replace an AI review bot?", a: "It can run alongside one. A bot comments on what it finds; Vera organizes the review for the people doing it: where to look, what to skim, and who still has to sign off." },
+  { q: "What if it misses something?", a: "Comment verify: and why on any line, and Vera looks into it and makes it a spot for that file's owner. A spot that doesn't need you: reply skip: and why." },
+  { q: "Which model does it use?", a: "Claude Sonnet 5.5 by default, on your key. You can pick another Claude model." },
+  { q: "Private repos?", a: "Yes. On your machine it uses your GitHub login from gh; the Action uses the workflow's own token." },
+  { q: "GitLab or Bitbucket?", a: "Not yet: GitHub only." },
 ];
