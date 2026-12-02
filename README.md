@@ -74,7 +74,7 @@ Vera reviews every pull request on the repo and keeps one comment up to date on 
 
 Each took about 7 seconds and a few cents. **[See them in full](https://vera-agent.vercel.app/showcase)**, exactly as Vera wrote them.
 
-Ran Vera on a public pull request worth showing? [Open an issue](https://github.com/ndelias/vera/issues/new) with the link and what Vera caught, and it may join the showcase.
+Ran Vera on a public pull request worth showing? Share the link and what Vera caught in [Show and tell](https://github.com/ndelias/vera/discussions/categories/show-and-tell), and it may join the showcase.
 
 ## How it works
 
@@ -144,7 +144,7 @@ The research chose the problem, not the other way round. I started with a differ
 
 ## Feedback and contributing
 
-Found a bug, or want a feature? [Open an issue](https://github.com/ndelias/vera/issues). Pull requests are welcome too: [Developing Vera](docs/development.md) has the setup and the checks. Or write to me: njdelias@gmail.com.
+Questions, ideas, or how you use Vera: [Discussions](https://github.com/ndelias/vera/discussions). Found a bug? [Open an issue](https://github.com/ndelias/vera/issues). Pull requests are welcome too: [Developing Vera](docs/development.md) has the setup and the checks. Or write to me: njdelias@gmail.com.
 
 ## License
 
