@@ -1,0 +1,90 @@
+// Vera for one person, from the terminal (Nahuel's calls, 1 Dec 2026): the first
+// run should work, or say plainly what's missing. The help shows what a person
+// runs; the Action's own commands are a footnote. Errors from Anthropic and
+// GitHub are said in words, with what to do next. Secrets are never printed.
+
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import Anthropic from "@anthropic-ai/sdk";
+
+export const HELP = `Vera brings reviewers the parts of a pull request that matter.
+
+  npx vera-agents review <pull request link>   Review a pull request, here in the terminal
+  npx vera-agents review                       The pull request for your current branch (uses gh)
+  npx vera-agents setup                        Add Vera to Claude Code, so you can ask it to review
+
+Review options: --json · --markdown · --model <model> · --config <.vera.yml> · --no-verify
+
+It runs on your own Anthropic key: set ANTHROPIC_API_KEY (from console.anthropic.com).
+A review costs a few cents to about 50 cents, depending on the pull request's size.
+Private repos: log in with gh (gh auth login), or set GITHUB_TOKEN.
+
+For a team, the GitHub Action posts the review on every pull request:
+https://github.com/ndelias/vera/blob/main/SETUP.md`;
+
+/** The Action's own commands, for whoever runs them by hand. */
+export const ACTION_HELP = `The GitHub Action also runs:
+  vera review <link> --comment     post the review and the sign-off check
+  vera sign-off <link>             update the sign-off check
+  vera screens <link> | --sha ...  screenshots for a design call`;
+
+/** This package's version: from the vera-agents package.json above this file, or "dev" from the repo. */
+export function version(from = dirname(fileURLToPath(import.meta.url))): string {
+  let dir = from;
+  for (let i = 0; i < 6; i++) {
+    const file = join(dir, "package.json");
+    if (existsSync(file)) {
+      const pkg = JSON.parse(readFileSync(file, "utf8")) as { name?: string; version?: string };
+      if (pkg.name === "vera-agents" && pkg.version) return pkg.version;
+    }
+    dir = dirname(dir);
+  }
+  return "dev";
+}
+
+export const MISSING_KEY = `Vera runs on your own Anthropic key, and ANTHROPIC_API_KEY isn't set.
+  Make one at https://console.anthropic.com (API keys), then set it in your shell:
+    export ANTHROPIC_API_KEY=sk-ant-...
+  A review costs a few cents to about 50 cents, depending on the pull request's size.`;
+
+/** gh's answer, or null when gh isn't installed or says no. Never echoes what it printed. */
+function gh(args: string[], cwd?: string): string | null {
+  try {
+    return execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 10_000, ...(cwd ? { cwd } : {}) }).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+export const ghInstalled = () => {
+  try {
+    execFileSync("gh", ["--version"], { stdio: "ignore", timeout: 10_000 });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** The GitHub login gh already has, so private repos work without setting a token. */
+export const ghToken = () => gh(["auth", "token"]);
+
+/** The pull request for the current branch, or why there isn't one. */
+export function currentPull(cwd?: string): { url: string } | { error: string } {
+  if (!ghInstalled()) return { error: "Give a pull request link, or install gh (https://cli.github.com) so Vera can find the one for your branch." };
+  const url = gh(["pr", "view", "--json", "url", "-q", ".url"], cwd);
+  if (url && /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/.test(url)) return { url };
+  return { error: "gh found no pull request for this branch. Push it and open one, or give a pull request link." };
+}
+
+/** What went wrong, in words, with what to do. Anthropic's and GitHub's errors are the ones a first run hits. */
+export function explain(e: unknown): string {
+  if (e instanceof Anthropic.AuthenticationError) return "Anthropic didn't accept ANTHROPIC_API_KEY. Check it's a current key from https://console.anthropic.com (API keys).";
+  if (e instanceof Anthropic.PermissionDeniedError) return "Anthropic says this key isn't allowed to use the model. Check the key's workspace at https://console.anthropic.com, or try --model with another model.";
+  if (e instanceof Anthropic.RateLimitError) return "Anthropic's rate limit for this key is used up for now. Wait a minute and try again.";
+  if (e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message)) return "This Anthropic account is out of credit. Add some at https://console.anthropic.com (Billing).";
+  if (e instanceof Anthropic.APIConnectionError) return "Couldn't reach Anthropic's API. Check your connection and try again.";
+  if (e instanceof Anthropic.APIError) return `Anthropic's API answered ${e.status ?? "with an error"}: ${(e.message || "").split("\n")[0]!.slice(0, 200)}`;
+  return (e as Error).message;
+}

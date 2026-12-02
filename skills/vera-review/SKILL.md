@@ -10,7 +10,7 @@ Vera reads a pull request and organizes it so a reviewer finds what matters fast
 ## 1. Find the pull request
 
 - If they gave a link (`https://github.com/<owner>/<repo>/pull/<n>`), use it.
-- If they mean "this PR" or "my PR", get the current branch's: `gh pr view --json url -q .url`.
+- If they mean "this PR" or "my PR", leave the link out: run from the repo's folder, Vera finds the current branch's pull request with gh.
 - If neither works, ask for the link.
 
 ## 2. Run Vera
@@ -18,12 +18,13 @@ Vera reads a pull request and organizes it so a reviewer finds what matters fast
 The first time in a conversation, say what will happen and wait for a yes: it installs the `vera-agents` package from npm, runs on their Anthropic key (a few cents a review), and sends the pull request's title, file list and diff to Anthropic's API. Nothing is posted anywhere.
 
 ```bash
-npx -y vera-agents@0.10 review <pull request URL>
+npx -y vera-agents@0.12 review <pull request URL>
+npx -y vera-agents@0.12 review          # the current branch's pull request
 ```
 
-The version is pinned to the release this skill was written for (`@0.10` takes its latest fixes, never a new major change). To update, update the skill.
+The version is pinned to the release this skill was written for (`@0.12` takes its latest fixes, never a new major change). To update, run `npx vera-agents@latest setup`.
 
-It needs `ANTHROPIC_API_KEY` in the environment (the person's own key: a review costs a few cents to about 50 cents, depending on size). For a private repo, or to avoid GitHub's limit of 60 requests an hour, pass a token: `GITHUB_TOKEN=$(gh auth token) npx -y vera-agents@0.10 review <URL>`.
+It needs `ANTHROPIC_API_KEY` in the environment (the person's own key: a review costs a few cents to about 50 cents, depending on size). When gh is logged in, Vera uses that login for GitHub, so private repos work; otherwise it reads `GITHUB_TOKEN` when it's set.
 
 If `ANTHROPIC_API_KEY` isn't set, tell them that and stop: don't look for a key anywhere, and never ask them to paste one into the chat. They set it in their shell themselves.
 

@@ -36,7 +36,7 @@ AI doubled the code in every change, and review didn't get faster. Vera reads ea
 ANTHROPIC_API_KEY=... npx -y vera-agents review https://github.com/owner/repo/pull/123
 ```
 
-**In Claude Code:** copy [`skills/vera-review`](skills/vera-review) into `~/.claude/skills/`, then ask *"review this pull request"* with a link, or about the one for your branch.
+**In Claude Code, in one line:** `npx vera-agents setup` adds the [Vera skill](skills/vera-review) (it shows what and where, and asks first). Then ask *"review the pull request for my branch"*, or give it a link.
 
 **For your team:** the GitHub Action posts each spot as a thread on its lines, a walkthrough, before-and-after screenshots when a change makes a design call, and a sign-off check, on every pull request. **[Set it up in 5 minutes](SETUP.md)**, with Slack as an option.
 

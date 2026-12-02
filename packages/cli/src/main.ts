@@ -35,6 +35,9 @@ import { gradeRequest, parseJson, type Grade } from "@vera/agents/examiner";
 import { ConfigError, counts, parseSignoff, screensConfig, signoff, slackIds, type Screens, type Signoff } from "@vera/rules";
 import { client as github, parsePullUrl, type Comment, type Deployed, type LineComment, type Pull, type PullRef, type PullReview } from "@vera/tools/github";
 import { BRANCH, designScreens, folderFor } from "./screens.ts";
+import { ACTION_HELP, currentPull, explain as plainly, ghInstalled, ghToken, HELP, MISSING_KEY, version } from "./solo.ts";
+import { claudeDir, describe, install, NEXT, plan, skillSource } from "./setup.ts";
+import { createInterface } from "node:readline/promises";
 
 const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
        vera sign-off <GitHub pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]
@@ -328,7 +331,62 @@ const flag = (name: string, fallback: string) => {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] ? args[i + 1]! : fallback;
 };
-if (!["review", "sign-off", "screens"].includes(args[0] ?? "") || !args[1]) {
+const command = args[0] ?? "";
+if (!command || ["--help", "-h", "help"].includes(command)) {
+  console.log(`${HELP}\n\n${ACTION_HELP}`);
+  process.exit(0);
+}
+if (["--version", "-v", "version"].includes(command)) {
+  console.log(version());
+  process.exit(0);
+}
+if (command === "setup") {
+  // Adds the Vera skill to Claude Code (setup.ts), after saying what and where, and asking.
+  const source = skillSource();
+  if (!source) {
+    console.error("vera: this copy of Vera has no skills/vera-review/SKILL.md to install.");
+    process.exit(1);
+  }
+  const skill = readFileSync(source, "utf8");
+  const p = plan(claudeDir(), skill);
+  const gh = !ghInstalled() ? "missing" : ghToken() ? "in" : "out";
+  console.log(describe(p, version(), !!optional("ANTHROPIC_API_KEY"), gh).join("\n"));
+  if (p.action === "current") {
+    console.log(`\n${NEXT}`);
+    process.exit(0);
+  }
+  let yes = args.includes("--yes") || args.includes("-y");
+  if (!yes && process.stdin.isTTY) {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    yes = /^y(es)?$/i.test((await rl.question(`\n${p.action === "add" ? "Add" : "Update"} it? [y/N] `)).trim());
+    rl.close();
+  } else if (!yes) {
+    console.log("\nNothing written. Run it again with --yes to add it.");
+    process.exit(0);
+  }
+  if (!yes) {
+    console.log("Nothing written.");
+    process.exit(0);
+  }
+  install(p, skill);
+  console.log(`\n${p.action === "add" ? "Added" : "Updated"}: ${p.target}\n\n${NEXT}`);
+  process.exit(0);
+}
+if (command === "review" && (!args[1] || args[1].startsWith("--"))) {
+  // No link: the pull request for the branch this is run on, through gh.
+  const found = currentPull();
+  if ("error" in found) {
+    console.error(`vera: ${found.error}`);
+    process.exit(2);
+  }
+  console.error(`The pull request for this branch: ${found.url}`);
+  args.splice(1, 0, found.url);
+}
+if (!["review", "sign-off", "screens"].includes(command)) {
+  console.error(`vera: there's no "${command}" command.\n\n${HELP}`);
+  process.exit(2);
+}
+if (!args[1]) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -474,14 +532,30 @@ if (args[0] === "sign-off") {
   process.exit(0);
 }
 const out = flag("--out", ".vera/runs");
+// The link first: a typo shouldn't be answered with "set your key".
+try {
+  parsePullUrl(args[1]);
+} catch (e) {
+  console.error(`vera: ${(e as Error).message}`);
+  process.exit(2);
+}
 let apiKey: string;
 try {
   apiKey = secret("ANTHROPIC_API_KEY");
 } catch (e) {
-  console.error((e as Error).message);
+  console.error(process.env.GITHUB_ACTIONS ? (e as Error).message : MISSING_KEY);
   process.exit(2);
 }
-const githubToken = optional("GITHUB_TOKEN");
+// On someone's own machine, gh's login stands in for GITHUB_TOKEN, so private repos just work.
+let githubToken = optional("GITHUB_TOKEN");
+if (!githubToken && !process.env.GITHUB_ACTIONS) {
+  githubToken = ghToken() ?? undefined;
+  if (githubToken) console.error("Using your GitHub login from gh.");
+}
+if (process.stderr.isTTY && !args.includes("--comment")) {
+  const ref = parsePullUrl(args[1]);
+  console.error(`Reviewing ${ref.owner}/${ref.repo}#${ref.number}: Vera reads the change, then its agents look at it together. Usually under a minute.`);
+}
 const configPath = args.includes("--config") ? flag("--config", "") : "";
 let config: string | undefined;
 if (configPath) {
@@ -570,6 +644,6 @@ try {
     print(r, path);
   }
 } catch (e) {
-  console.error(`vera: ${(e as Error).message}`);
+  console.error(`vera: ${plainly(e)}`);
   process.exit(1);
 }

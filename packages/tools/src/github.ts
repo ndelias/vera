@@ -63,8 +63,13 @@ export function client(token: string | undefined, onCall: OnCall = () => {}) {
       return null;
     }
     if (!res.ok) {
-      const limit = res.status === 403 || res.status === 429 ? " GitHub's rate limit may be used up; set GITHUB_TOKEN for more." : "";
-      const error = `GitHub ${res.status} for ${path}.${limit}`;
+      const login = "log in with gh (gh auth login), or set GITHUB_TOKEN";
+      const why = res.status === 404 ? (token ? " It doesn't exist, or this GitHub login can't see it." : ` It doesn't exist, or it's private: for private repos, ${login}.`)
+        : res.status === 401 ? " GitHub didn't accept the token: it may have expired."
+        : (res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0" ? (token ? " This login's hourly GitHub limit is used up; try again later." : ` GitHub's limit of 60 requests an hour without a login is used up: ${login}.`)
+        : res.status === 403 || res.status === 429 ? (token ? "" : ` GitHub's rate limit may be used up: ${login}.`)
+        : "";
+      const error = `GitHub ${res.status} for ${path}.${why}`;
       onCall({ tool, input: path, ok: false, latencyMs: Date.now() - t0, summary: "failed", error });
       throw new GitHubError(error);
     }

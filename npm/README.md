@@ -3,13 +3,20 @@
 Vera brings reviewers the parts of a pull request that matter, so AI-written code ships faster.
 
 ```bash
+npx vera-agents setup
+```
+
+That adds Vera to Claude Code: then ask it to *review the pull request for my branch*. It shows what it will add, and where, and asks first.
+
+Or review straight from the terminal:
+
+```bash
 npx -y vera-agents review https://github.com/owner/repo/pull/123
+npx -y vera-agents review        # the pull request for your current branch (uses gh)
 ```
 
 You get what the change does, the 3 to 5 spots that need a person (each linked to its lines), and a walkthrough of every change, marked Verify, Skim or Cleared. Nothing is posted: it reads the pull request and prints the review.
 
-It runs on your own Anthropic key: set `ANTHROPIC_API_KEY` in your environment. A review costs a few cents to about 50 cents, depending on size. The pull request's title, file list and diff go to Anthropic's API under your key, and nothing goes anywhere else. For private repos, or past GitHub's 60 requests an hour, set `GITHUB_TOKEN` too (`GITHUB_TOKEN=$(gh auth token)`).
-
-**In Claude Code:** copy `skills/vera-review` from this package (or from [the repo](https://github.com/ndelias/vera/tree/main/skills/vera-review)) into `~/.claude/skills/`, then ask "review this pull request: <link>".
+It runs on your own Anthropic key: set `ANTHROPIC_API_KEY` in your environment. A review costs a few cents to about 50 cents, depending on size. The pull request's title, file list and diff go to Anthropic's API under your key, and nothing goes anywhere else. When gh is logged in, Vera uses that login for GitHub, so private repos work; otherwise set `GITHUB_TOKEN`.
 
 **For your team:** Vera also runs as a GitHub Action, posting each spot as a thread on its lines and a sign-off check. Set it up in 5 minutes: https://github.com/ndelias/vera/blob/main/SETUP.md
