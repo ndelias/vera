@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSign, createVerify, generateKeyPairSync } from "node:crypto";
-import { appJwt, envFrom, handle, ISSUER, PERMISSIONS, verify, type Deps, type Env } from "../src/token.ts";
+import { allowed, appJwt, CAP, envFrom, handle, ISSUER, PERMISSIONS, verify, type Deps, type Env } from "../src/token.ts";
 
 // A stand-in for GitHub's signing key, and the app's own key.
 const github = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -71,6 +71,21 @@ test("no pass without the app installed, for a blocked repo, without a proof, or
   assert.equal((await handle(post(proof({ ...good, aud: "x" })), env, d)).status, 401);
   assert.equal((await handle(new Request("https://x/api/token"), env, d)).status, 405);
   assert.equal((await handle(post(proof(good)), null, d)).status, 503);
+});
+
+test("a key GitHub just started using is fetched again, once", async () => {
+  let fetched = 0;
+  const d = { now: () => NOW, keys: async (fresh?: boolean) => (fetched++, fresh ? [jwk] : []) };
+  assert.equal((await verify(proof(good), d) as { repository: string }).repository, "acme/web");
+  assert.equal(fetched, 2);
+});
+
+test("a repo gets at most 30 passes in 10 minutes", () => {
+  const seen = new Map<string, number[]>();
+  for (let i = 0; i < CAP.passes; i++) assert.ok(allowed("acme/web", NOW + i, seen));
+  assert.ok(!allowed("acme/web", NOW + 100, seen));
+  assert.ok(allowed("other/repo", NOW + 100, seen));
+  assert.ok(allowed("acme/web", NOW + CAP.windowMs + 50, seen));
 });
 
 test("the setup reads the app's id and key, and the blocked repos", () => {

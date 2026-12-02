@@ -18,7 +18,7 @@ export const AUDIENCE = "vera-agents";
 export const PERMISSIONS = { pull_requests: "write", issues: "write", checks: "write", metadata: "read" } as const;
 
 export type Env = { appId: string; privateKey: string; blocked: Set<string> };
-export type Deps = { fetch: typeof fetch; now: () => number; keys: () => Promise<(JsonWebKey & { kid?: string })[]> };
+export type Deps = { fetch: typeof fetch; now: () => number; keys: (fresh?: boolean) => Promise<(JsonWebKey & { kid?: string })[]> };
 
 export function envFrom(e: NodeJS.ProcessEnv): Env | null {
   const appId = e.VERA_AGENTS_APP_ID?.trim();
@@ -33,8 +33,8 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 
 /** GitHub's public keys for Actions' proofs, kept for an hour. */
 let cached: { at: number; keys: (JsonWebKey & { kid?: string })[] } | null = null;
-export async function githubKeys(f: typeof fetch = fetch, now = Date.now()): Promise<(JsonWebKey & { kid?: string })[]> {
-  if (cached && now - cached.at < 3_600_000) return cached.keys;
+export async function githubKeys(f: typeof fetch = fetch, now = Date.now(), fresh = false): Promise<(JsonWebKey & { kid?: string })[]> {
+  if (cached && !fresh && now - cached.at < 3_600_000) return cached.keys;
   const res = await f(`${ISSUER}/.well-known/jwks`);
   if (!res.ok) throw new Error(`GitHub's keys: ${res.status}`);
   const keys = ((await res.json()) as { keys: (JsonWebKey & { kid?: string })[] }).keys;
@@ -57,7 +57,8 @@ export async function verify(token: string, deps: Pick<Deps, "now" | "keys">): P
     return { error: "not a token" };
   }
   if (header.alg !== "RS256") return { error: "unexpected signing" };
-  const jwk = (await deps.keys()).find((k) => k.kid === header.kid);
+  // A key GitHub started using since the list was kept: fetch the list again, once.
+  const jwk = (await deps.keys()).find((k) => k.kid === header.kid) ?? (await deps.keys(true)).find((k) => k.kid === header.kid);
   if (!jwk) return { error: "unknown signing key" };
   const { kid: _, ...key } = jwk;
   const ok = createVerify("RSA-SHA256").update(`${h}.${p}`).verify(createPublicKey({ key, format: "jwk" }), Buffer.from(s, "base64url"));
@@ -70,6 +71,20 @@ export async function verify(token: string, deps: Pick<Deps, "now" | "keys">): P
   if (typeof claims.nbf === "number" && claims.nbf > now + 60) return { error: "not valid yet" };
   if (!/^[\w.-]+\/[\w.-]+$/.test(claims.repository ?? "") || !/^\d+$/.test(String(claims.repository_id ?? ""))) return { error: "no repository" };
   return claims;
+}
+
+/** At most 30 passes per repo in 10 minutes, per running copy of the service: a flood of proofs
+ * (any workflow can make one) can't use up the app's GitHub limit for everyone. A review asks once. */
+export const CAP = { passes: 30, windowMs: 600_000 };
+const recent = new Map<string, number[]>();
+export function allowed(repo: string, now: number, seen: Map<string, number[]> = recent): boolean {
+  const times = (seen.get(repo) ?? []).filter((t) => now - t < CAP.windowMs);
+  if (times.length >= CAP.passes) {
+    seen.set(repo, times);
+    return false;
+  }
+  seen.set(repo, [...times, now]);
+  return true;
 }
 
 /** A short-lived token that proves to GitHub it's the Vera Agents app. */
@@ -91,6 +106,7 @@ export async function handle(request: Request, env: Env | null, deps: Deps): Pro
   if ("error" in claims) return json(401, { error: `GitHub's proof didn't check out: ${claims.error}` });
   const repo = claims.repository;
   if (env.blocked.has(repo.toLowerCase())) return json(403, { error: `${repo} can't post as Vera Agents` });
+  if (!allowed(repo.toLowerCase(), deps.now())) return json(429, { error: `too many passes for ${repo} just now; try again in a few minutes` });
 
   const gh = (path: string, init: RequestInit = {}) => deps.fetch(`https://api.github.com${path}`, {
     ...init,

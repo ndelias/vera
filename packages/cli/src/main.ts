@@ -433,7 +433,7 @@ if (args[0] === "screens") {
     if (args[1] === "--sha") {
       const [owner, repo] = (process.env.GITHUB_REPOSITORY ?? flag("--repo", "")).split("/");
       if (!owner || !repo || !/^[0-9a-f]{7,40}$/.test(sha)) throw new Error("--sha needs a commit, and GITHUB_REPOSITORY (or --repo owner/name)");
-      refs = (await gh.pullsFor({ owner, repo }, sha)).map((number) => ({ owner, repo, number, url: `https://github.com/${owner}/${repo}/pull/${number}` }));
+      refs = (await (optional("VERA_REPO_TOKEN") ? github(optional("VERA_REPO_TOKEN")) : gh).pullsFor({ owner, repo }, sha)).map((number) => ({ owner, repo, number, url: `https://github.com/${owner}/${repo}/pull/${number}` }));
       if (!refs.length) console.log(`No open pull request has ${sha.slice(0, 7)} as its latest commit, so no screenshots.`);
     } else refs = [parsePullUrl(args[1])];
     const url = flag("--preview", "");
