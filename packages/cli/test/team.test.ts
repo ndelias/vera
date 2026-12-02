@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fromVeraYml } from "@vera/rules";
-import { outdated, starterVeraYml, teamPlan, updateWorkflow, workflowFor, type TeamState } from "../src/team.ts";
+import { byCommit, hasIdToken, outdated, PR_BODY, starterVeraYml, teamPlan, updateWorkflow, workflowFor, type TeamState } from "../src/team.ts";
 
 const pin = "ndelias/vera@0123456789abcdef0123456789abcdef01234567 # v0.15.0";
 
@@ -25,6 +25,11 @@ test("an existing Vera workflow keeps the team's edits: only the version and id-
   assert.match(updateWorkflow(old, pin, true)!, /anthropic-api-key:[^\n]*\n          vercel-bypass:/);
   assert.equal(updateWorkflow("jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n", pin, false), null);
   assert.ok(outdated(old));
+  assert.ok(hasIdToken(out));
+  // No top-level permissions: id-token can't be added, and setup says so instead of claiming it.
+  const loose = old.replace("permissions:\n  contents: read\n  pull-requests: write\n", "");
+  assert.ok(!hasIdToken(updateWorkflow(loose, pin, false)!));
+  assert.ok(hasIdToken("permissions: write-all\n"));
   assert.ok(!outdated(workflowFor(pin, false)));
 });
 
@@ -35,7 +40,7 @@ test("the starter .vera.yml is valid and makes the person the lead", () => {
 });
 
 test("the plan says what it will do, and what needs someone else", () => {
-  const s: TeamState = { repo: "acme/web", defaultBranch: "main", admin: true, login: "ana", workflow: "add", old: false, pin, keySet: false, starter: true, vercel: true, bypassSet: false };
+  const s: TeamState = { repo: "acme/web", defaultBranch: "main", admin: true, login: "ana", workflow: "add", old: false, noToken: false, pin, keySet: false, starter: true, vercel: true, bypassSet: false };
   const text = teamPlan(s).join("\n");
   assert.match(text, /1\. Add \.github\/workflows\/vera\.yml, running v0\.15\.0/);
   assert.match(text, /Save the Anthropic key as the repo's secret/);
@@ -46,4 +51,20 @@ test("the plan says what it will do, and what needs someone else", () => {
   assert.match(teamPlan({ ...s, admin: false }).join("\n"), /only a repo admin can add it/);
   assert.match(teamPlan({ ...s, workflow: "update", old: true }).join("\n"), /from before screenshots/);
   assert.match(teamPlan({ ...s, keySet: true }).join("\n"), /already a secret on this repo: kept/);
+  const loose = teamPlan({ ...s, workflow: "update", noToken: true }).join("\n");
+  assert.match(loose, /only the version changes/);
+  assert.match(loose, /comments come from github-actions instead of Vera/);
+  assert.doesNotMatch(loose, /id-token: write change/);
+  assert.doesNotMatch(text, /by its tag/);
+  assert.match(teamPlan({ ...s, pin: "ndelias/vera@v0.15.0" }).join("\n"), /by its tag \(its exact commit couldn't be read\)/);
+});
+
+test("the pull request says how Vera is pinned, truthfully", () => {
+  const s: TeamState = { repo: "acme/web", defaultBranch: "main", admin: true, login: "ana", workflow: "add", old: false, noToken: false, pin, keySet: true, starter: false, vercel: false, bypassSet: true };
+  assert.ok(byCommit(pin));
+  assert.ok(!byCommit("ndelias/vera@v0.15.0"));
+  assert.match(PR_BODY(s), /pinned by commit/);
+  assert.match(PR_BODY({ ...s, pin: "ndelias/vera@v0.15.0" }), /pinned by its release tag/);
+  assert.doesNotMatch(PR_BODY({ ...s, pin: "ndelias/vera@v0.15.0" }), /pinned by commit/);
+  assert.match(PR_BODY({ ...s, workflow: "update", noToken: true }), /id-token: write. wasn't added/);
 });

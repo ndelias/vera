@@ -73,6 +73,15 @@ areas:
 `;
 }
 
+/** The workflow lets the job ask for an OIDC token, which posting as Vera Agents needs. */
+export const hasIdToken = (text: string) => /^\s*id-token:\s*write/m.test(text) || /^permissions:\s*write-all/m.test(text);
+
+/** The release a pin runs, for people: "v0.15.0". */
+const pinLabel = (pin: string) => pin.split(" # ")[1] ?? pin.replace(/^ndelias\/vera@/, "");
+
+/** Pinned to an exact commit, not a tag that can move. */
+export const byCommit = (pin: string) => /@[0-9a-f]{40}\b/.test(pin);
+
 /** An existing workflow from before screenshots: no trigger for finished previews. */
 export const outdated = (text: string) => !/^\s*deployment_status:/m.test(text);
 
@@ -84,6 +93,9 @@ export type TeamState = {
   workflow: "add" | "update" | "current";
   /** The existing workflow predates screenshots (no deployment_status trigger). */
   old: boolean;
+  /** The existing workflow has no top-level permissions block, so id-token: write can't be added
+   * without changing what else the job may do: comments come from github-actions, not Vera. */
+  noToken: boolean;
   pin: string;
   keySet: boolean;
   starter: boolean;
@@ -95,7 +107,9 @@ export type TeamState = {
 export function teamPlan(s: TeamState): string[] {
   return [
     `Set up Vera for ${s.repo}:`,
-    `  1. ${s.workflow === "add" ? "Add" : s.workflow === "update" ? "Update" : "Keep"} ${WORKFLOW_PATH}, running ${s.pin.split(" # ")[1] ?? s.pin}${s.workflow === "update" ? " (only the version and id-token: write change)" : ""}`,
+    `  1. ${s.workflow === "add" ? "Add" : s.workflow === "update" ? "Update" : "Keep"} ${WORKFLOW_PATH}, running ${pinLabel(s.pin)}${byCommit(s.pin) ? "" : " by its tag (its exact commit couldn't be read)"}${s.workflow === "update" ? (s.noToken ? " (only the version changes)" : " (only the version and id-token: write change)") : ""}`,
+    ...(s.noToken ? ["     It has no top-level permissions block, so setup can't add id-token: write without changing what else the job may do.",
+      "     Until the job's permissions include id-token: write, Vera's comments come from github-actions instead of Vera."] : []),
     ...(s.old ? ["     It's from before screenshots (no trigger for finished previews): you can replace it with the current one next"] : []),
     s.keySet ? "  2. ANTHROPIC_API_KEY is already a secret on this repo: kept"
       : s.admin ? "  2. Save the Anthropic key as the repo's secret ANTHROPIC_API_KEY (you choose the key next; it's never shown)"
@@ -155,6 +169,7 @@ export function readState(repoArg: string | undefined, version: string): TeamSta
   const updated = current ? updateWorkflow(current.text, pin, false) : null;
   const workflow = !current || updated === null ? "add" : updated === current.text ? "current" : "update";
   const old = !!current && updated !== null && outdated(current.text);
+  const noToken = updated !== null && !hasIdToken(updated);
   let secrets: string[] = [];
   try {
     secrets = gh(["secret", "list", "--repo", repo, "--json", "name", "--jq", ".[].name"]).split("\n").filter(Boolean);
@@ -170,7 +185,7 @@ export function readState(repoArg: string | undefined, version: string): TeamSta
       // No deployments readable: not a Vercel project as far as Vera can tell.
     }
   }
-  return { repo, defaultBranch: def, admin, login, workflow, old, pin, keySet: secrets.includes("ANTHROPIC_API_KEY"), starter: !owners, vercel, bypassSet: secrets.includes("VERCEL_AUTOMATION_BYPASS_SECRET") };
+  return { repo, defaultBranch: def, admin, login, workflow, old, noToken, pin, keySet: secrets.includes("ANTHROPIC_API_KEY"), starter: !owners, vercel, bypassSet: secrets.includes("VERCEL_AUTOMATION_BYPASS_SECRET") };
 }
 
 /** Saves a secret on the repo: the value goes to gh on stdin, never on a command line or to a file. */
@@ -189,16 +204,26 @@ export function pushFiles(s: TeamState, files: { path: string; text: string }[])
       branch = `${BRANCH}-${n}`;
     }
   }
-  for (const f of files) {
-    const existing = fileOn(s.repo, f.path, branch);
-    gh(["api", "-X", "PUT", `repos/${s.repo}/contents/${f.path}`, "-f", `message=Vera: ${existing ? "update" : "add"} ${f.path}`, "-f", `content=${Buffer.from(f.text).toString("base64")}`, "-f", `branch=${branch}`, ...(existing ? ["-f", `sha=${existing.sha}`] : [])]);
+  try {
+    for (const f of files) {
+      const existing = fileOn(s.repo, f.path, branch);
+      gh(["api", "-X", "PUT", `repos/${s.repo}/contents/${f.path}`, "-f", `message=Vera: ${existing ? "update" : "add"} ${f.path}`, "-f", `content=${Buffer.from(f.text).toString("base64")}`, "-f", `branch=${branch}`, ...(existing ? ["-f", `sha=${existing.sha}`] : [])]);
+    }
+  } catch (e) {
+    // Don't leave a half-made branch on the team's repo.
+    try {
+      gh(["api", "-X", "DELETE", `repos/${s.repo}/git/refs/heads/${branch}`]);
+    } catch {
+      throw new Error(`${(e as Error).message} (the ${branch} branch it made is still there: delete it before trying again)`);
+    }
+    throw e;
   }
   return branch;
 }
 
 export const PR_BODY = (s: TeamState) => `Adds [Vera](https://github.com/ndelias/vera): on each pull request it posts the few spots that need a person as threads on their lines, a walkthrough of every change, design threads with before-and-after screenshots, and a sign-off check. It runs in this repo's workflow on the repo's own Anthropic key, never runs the code, and never blocks a merge.
 
-- \`${WORKFLOW_PATH}\`: ${s.workflow === "update" ? "moved to" : "runs"} ${s.pin.split(" # ")[1] ?? s.pin}, pinned by commit.${s.starter ? `\n- \`.vera.yml\`: @${s.login} leads; add the team's people and areas as it grows.` : ""}
+- \`${WORKFLOW_PATH}\`: ${s.workflow === "update" ? "moved to" : "runs"} ${pinLabel(s.pin)}, ${byCommit(s.pin) ? "pinned by commit" : "pinned by its release tag (setup couldn't read the tag's commit; pin the commit for a fixed version)"}.${s.noToken ? "\n  It has no top-level `permissions:` block, so `id-token: write` wasn't added: until the job's permissions include it, Vera's comments come from github-actions instead of Vera." : ""}${s.starter ? `\n- \`.vera.yml\`: @${s.login} leads; add the team's people and areas as it grows.` : ""}
 
 **After merging:** install [Vera Agents](${APP_INSTALL}) on this repo, so Vera's comments come from Vera.
 

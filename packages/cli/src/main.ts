@@ -433,6 +433,7 @@ if (command === "setup" && args.includes("--team")) {
     const replace = s.old && !yes && (await ask("\nReplace your Vera workflow with the current one, so design calls get screenshots after each deploy? Changes you made to it would be replaced. [y/N] "));
     if (s.old && !replace) console.log(`Keeping your workflow's other lines. For screenshots, compare it with SETUP.md later: https://github.com/ndelias/vera/blob/main/SETUP.md`);
     const workflow = (!replace && current && updateWorkflow(current.text, s.pin, bypass)) || workflowFor(s.pin, bypass);
+    if (replace) s.noToken = false; // the current workflow has id-token: write
     const files = [
       ...(s.workflow === "current" && !bypass ? [] : [{ path: WORKFLOW_PATH, text: workflow }]),
       ...(s.starter ? [{ path: ".vera.yml", text: starterVeraYml(s.login) }] : []),
@@ -443,6 +444,7 @@ if (command === "setup" && args.includes("--team")) {
       console.log(`\nOpened ${url}\nVera reviews it in about a minute. Merge it when you're ready.`);
     } else console.log("\nThe workflow is already current: nothing to open.");
     console.log(`\nLast, one click: install Vera Agents on ${s.repo}, so comments come from Vera:\n  ${APP_INSTALL}`);
+    if (s.noToken) console.log("  It only takes effect once the job's permissions include id-token: write (see SETUP.md, step 2).");
     process.exit(0);
   } catch (e) {
     console.error(`vera: ${(e as Error).message}`);
