@@ -67,7 +67,7 @@ export function client(token: string | undefined, onCall: OnCall = () => {}) {
       const why = res.status === 404 ? (token ? " It doesn't exist, or this GitHub login can't see it." : ` It doesn't exist, or it's private: for private repos, ${login}.`)
         : res.status === 401 ? " GitHub didn't accept the token: it may have expired."
         : (res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0" ? (token ? " This login's hourly GitHub limit is used up; try again later." : ` GitHub's limit of 60 requests an hour without a login is used up: ${login}.`)
-        : res.status === 403 || res.status === 429 ? (token ? "" : ` GitHub's rate limit may be used up: ${login}.`)
+        : res.status === 403 || res.status === 429 ? (token ? " This GitHub login may not have access to it." : ` GitHub's rate limit may be used up: ${login}.`)
         : "";
       const error = `GitHub ${res.status} for ${path}.${why}`;
       onCall({ tool, input: path, ok: false, latencyMs: Date.now() - t0, summary: "failed", error });
