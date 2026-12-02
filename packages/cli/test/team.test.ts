@@ -73,6 +73,9 @@ test("the pull request says how Vera is pinned, truthfully", () => {
   assert.ok(byCommit(pin));
   assert.ok(!byCommit("ndelias/vera@v0.15.0"));
   assert.match(PR_BODY(s), /pinned by commit/);
+  assert.match(PR_BODY(s), /`id-token: write` lets the job ask GitHub for a short-lived token/);
+  assert.match(PR_BODY(s), /the code and the Anthropic key stay in the run/);
+  assert.doesNotMatch(PR_BODY({ ...s, noToken: true }), /lets the job ask GitHub/);
   assert.match(PR_BODY({ ...s, pin: "ndelias/vera@v0.15.0" }), /pinned by its release tag/);
   assert.doesNotMatch(PR_BODY({ ...s, pin: "ndelias/vera@v0.15.0" }), /pinned by commit/);
   assert.match(PR_BODY({ ...s, workflow: "update", noToken: true }), /id-token: write. wasn't added/);
