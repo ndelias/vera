@@ -399,7 +399,7 @@ if (command === "setup" && args.includes("--team")) {
     // The key first, so the pull request's own review can run.
     if (!s.keySet) {
       if (!s.admin) {
-        console.log(`\nOnly a repo admin can add the key. Send them this, to run with their own key:\n  gh secret set ANTHROPIC_API_KEY --repo ${s.repo}`);
+        console.log(`\nOnly a repo admin can see or add the key. If the repo doesn't have it yet, send them this, to run with their own key:\n  gh secret set ANTHROPIC_API_KEY --repo ${s.repo}`);
       } else {
         let key = "";
         const shell = optional("ANTHROPIC_API_KEY");

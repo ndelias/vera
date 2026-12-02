@@ -30,6 +30,15 @@ test("an existing Vera workflow keeps the team's edits: only the version and id-
   const loose = old.replace("permissions:\n  contents: read\n  pull-requests: write\n", "");
   assert.ok(!hasIdToken(updateWorkflow(loose, pin, false)!));
   assert.ok(hasIdToken("permissions: write-all\n"));
+});
+
+test("lines it adds to a team's workflow follow that file's indentation", () => {
+  const four = "on:\n    pull_request:\npermissions:\n    contents: read\njobs:\n    review:\n        runs-on: ubuntu-latest\n        steps:\n            -   uses: ndelias/vera@v0.9.1\n                with:\n                    anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}\n";
+  const out = updateWorkflow(four, pin, true)!;
+  assert.match(out, /^permissions:\n    id-token: write\n    contents: read\n/m);
+  assert.match(out, /\n                    anthropic-api-key: [^\n]*\n                    vercel-bypass: \$\{\{ secrets\.VERCEL_AUTOMATION_BYPASS_SECRET \}\}\n/);
+  // A permissions block with a trailing space still gets id-token, at its own indentation.
+  assert.match(updateWorkflow(four.replace("permissions:\n", "permissions: \n"), pin, false)!, /permissions:\n    id-token: write\n/);
   assert.ok(!outdated(workflowFor(pin, false)));
 });
 
@@ -48,7 +57,7 @@ test("the plan says what it will do, and what needs someone else", () => {
   assert.match(text, /4\. Vercel locks previews/);
   assert.match(text, /Nothing goes straight to main/);
   assert.match(text, /installations\/new/);
-  assert.match(teamPlan({ ...s, admin: false }).join("\n"), /only a repo admin can add it/);
+  assert.match(teamPlan({ ...s, admin: false }).join("\n"), /only a repo admin can see or add it: if it isn't there yet/);
   assert.match(teamPlan({ ...s, workflow: "update", old: true }).join("\n"), /from before screenshots/);
   assert.match(teamPlan({ ...s, keySet: true }).join("\n"), /already a secret on this repo: kept/);
   const loose = teamPlan({ ...s, workflow: "update", noToken: true }).join("\n");

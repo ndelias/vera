@@ -55,8 +55,9 @@ ${vercel ? "          vercel-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET
 export function updateWorkflow(text: string, pin: string, vercel: boolean): string | null {
   if (!/uses:\s*ndelias\/vera@/.test(text)) return null;
   let out = text.replace(/uses:\s*ndelias\/vera@[^\n]*/, `uses: ${pin}`);
-  if (!/^\s*id-token:\s*write/m.test(out)) out = out.replace(/^permissions:\n/m, "permissions:\n  id-token: write\n");
-  if (vercel && !/vercel-bypass:/.test(out)) out = out.replace(/(anthropic-api-key:[^\n]*\n)/, "$1          vercel-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}\n");
+  // Added lines take the indentation of the lines around them, so a file indented its own way stays valid.
+  if (!hasIdToken(out)) out = out.replace(/^permissions:[ \t]*\n([ \t]+)(?=\S)/m, (_m, indent: string) => `permissions:\n${indent}id-token: write\n${indent}`);
+  if (vercel && !/vercel-bypass:/.test(out)) out = out.replace(/^([ \t]*)(anthropic-api-key:[^\n]*\n)/m, (_m, indent: string, line: string) => `${indent}${line}${indent}vercel-bypass: \${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}\n`);
   return out;
 }
 
@@ -113,7 +114,7 @@ export function teamPlan(s: TeamState): string[] {
     ...(s.old ? ["     It's from before screenshots (no trigger for finished previews): you can replace it with the current one next"] : []),
     s.keySet ? "  2. ANTHROPIC_API_KEY is already a secret on this repo: kept"
       : s.admin ? "  2. Save the Anthropic key as the repo's secret ANTHROPIC_API_KEY (you choose the key next; it's never shown)"
-      : "  2. The repo needs ANTHROPIC_API_KEY as a secret, and only a repo admin can add it: you'll get the line to send them",
+      : "  2. The repo needs ANTHROPIC_API_KEY as a secret, and only a repo admin can see or add it: if it isn't there yet, you'll get the line to send them",
     ...(s.starter ? [`  3. Add a starter .vera.yml with you (@${s.login}) as lead: there's no .vera.yml or CODEOWNERS yet`] : []),
     ...(s.vercel && !s.bypassSet ? [`  ${s.starter ? 4 : 3}. Vercel locks previews: optionally save its bypass key so design calls get screenshots`] : []),
     `  Then open a pull request from a ${BRANCH} branch, for you to merge. Nothing goes straight to ${s.defaultBranch}.`,
@@ -133,13 +134,18 @@ export function gh(args: string[], input?: string): string {
 }
 const ghJson = <T>(args: string[]): T => JSON.parse(gh(args)) as T;
 
-/** A file on a branch, or null when it isn't there. */
+/** gh's error for something that isn't there. */
+export const notFound = (e: unknown) => /HTTP 404|Not Found/i.test((e as Error).message);
+
+/** A file on a branch, or null when GitHub says it isn't there. Any other error is thrown: a
+ * failed read mustn't look like a missing file. */
 export function fileOn(repo: string, path: string, ref: string): { text: string; sha: string } | null {
   try {
     const f = ghJson<{ content: string; sha: string }>(["api", `repos/${repo}/contents/${path}?ref=${encodeURIComponent(ref)}`]);
     return { text: Buffer.from(f.content, "base64").toString("utf8"), sha: f.sha };
-  } catch {
-    return null;
+  } catch (e) {
+    if (notFound(e)) return null;
+    throw new Error(`couldn't read ${path} on ${repo}: ${(e as Error).message}. Nothing changed; try again in a minute.`);
   }
 }
 
@@ -170,21 +176,19 @@ export function readState(repoArg: string | undefined, version: string): TeamSta
   const workflow = !current || updated === null ? "add" : updated === current.text ? "current" : "update";
   const old = !!current && updated !== null && outdated(current.text);
   const noToken = updated !== null && !hasIdToken(updated);
+  // Only admins can see the repo's secrets. For an admin a failed listing is an error, not "no key":
+  // otherwise setup would ask for a key and replace the team's.
   let secrets: string[] = [];
-  try {
-    secrets = gh(["secret", "list", "--repo", repo, "--json", "name", "--jq", ".[].name"]).split("\n").filter(Boolean);
-  } catch {
-    // Listing secrets needs admin; without it, they're unknown.
+  if (admin) {
+    try {
+      secrets = gh(["secret", "list", "--repo", repo, "--json", "name", "--jq", ".[].name"]).split("\n").filter(Boolean);
+    } catch (e) {
+      throw new Error(`couldn't list the secrets on ${repo}: ${(e as Error).message}. Nothing changed; try again in a minute.`);
+    }
   }
   const owners = [".vera.yml", "CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS"].some((p) => fileOn(repo, p, def));
   let vercel = !!fileOn(repo, "vercel.json", def);
-  if (!vercel) {
-    try {
-      vercel = ghJson<{ creator: { login: string } | null }[]>(["api", `repos/${repo}/deployments?per_page=10`]).some((d) => d.creator?.login === "vercel[bot]");
-    } catch {
-      // No deployments readable: not a Vercel project as far as Vera can tell.
-    }
-  }
+  if (!vercel) vercel = ghJson<{ creator: { login: string } | null }[]>(["api", `repos/${repo}/deployments?per_page=10`]).some((d) => d.creator?.login === "vercel[bot]");
   return { repo, defaultBranch: def, admin, login, workflow, old, noToken, pin, keySet: secrets.includes("ANTHROPIC_API_KEY"), starter: !owners, vercel, bypassSet: secrets.includes("VERCEL_AUTOMATION_BYPASS_SECRET") };
 }
 
