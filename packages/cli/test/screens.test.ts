@@ -182,5 +182,8 @@ test("with design changes, the section titles each change, and each thread gets 
   assert.match(one, /1-pricing-desktop-before[\s\S]*1-pricing-desktop-after/);
   assert.doesNotMatch(one, /2-pricing|New heading/);
   assert.deepEqual(threadShots(shots.filter((s) => s.change === 2), url, "abcdef1", true, ["desktop"], true), ["_No screenshots of the preview of `abcdef1`: it needs a login._"]);
+  // A "before" outlined without its "after" doesn't count as the change outlined.
+  const lonely: Shot[] = [{ page: "/", size: "desktop", side: "after", png, change: 0 }, { page: "/", size: "desktop", side: "before", png, focused: true, change: 0 }];
+  assert.doesNotMatch(threadShots(lonely, url, "abcdef1", true, ["desktop"], true).join("\n"), /outlined in red/);
   assert.match(threadShots(shots.filter((s) => s.change === 1), url, "abcdef1", true, ["desktop"], true).join("\n"), /couldn't find the change's text/);
 });

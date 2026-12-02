@@ -38,8 +38,9 @@ export type Shot = { page: string; size: Size; side: "before" | "after"; png?: B
  * view (so images near it load), and says where it is on the page. */
 export function locate(texts: string[]): string {
   return `(() => {
-  const want = ${JSON.stringify(texts).replace(/</g, "\\u003c")};
-  const norm = (s) => s.replace(/\\s+/g, " ").trim();
+  const want = ${JSON.stringify(texts).replace(/</g, "\\u003c")}.map((s) => s.normalize("NFC"));
+  // The same letters however they're encoded ("é" as one character or two).
+  const norm = (s) => s.normalize("NFC").replace(/\\s+/g, " ").trim();
   const esc = (s) => s.replace(/[.*+?^\${}()|[\\]\\\\]/g, "\\\\$&");
   const shown = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && Number(cs.opacity) > 0; };
   const nodes = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) nodes.push(n);
@@ -202,7 +203,7 @@ export function screensSection(shots: Shot[], url: (name: string) => string, sha
   // Nothing taken for one reason (a locked preview, say): that reason, once.
   const reasons = [...new Set(shots.map((s) => s.note))];
   if (!shots.some((s) => s.png) && reasons.length === 1 && reasons[0]) return ["###### SCREENSHOTS", "", `> No screenshots of this pull request's preview: ${reasons[0]}.`, ""];
-  const outlined = shots.some((s) => s.focused) ? " The change is outlined in red." : "";
+  const outlined = shots.some((s) => s.focused && s.side === "after") ? " The change is outlined in red." : "";
   const lines = ["###### SCREENSHOTS", "", `Before (the live site) and after (this pull request's preview of \`${sha.slice(0, 7)}\`), for the design call.${outlined}${live ? "" : " No live site was found, so there's no before."}`, ""];
   lines.push(...tables(shots, url, sizes, looked, captions, true));
   if (!sizes.includes("phone")) lines.push("<sub>Comment `/vera phone` for phone screenshots too.</sub>");
@@ -215,7 +216,7 @@ export function threadShots(shots: Shot[], url: (name: string) => string, sha: s
     const why = shots.find((s) => s.note)?.note;
     return [`_No screenshots of the preview of \`${sha.slice(0, 7)}\`${why ? `: ${why}` : ""}._`];
   }
-  const outlined = shots.some((s) => s.focused) ? " The change is outlined in red." : "";
+  const outlined = shots.some((s) => s.focused && s.side === "after") ? " The change is outlined in red." : "";
   return [`Before (the live site) and after (the preview of \`${sha.slice(0, 7)}\`).${outlined}${live ? "" : " No live site was found, so there's no before."}`, "", ...tables(shots, url, sizes, looked, [], false)].filter((l, i, a) => !(l === "" && i === a.length - 1));
 }
 
@@ -291,8 +292,11 @@ export async function designScreens(run: Run): Promise<Taken | null> {
       const after: Shot = locked ? { page, size, side: "after", note: locked.note!, ...tag }
         : { ...(await shoot(c.browser, run.preview.url, page, size, "after", run.bypass, unit.find.map((m) => m.now))), ...tag };
       shots.push(after);
-      // No "before" when there's nothing to compare it with.
-      if (after.png && run.live) shots.push({ ...(await shoot(c.browser, run.live.url, page, size, "before", run.bypass, [...unit.find.map((m) => m.was), ...unit.find.map((m) => m.now)])), ...tag });
+      // No "before" when there's nothing to compare it with. It's taken around the change only when
+      // the "after" is, so the two show the same part of the page: text found only on the live site
+      // may be something else that reads the same.
+      const near = after.focused ? [...unit.find.map((m) => m.was), ...unit.find.map((m) => m.now)] : [];
+      if (after.png && run.live) shots.push({ ...(await shoot(c.browser, run.live.url, page, size, "before", run.bypass, near)), ...tag });
     }
   } finally {
     await c.browser.close().catch(() => {});
