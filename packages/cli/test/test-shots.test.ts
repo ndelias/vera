@@ -53,7 +53,17 @@ test("the section shows one pair per page, folds the other versions, and at most
 });
 
 test("file names can't break out of the comment's markup", () => {
-  const text = testShotsSection(testShots(pull([file('tests/screens/x"><script>|`y`.png')])), "main").join("\n");
+  const text = testShotsSection(testShots(pull([file('tests/screens/x"><script>|`y`.png'), file("tests/screens/[go](https://evil.example)\n| row.png")])), "main").join("\n");
   assert.ok(!text.includes("<script>"));
   assert.ok(!text.includes('x">'));
+  assert.ok(!text.includes("[go](https"));
+  assert.ok(!/\n\| row/.test(text));
+});
+
+test("names in HTML stay as they are; names in Markdown are escaped", () => {
+  const files = ["1440-light", "1440-dark"].map((v) => file(`tests/screens/home(2)-${v}.png`));
+  const text = testShotsSection(testShots(pull(files)), "main").join("\n");
+  assert.match(text, /\*\*home\\\(2\\\)\*\*/);
+  assert.match(text, /<summary>1 more of home\(2\)<\/summary>/);
+  assert.match(text, /alt="home\(2\) 1440 light before"/);
 });

@@ -184,6 +184,13 @@ export function client(token: string | undefined, onCall: OnCall = () => {}) {
 
     comments,
 
+    /** Where the pull request's branch left its base: the commit GitHub's "Files changed" compares
+     * with. Null when GitHub can't say (the base sha is used instead). */
+    async mergeBase(ref: PullRef, base: string, head: string): Promise<string | null> {
+      const c = await get<{ merge_base_commit?: { sha?: string } }>("github.compare", `/repos/${ref.owner}/${ref.repo}/compare/${base}...${head}?per_page=1`, () => "compared", true).catch(() => null);
+      return c?.merge_base_commit?.sha ?? null;
+    },
+
     /** Submitted reviews, oldest first. */
     async reviews(ref: PullRef): Promise<PullReview[]> {
       const raw = await all<{ id: number; user: { login: string } | null; state: string; body: string | null; author_association: string; submitted_at?: string }>("github.reviews", `/repos/${ref.owner}/${ref.repo}/pulls/${ref.number}/reviews`);

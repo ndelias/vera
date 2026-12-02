@@ -55,9 +55,12 @@ export function testShots(pull: Pick<Pull, "ref" | "files" | "headSha" | "baseSh
   }));
 }
 
-/** Text from file names, safe in a table cell and inside an HTML attribute. */
-const safe = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;").replace(/\|/g, "\\|").replace(/`/g, "'");
-const img = (url: string | null, alt: string, missing: string) => (url ? `<a href="${url}"><img src="${url}" width="400" alt="${safe(alt)}"></a>` : `_${missing}_`);
+/** Text from file names, safe in a table cell, inside an HTML attribute, and as Markdown: no tags, no
+ * links or emphasis, one line. */
+/** Inside HTML (an alt text, a summary), where Markdown isn't read: escapes only, one line. */
+const html = (s: string) => s.replace(/[\r\n\t]+/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\|/g, "&#124;");
+const safe = (s: string) => html(s).replace(/`/g, "'").replace(/([\\[\]()*_~!#])/g, "\\$1").replace(/&#124;/g, "\\|");
+const img = (url: string | null, alt: string, missing: string) => (url ? `<a href="${url}"><img src="${url}" width="400" alt="${html(alt)}"></a>` : `_${missing}_`);
 const pair = (s: TestShot, label: string) => [
   ...(label ? [label, ""] : []),
   "| Before | After |",
@@ -76,7 +79,7 @@ export function testShotsSection(shots: TestShot[], baseRef: string): string[] {
     const title = `**${safe(first.page)}**${first.variant ? ` · ${safe(first.variant)}` : ""}`;
     return [
       ...pair(first, title),
-      ...(rest.length ? [`<details><summary>${rest.length} more of ${safe(first.page)}</summary>`, "", ...rest.flatMap((s) => pair(s, `_${safe(s.variant || s.path.split("/").pop()!)}_`)), "</details>", ""] : []),
+      ...(rest.length ? [`<details><summary>${rest.length} more of ${html(first.page)}</summary>`, "", ...rest.flatMap((s) => pair(s, `_${safe(s.variant || s.path.split("/").pop()!)}_`)), "</details>", ""] : []),
     ];
   };
   const pages = groups.length;
@@ -88,7 +91,7 @@ export function testShotsSection(shots: TestShot[], baseRef: string): string[] {
     ...groups.slice(0, OPEN_PAGES).flatMap(block),
   ];
   const more = groups.slice(OPEN_PAGES);
-  if (more.length) lines.push(`<details><summary>${more.length} more ${more.length === 1 ? "page" : "pages"}: ${more.map((g) => safe(g[0]!.page)).join(", ")}</summary>`, "", ...more.flatMap(block), "</details>", "");
+  if (more.length) lines.push(`<details><summary>${more.length} more ${more.length === 1 ? "page" : "pages"}: ${more.map((g) => html(g[0]!.page)).join(", ")}</summary>`, "", ...more.flatMap(block), "</details>", "");
   if (shots.length > MAX_FILES) lines.push(`> ${shots.length - MAX_FILES} more screenshots changed: see the pull request's files.`, "");
   return lines;
 }

@@ -8,7 +8,7 @@ import { createTrace, record, totals, type AgentName, type Trace } from "@vera/c
 import { mapperRequest, parseMapper, type Change, type Directory, type MapperOutput } from "@vera/agents/mapper";
 import { parseVisibility, visibilityRequest, type Visibility } from "@vera/agents/visibility";
 import { pagesRequest, parsePages, type Earlier, type Pages } from "@vera/agents/pages";
-import { testShots, type TestShot } from "./test-shots.ts";
+import { isTestShot, testShots, type TestShot } from "./test-shots.ts";
 import { briefRequest, parseBrief, type Brief } from "@vera/agents/briefer";
 import { examRequest, parseJson, type Exam, type Question } from "@vera/agents/examiner";
 import { fileHunks, parseAbout, parseTriage, triageRequest, type FileHunk, type Skip } from "@vera/agents/triage";
@@ -126,7 +126,11 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
         return { pages: [] as string[], from: [] as string[] };
       }
     })();
-    const shots = testShots(pull, shotFolders);
+    // Before is where the branch left its base, as in GitHub's "Files changed": a screenshot someone
+    // else updated on the base since then isn't this pull request's change.
+    const changedShots = pull.files.some((f) => isTestShot(f.path, shotFolders) || (!!f.previous && isTestShot(f.previous, shotFolders)));
+    const mergeBase = changedShots && pull.baseSha ? await gh.mergeBase(ref, pull.baseSha, pull.headSha) : null;
+    const shots = testShots(mergeBase ? { ...pull, baseSha: mergeBase } : pull, shotFolders);
     const anthropic = new Anthropic({ apiKey: opts.apiKey });
     async function call<T>(agent: AgentName, task: string, params: Anthropic.MessageCreateParamsNonStreaming, parse: (m: Anthropic.Message) => T | null): Promise<T | null> {
       const start = Date.now();
