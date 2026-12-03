@@ -101,15 +101,24 @@ export function pending(spots: Spot[], comments: LineComment[]): { react: { id: 
 /** Threads Vera started before, on lines the new spot still covers, are reused, so a push
  * doesn't lose the conversation. Returns each spot's thread id, or null when it needs one. */
 export function reuse(spots: Spot[], comments: LineComment[]): (number | null)[] {
+  // Every thread a spot could take, best first: one on the spot's own lines before one a few lines
+  // off, and the nearer to where Vera puts a spot's thread (its last line) the better. So a spot
+  // never takes the thread of the spot next to it (vera#87, where it did and left that one without).
   const placed = roots(comments, MARK).filter((c) => c.line !== null);
-  const taken = new Set<number>();
-  return spots.map((s) => {
+  const pairs = spots.flatMap((s, i) => {
     const at = span(s.lines);
-    const hit = at && placed.find((r) => !taken.has(r.id) && r.path === s.file && r.line! >= at[0] - NEAR && r.line! <= at[1] + NEAR);
-    if (!hit) return null;
-    taken.add(hit.id);
-    return hit.id;
-  });
+    if (!at) return [];
+    return placed.filter((r) => r.path === s.file && r.line! >= at[0] - NEAR && r.line! <= at[1] + NEAR)
+      .map((r) => ({ i, id: r.id, off: r.line! < at[0] || r.line! > at[1] ? 1 : 0, gap: Math.abs(r.line! - at[1]) }));
+  }).sort((a, b) => a.off - b.off || a.gap - b.gap || a.i - b.i);
+  const ids: (number | null)[] = spots.map(() => null);
+  const taken = new Set<number>();
+  for (const p of pairs) {
+    if (ids[p.i] !== null || taken.has(p.id)) continue;
+    ids[p.i] = p.id;
+    taken.add(p.id);
+  }
+  return ids;
 }
 
 /** The threads to start for spots without one. */

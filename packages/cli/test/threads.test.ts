@@ -35,6 +35,20 @@ test("a push keeps Vera's threads on spots that are still there, and starts the 
   assert.deepEqual(newThreads(spots, hunks, ids).map((t) => [t.spot, t.line]), [[1, 62]]);
 });
 
+test("a spot keeps its own thread, even when the spot before it is a few lines away", () => {
+  // Its own ids, so the other tests' reply times stay as they are.
+  const root = (id: number, line: number): LineComment => ({ id, who: "github-actions[bot]", body: "<!-- vera-spot -->", path: "a.ts", line, replyTo: null, trusted: true, at: "2026-11-25T10:00:00Z", url: `r${id}` });
+  // vera#87: a spot at 79-103 took the thread at 76, which belonged to the spot at 57-76.
+  const at76 = root(9076, 76);
+  assert.deepEqual(reuse([spot("79-103", ["@ana"]), spot("57-76", ["@ana"])], [at76]), [null, at76.id]);
+  // Overlapping spots: each takes the thread at its own last line.
+  const at25 = root(9025, 25), at30 = root(9030, 30);
+  assert.deepEqual(reuse([spot("10-30", ["@ana"]), spot("20-25", ["@ana"])], [at25, at30]), [at30.id, at25.id]);
+  // A thread a few lines off is still reused when no spot sits on it.
+  const at9 = root(9009, 9);
+  assert.deepEqual(reuse([spot("10-12", ["@ana"])], [at9]), [at9.id]);
+});
+
 test("replies read as ✓, a change, a question, or nothing", () => {
   for (const b of ["✓", "✅ checked", "LGTM", "Verified, thanks", "looks good", "👍", "ok", "OK!", "checked", "done"]) assert.equal(verdict(b), "verified", b);
   assert.equal(verdict("```suggestion\nif (total < 0) total = 0\n```"), "change");
