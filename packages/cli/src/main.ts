@@ -17,7 +17,8 @@
 // Each command lives in commands/ and returns its exit code; this file reads the command line,
 // hands over, and says plainly what a command didn't expect.
 
-import { ACTION_HELP, currentPull, explain as plainly, HELP, version } from "./solo.ts";
+import { ACTION_HELP, explain as plainly, HELP, version } from "./solo.ts";
+import { currentPull } from "./terminal.ts";
 import { args } from "./cli.ts";
 import { runReview } from "./commands/review.ts";
 import { runScreens } from "./commands/screens.ts";

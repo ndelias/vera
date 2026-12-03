@@ -1,7 +1,8 @@
 // `vera screens` (screens.ts takes them): screenshots for a pull request's design call, once its
 // preview is ready. The review takes them too when the preview finished first.
 
-import { MARKER, withSection } from "../markdown.ts";
+import { MARKER } from "../markdown.ts";
+import { withSection } from "../comments.ts";
 import { readBrief } from "../people.ts";
 import { sealFor, type Seal } from "../sealed.ts";
 import { ConfigError, screensConfig, type Screens } from "@vera/rules";

@@ -1,23 +1,15 @@
 // `npx vera-agents setup --team`: Vera on a team's repo in one command (../team.ts).
 
-import { askHidden, ghInstalled, ghToken, version } from "../solo.ts";
-import { APP_INSTALL, gh as runGh, PR_BODY, pushFiles, readState, setSecret, starterVeraYml, teamPlan, updateWorkflow, WORKFLOW_PATH, workflowFor, fileOn } from "../team.ts";
+import { version } from "../solo.ts";
+import { askHidden, confirm as ask, gh as runGh, ghInstalled, ghToken, keyLooksRight, yes as yesFlag } from "../terminal.ts";
+import { APP_INSTALL, PR_BODY, pushFiles, readState, setSecret, starterVeraYml, teamPlan, updateWorkflow, WORKFLOW_PATH, workflowFor, fileOn } from "../team.ts";
 import { findKey, type KeySource } from "../key.ts";
-import { createInterface } from "node:readline/promises";
-import { args, flag } from "../cli.ts";
+import { flag } from "../cli.ts";
 
 export async function runTeamSetup(): Promise<number> {
   // Vera on a team's repo in one command (team.ts): says what it will do, asks, then saves the key
   // as a secret, opens a pull request with the workflow, and points to the Vera Agents install.
-  const yes = args.includes("--yes") || args.includes("-y");
-  const ask = async (q: string) => {
-    if (yes) return true;
-    if (!process.stdin.isTTY) return false;
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    const a = await rl.question(q);
-    rl.close();
-    return /^y(es)?$/i.test(a.trim());
-  };
+  const yes = yesFlag();
   if (!ghInstalled() || !ghToken()) {
     console.error("vera: setup --team uses gh, logged in to GitHub: install it (https://cli.github.com), run gh auth login, then try again. Or follow the 5-minute guide: https://github.com/ndelias/vera/blob/main/SETUP.md");
     return 2;
@@ -47,7 +39,7 @@ export async function runTeamSetup(): Promise<number> {
         console.log(`\nNo key, so nothing changed. Add one yourself, then run this again:\n  gh secret set ANTHROPIC_API_KEY --repo ${s.repo}`);
         return yes ? 2 : 0;
       }
-      if (!/^sk-ant-/.test(key) && !(await ask("That doesn't look like an Anthropic key (they start with sk-ant-). Save it anyway? [y/N] "))) {
+      if (!(await keyLooksRight(key))) {
         console.log("Nothing changed.");
         return 0;
       }

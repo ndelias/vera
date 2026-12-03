@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { around, bypassCookies, fileName, locate, noteFor, screensSection, sizesFor, threadShots, type Shot } from "../src/screens.ts";
 import { createServer } from "node:http";
-import { section, sectionOf, withSection } from "../src/markdown.ts";
+import { section, sectionOf, withSection } from "../src/comments.ts";
 import { ConfigError, screensConfig } from "@vera/rules";
 import { isPagePath, numbered, parsePages } from "@vera/agents/pages";
 import type Anthropic from "@anthropic-ai/sdk";

@@ -19,10 +19,10 @@ import type { LineComment } from "@vera/tools/github";
 import { labels, type Brief, type Spot } from "./people.ts";
 import { fromSlack, verdict } from "./threads.ts";
 import type { Sent } from "./slack.ts";
+import { handle, isBot, replies } from "./comments.ts";
+import { lineLabel, mdText } from "./text.ts";
 
-const handle = (who: string) => who.replace(/^@/, "").toLowerCase();
 const at = (who: string) => `@${handle(who)}`;
-const isBot = (who: string) => who.endsWith("[bot]");
 const firstLine = (body: string) => body.trim().split("\n")[0]!.trim();
 
 /** The marker on Vera's reply to a move, naming the comment it answers. */
@@ -93,7 +93,7 @@ export function moves(spots: Spot[], comments: LineComment[], ctx: Context): { s
   const out = spots.map((s, i): Spot => {
     if (!s.thread || s.cleared) return s;
     const mine = new Set(s.who.map(handle));
-    const thread = comments.filter((c) => c.replyTo === s.thread).sort((a, b) => a.at.localeCompare(b.at));
+    const thread = replies(comments, s.thread);
     let held = false;
     for (const c of thread) {
       if (isBot(c.who) || verdict(c.body) !== "skip") continue;
@@ -164,13 +164,13 @@ export function moves(spots: Spot[], comments: LineComment[], ctx: Context): { s
 /** One line for each move, for the top of Vera's comment: who, which way, where, and why. */
 export function movedLine(spots: Spot[]): string | null {
   const line = (s: Spot) => {
-    const where = `\`${s.label}\` ${s.lines.startsWith("L") ? s.lines : `L${s.lines}`}`;
+    const where = `\`${s.label}\` ${lineLabel(s.lines)}`;
     if (s.cleared) return `${s.cleared.by} cleared ${where}${s.cleared.over ? " over Vera's note" : ""} (${s.cleared.reason})`;
     if (s.added) return `${s.added.by} added ${where} (${s.added.reason})`;
     return null;
   };
   const all = spots.map(line).filter((x): x is string => !!x);
-  return all.length ? `**Moved by reviewers** · ${all.join(" · ").replace(/</g, "&lt;")}` : null;
+  return all.length ? `**Moved by reviewers** · ${mdText(all.join(" · "))}` : null;
 }
 
 /** A stored brief with the moves applied, and what Vera still owes. Used by both runs: the

@@ -7,8 +7,7 @@ import type { DesignState } from "./design.ts";
 import type { Spot } from "./people.ts";
 import type { SpotStatus } from "./threads.ts";
 import { describe, type Understanding } from "./understanding.ts";
-
-const handle = (who: string) => who.replace(/^@/, "").toLowerCase();
+import { handle } from "./comments.ts";
 
 /** A role of theirs: signed off (by whom, the result of the understanding check), or waiting. */
 export function roleState(r: Signoff["roles"][number] | undefined, who: string, u?: Understanding): { done: boolean; text: string } {

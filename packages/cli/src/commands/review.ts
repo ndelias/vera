@@ -5,7 +5,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { secret, toJsonl, totals } from "@vera/core";
 import { review, type Review } from "../review.ts";
-import { briefOf, fileLink, MARKER, sectionOf, toMarkdown, withSection, type Threads } from "../markdown.ts";
+import { briefOf, fileLink, MARKER, toMarkdown, type Threads } from "../markdown.ts";
+import { sectionOf, withSection } from "../comments.ts";
+import { lineLabel, sentence, startLine } from "../text.ts";
 import { live } from "../moves.ts";
 import { headline, verifyView, walkthrough } from "../verify.ts";
 import { labels, readBrief } from "../people.ts";
@@ -18,9 +20,10 @@ import { signoff, slackIds } from "@vera/rules";
 import { client as github, parsePullUrl, type PullRef } from "@vera/tools/github";
 import { askAgain, attach, designers, designStates, planDesigns, type Design, type DesignState } from "../design.ts";
 import { fileHunks } from "@vera/agents/triage";
-import { ghToken, MISSING_KEY } from "../solo.ts";
+import { MISSING_KEY } from "../solo.ts";
+import { ghToken } from "../terminal.ts";
 import { findKey } from "../key.ts";
-import { args, flag, model, optional, SLACK_APP, sentence, warn } from "../cli.ts";
+import { args, flag, model, optional, SLACK_APP, warn } from "../cli.ts";
 import { putScreens, screensFor, screensWarning } from "./screens.ts";
 import { writeCheck } from "./sign-off.ts";
 import { signedOff, updateSlack } from "../flow.ts";
@@ -46,8 +49,8 @@ function printVerify(r: Review, tracePath: string) {
     ...(brief.about ? ["What this change does", `  ${brief.about}`, ""] : []),
     plain(headline(v, brief.spots.length)),
     ...(!r.brief ? ["  (the Briefer gave no answer)"] : brief.spots.flatMap((p, i) => [
-      `  ${i + 1}. ${p.risk.toUpperCase().padEnd(6)} ${p.label} L${p.lines.replace(/^L/, "")}  ${sentence(p.what)} ${sentence(p.why)}`,
-      `     ${link(p.file, Number(/\d+/.exec(p.lines)?.[0] ?? 0))}`,
+      `  ${i + 1}. ${p.risk.toUpperCase().padEnd(6)} ${p.label} ${lineLabel(p.lines)}  ${sentence(p.what)} ${sentence(p.why)}`,
+      `     ${link(p.file, startLine(p.lines))}`,
     ])),
     "",
     ...(walk.length ? [
@@ -74,11 +77,11 @@ function printVerify(r: Review, tracePath: string) {
       about: brief.about ?? null,
       headline: plain(headline(v, brief.spots.length)),
       lines: { total: v.total, spots: v.spotLines, cleared: v.clearedLines },
-      spots: brief.spots.map((p) => ({ file: p.file, label: p.label, lines: p.lines, risk: p.risk, what: p.what, why: p.why, url: link(p.file, Number(/\d+/.exec(p.lines)?.[0] ?? 0)) })),
+      spots: brief.spots.map((p) => ({ file: p.file, label: p.label, lines: p.lines, risk: p.risk, what: p.what, why: p.why, url: link(p.file, startLine(p.lines)) })),
       walk: walk.map((s) => ({ title: s.title, level: s.level, explain: s.explain, places: s.places.map((p) => `${p.label} ${p.ranges}`), why: s.why.map((w) => w.reason) })),
       design: r.design?.visible ? r.design.what : null,
       testScreenshots: (r.testShots ?? []).map((s) => ({ path: s.path, page: s.page, variant: s.variant, before: s.before, after: s.after })),
-      designChanges: r.design?.visible ? (r.pages?.changes ?? []).map((c) => ({ what: c.what, file: c.file, lines: c.lines, page: c.page, url: link(c.file, Number(/\d+/.exec(c.lines)?.[0] ?? 0)) })) : [],
+      designChanges: r.design?.visible ? (r.pages?.changes ?? []).map((c) => ({ what: c.what, file: c.file, lines: c.lines, page: c.page, url: link(c.file, startLine(c.lines)) })) : [],
       cost: Number(t.costUsd.toFixed(4)), modelCalls: t.modelCalls, seconds: Number((t.latencyMs / 1000).toFixed(1)), model: model(),
     }, null, 2));
     return;

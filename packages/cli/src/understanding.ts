@@ -11,7 +11,7 @@
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { Question } from "@vera/agents/examiner";
-import { parseSignoff } from "@vera/rules";
+import { handle, parseSignoff } from "@vera/rules";
 import type { Comment, PullReview } from "@vera/tools/github";
 import { record, readRecord, type Seal } from "./sealed.ts";
 
@@ -69,7 +69,7 @@ export function parseAnswers(body: string): Map<number, string> {
 
 /** The person's latest sign-off that carries answers, given after the questions were asked. */
 export function latestAnswers(who: string, since: string, reviews: PullReview[], comments: Comment[], marker: string): { id: string; answers: Map<number, string> } | null {
-  const me = (x: string) => x.toLowerCase() === who.replace(/^@/, "").toLowerCase();
+  const me = (x: string) => handle(x) === handle(who);
   const found = [
     ...reviews.filter((r) => me(r.who) && r.state === "APPROVED" && r.at >= since).map((r) => ({ id: `r${r.id}`, at: r.at, body: r.body })),
     ...comments.filter((c) => me(c.who) && c.at >= since && !c.body.includes(marker) && parseSignoff(c.body)).map((c) => ({ id: `c${c.id}`, at: c.at, body: c.body })),

@@ -16,6 +16,8 @@ import type { DesignChange } from "@vera/agents/pages";
 import type { FileHunk } from "@vera/agents/triage";
 import type { LineComment, NewLineComment } from "@vera/tools/github";
 import { placement, verdict } from "./threads.ts";
+import { handle, isBot, replies, roots, section, sectionOf, withSection } from "./comments.ts";
+import { mdText, sentence } from "./text.ts";
 
 /** A design change as Vera keeps it in its comment's record. `print`: what its thread's lines
  * said when it was last asked ("gone" once GitHub marks the thread outdated), so a push that
@@ -24,8 +26,6 @@ export type Design = { what: string; file: string; lines: string; page: string; 
   thread?: number; threadUrl?: string; print?: string; since?: string };
 
 export const DESIGN_MARK = "<!-- vera-design -->";
-const SHOTS_OPEN = "<!-- vera-design-shots -->";
-const SHOTS_CLOSE = "<!-- /vera-design-shots -->";
 const STALE = "**No longer a design change** in Vera's latest review";
 const WAITING = "_Screenshots of this change come here once this pull request's preview is ready. Without a preview, check it in the code or the app._";
 /** A change that isn't on a page of the app (a bot's or a tool's messages, emails): nothing to photograph. */
@@ -35,11 +35,6 @@ export const DESIGN_HINT = "<sub>Reply **ok** when this looks right, or say what
 const NOBODY_HINT = "<sub>Nobody was asked to sign off on design, so whoever shaped it should take a look here.</sub>";
 /** The reply that asks again after a push changed the change's lines. */
 export const ASK_AGAIN = "<!-- vera-design-again -->";
-
-const handle = (who: string) => who.replace(/^@/, "").toLowerCase();
-const isBot = (who: string) => who.endsWith("[bot]");
-const plain = (s: string) => s.replace(/</g, "&lt;").replace(/\s*\n\s*/g, " ").trim();
-const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? plain(s) : `${plain(s)}.`);
 
 /** Who is asked for design: the people and teams Vera named for it. */
 export const designers = (asks: Ask[]) => [...new Set(asks.filter((a) => a.role === "design").map((a) => a.who))];
@@ -55,11 +50,9 @@ export function designBody(d: Pick<Design, "what" | "page">, k: number, n: numbe
     DESIGN_MARK,
     `**Design ${k} of ${n}**${d.page ? ` · \`${d.page}\`` : ""}${forWho}`,
     "",
-    sentence(d.what),
+    mdText(sentence(d.what)),
     "",
-    SHOTS_OPEN,
-    ...(shots?.length ? shots : [d.page ? WAITING : OFF_PAGE]),
-    SHOTS_CLOSE,
+    ...section("design-shots", shots?.length ? shots : [d.page ? WAITING : OFF_PAGE]),
     "",
     ...(tested ? [TESTS_LINE, ""] : []),
     who.length ? DESIGN_HINT : NOBODY_HINT,
@@ -68,16 +61,13 @@ export function designBody(d: Pick<Design, "what" | "page">, k: number, n: numbe
 
 /** A thread's first comment with its screenshots swapped in, the rest as it was. */
 export function withShots(body: string, shots: string[]): string {
-  const a = body.indexOf(SHOTS_OPEN), b = body.indexOf(SHOTS_CLOSE);
-  return a >= 0 && b > a ? `${body.slice(0, a + SHOTS_OPEN.length)}\n${shots.join("\n")}\n${body.slice(b)}` : body;
+  return withSection(body, "design-shots", shots);
 }
 
 /** The screenshots a thread holds now, to carry over when its label is rewritten. */
 export function shotsOf(body: string): string[] | null {
-  const a = body.indexOf(SHOTS_OPEN), b = body.indexOf(SHOTS_CLOSE);
-  if (a < 0 || b <= a) return null;
-  const lines = body.slice(a + SHOTS_OPEN.length, b).split("\n").slice(1, -1);
-  return lines.length === 1 && (lines[0] === WAITING || lines[0] === OFF_PAGE) ? null : lines;
+  const lines = sectionOf(body, "design-shots");
+  return !lines || lines.length === 1 && (lines[0] === WAITING || lines[0] === OFF_PAGE) ? null : lines;
 }
 
 /** A thread whose change Vera no longer picks: its label says so, its pictures and replies stay. */
@@ -135,7 +125,7 @@ export type DesignPlan = {
 /** What this push does to the design threads. `earlier`: the changes as Vera kept them on the
  * last review; `now`: the time, for a change asked again. */
 export function planDesigns(changes: DesignChange[], earlier: Design[], comments: LineComment[], hunks: FileHunk[], patches: Map<string, string>, who: string[], now: string, tested = false): DesignPlan {
-  const roots = new Map(comments.filter((c) => !c.replyTo && isBot(c.who) && c.body.includes(DESIGN_MARK)).map((c) => [c.id, c]));
+  const threads = new Map(roots(comments, DESIGN_MARK).map((c) => [c.id, c]));
   const n = changes.length;
   const designs: Design[] = [];
   const start: DesignPlan["start"] = [];
@@ -145,7 +135,7 @@ export function planDesigns(changes: DesignChange[], earlier: Design[], comments
   changes.forEach((c, i) => {
     const base: Design = { what: c.what, file: c.file, lines: c.lines, page: c.page, now: c.now, was: c.was };
     const before = c.keep !== undefined ? earlier[c.keep] : undefined;
-    const root = before?.thread ? roots.get(before.thread) : undefined;
+    const root = before?.thread ? threads.get(before.thread) : undefined;
     if (before && root) {
       carried.add(root.id);
       // GitHub marks a thread outdated (no line) once its lines change; otherwise compare what they say.
@@ -167,7 +157,7 @@ export function planDesigns(changes: DesignChange[], earlier: Design[], comments
       start.push({ i, path: c.file, line: at.line, ...(at.start ? { start: at.start } : {}), body: designBody(c, i + 1, n, who, undefined, tested) });
     }
   });
-  for (const r of roots.values()) {
+  for (const r of threads.values()) {
     if (carried.has(r.id)) continue;
     const body = staleDesign(r.body);
     if (body !== r.body) edits.push({ id: r.id, body });
@@ -180,7 +170,7 @@ export function attach(designs: Design[], started: DesignPlan["start"], comments
   const taken = new Set(designs.map((d) => d.thread).filter((x): x is number => !!x));
   const out = designs.map((d) => ({ ...d }));
   for (const s of started) {
-    const hit = comments.filter((c) => !c.replyTo && isBot(c.who) && c.body.includes(DESIGN_MARK) && c.path === s.path && c.line === s.line && !taken.has(c.id))
+    const hit = roots(comments, DESIGN_MARK).filter((c) => c.path === s.path && c.line === s.line && !taken.has(c.id))
       .sort((a, b) => b.id - a.id)[0];
     if (!hit) continue;
     taken.add(hit.id);
@@ -206,9 +196,7 @@ export function designStates(designs: Design[], comments: LineComment[], asks: A
   const counts = (c: LineComment) => people.has(handle(c.who)) || (team && c.trusted && handle(c.who) !== handle(author));
   return designs.map((d) => {
     if (!d.thread) return {};
-    const replies = comments.filter((c) => c.replyTo === d.thread && !isBot(c.who) && counts(c) && (!d.since || c.at > d.since))
-      .sort((a, b) => a.at.localeCompare(b.at));
-    const last = replies.at(-1);
+    const last = replies(comments, d.thread).filter((c) => !isBot(c.who) && counts(c) && (!d.since || c.at > d.since)).at(-1);
     if (!last) return {};
     return verdict(last.body) === "verified" ? { ok: { who: last.who, at: last.at, trusted: last.trusted } } : { change: last.who };
   });

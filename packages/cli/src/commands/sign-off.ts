@@ -3,7 +3,9 @@
 // questions. Its only model calls grade understanding answers, look into a verify:, look again at a
 // skip, and answer questions.
 
-import { fileLink, MARKER, withSection } from "../markdown.ts";
+import { fileLink, MARKER } from "../markdown.ts";
+import { handle, isBot, withSection } from "../comments.ts";
+import { lineLabel, RISK, startLine } from "../text.ts";
 import { foundMark, live, moveMark, type Todo } from "../moves.ts";
 import { lookRequest, parseLook } from "@vera/agents/investigate";
 import { headlineFor, loadSteps, movedSteps, walkthroughSection } from "../verify.ts";
@@ -89,7 +91,7 @@ async function settle(gh: GitHub, ref: PullRef, pull: Pull, brief: Brief, todos:
   // and how much it matters. Without an answer this time, it's looked at again on the next run.
   for (const t of todos.filter((x): x is Extract<Todo, { kind: "look" }> => x.kind === "look").slice(0, 3)) {
     // When whoever asked is the one it's for, it's theirs to check, without naming them twice.
-    const self = t.owners.length === 1 && t.owners[0]!.replace(/^@/, "").toLowerCase() === t.by.replace(/^@/, "").toLowerCase();
+    const self = t.owners.length === 1 && handle(t.owners[0]!) === handle(t.by);
     const handoff = self
       ? "It's yours to check: reply **ok** here when you have."
       : `${t.tag.length ? `${t.tag.join(", ")}, ` : ""}${t.by} asked for a closer look here. ${t.owners.length ? `It's for ${t.owners.join(", ")}: reply **ok** here when you've checked it.` : "Nobody is named to review this file, so it's for whoever signs off as engineer."}`;
@@ -101,9 +103,8 @@ async function settle(gh: GitHub, ref: PullRef, pull: Pull, brief: Brief, todos:
       const f = m && parseLook(m, pull.files.map((x) => x.path));
       if (!f) continue;
       const places = f.places.length ? f.places : [{ file: t.file, lines: t.lines }];
-      const check = places.map((p) => `[\`${p.file.split("/").pop()}\` L${p.lines}](${fileLink(ref, p.file, Number(/\d+/.exec(p.lines)?.[0] ?? 0))} "${p.file}")`).join(" · ");
-      const risk = { high: "High risk", medium: "Medium risk", low: "Low risk" }[f.risk];
-      body = `**${risk}** · ${f.answer}\n\n**Check:** ${check}\n\n${handoff}\n\n${moveMark("added", t.id)}${foundMark({ places, risk: f.risk })}`;
+      const check = places.map((p) => `[\`${p.file.split("/").pop()}\` ${lineLabel(p.lines)}](${fileLink(ref, p.file, startLine(p.lines))} "${p.file}")`).join(" · ");
+      body = `**${RISK[f.risk]} risk** · ${f.answer}\n\n**Check:** ${check}\n\n${handoff}\n\n${moveMark("added", t.id)}${foundMark({ places, risk: f.risk })}`;
     }
     await gh.reply(ref, t.thread, body).then(() => (posted = true)).catch((e) => warn("Vera's reply to a verify: wasn't posted", e));
   }
@@ -216,14 +217,14 @@ export async function runSignOff(): Promise<number> {
   if (brief?.designs && states && lines) {
     for (const x of okReplies(brief.designs, states, lines)) {
       const mine = await gh.lineReactions(ref, x).catch(() => null);
-      if (mine && !mine.some((m) => m.content === "+1" && m.who.endsWith("[bot]"))) await gh.reactLine(ref, x, "+1").catch(() => {});
+      if (mine && !mine.some((m) => m.content === "+1" && isBot(m.who))) await gh.reactLine(ref, x, "+1").catch(() => {});
     }
   }
   if (brief?.verify && lines) {
     const todo = pending(brief.spots, lines);
     for (const x of todo.react) {
       const mine = await gh.lineReactions(ref, x.id).catch(() => null);
-      if (mine && !mine.some((m) => m.content === x.content && m.who.endsWith("[bot]"))) await gh.reactLine(ref, x.id, x.content).catch(() => {});
+      if (mine && !mine.some((m) => m.content === x.content && isBot(m.who))) await gh.reactLine(ref, x.id, x.content).catch(() => {});
     }
     // The reply this run is for first; at most three answers a run, so a burst of questions can't run up the bill.
     const asked = [...todo.questions].sort((a, b) => Number(b.id === id) - Number(a.id === id)).slice(0, 3);

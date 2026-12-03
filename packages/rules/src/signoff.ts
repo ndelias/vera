@@ -27,15 +27,16 @@ export function parseSignoff(body: string): Role[] | "all" | null {
   return roles.length ? roles : "all";
 }
 
-const login = (handle: string) => handle.replace(/^@/, "").toLowerCase();
-const isTeam = (handle: string) => handle.includes("/");
+/** A GitHub handle as Vera compares them: without the @, in lowercase. */
+export const handle = (who: string) => who.replace(/^@/, "").toLowerCase();
+const isTeam = (who: string) => who.includes("/");
 
 export function signoff(asks: Ask[], author: string, events: SignoffEvent[]): Signoff {
   // Each person's signed-off roles, replayed in order: an approval covers all
   // their roles, a comment the ones it names, a request for changes clears them.
   const state = new Map<string, { all: boolean; roles: Set<Role>; trusted: boolean }>();
   for (const e of events) {
-    const who = login(e.who);
+    const who = handle(e.who);
     const s = state.get(who) ?? { all: false, roles: new Set<Role>(), trusted: e.trusted };
     if (e.kind === "review" && e.state === "APPROVED") s.all = true;
     else if (e.kind === "review" && e.state === "CHANGES_REQUESTED") {
@@ -55,11 +56,11 @@ export function signoff(asks: Ask[], author: string, events: SignoffEvent[]): Si
   const byRole = new Map<Role, string[]>();
   for (const a of asks) byRole.set(a.role, [...(byRole.get(a.role) ?? []), a.who]);
   const roles: RoleStatus[] = [...byRole].map(([role, asked]) => {
-    let by = asked.filter((h) => !isTeam(h)).map(login).find((h) => signed(h, role));
+    let by = asked.filter((h) => !isTeam(h)).map(handle).find((h) => signed(h, role));
     // Vera can't read team membership with the default token, so a team's
     // part is signed off by anyone with write access other than the author.
-    if (!by && asked.some(isTeam)) by = [...state.keys()].find((h) => h !== login(author) && state.get(h)!.trusted && signed(h, role));
-    return { role, asked, ...(by ? { by: `@${by}`, byAuthor: by === login(author) } : {}) };
+    if (!by && asked.some(isTeam)) by = [...state.keys()].find((h) => h !== handle(author) && state.get(h)!.trusted && signed(h, role));
+    return { role, asked, ...(by ? { by: `@${by}`, byAuthor: by === handle(author) } : {}) };
   });
   return { roles, done: roles.every((r) => r.by) };
 }
@@ -68,5 +69,5 @@ export function signoff(asks: Ask[], author: string, events: SignoffEvent[]): Si
  * were asked for one, or a team was and they can write to the repo. */
 export function counts(asks: Ask[], author: string, who: string, trusted: boolean, roles: Role[] | "all"): boolean {
   return asks.some((a) => (roles === "all" || roles.includes(a.role)) &&
-    (isTeam(a.who) ? trusted && login(who) !== login(author) : login(a.who) === login(who)));
+    (isTeam(a.who) ? trusted && handle(who) !== handle(author) : handle(a.who) === handle(who)));
 }
