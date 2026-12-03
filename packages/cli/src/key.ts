@@ -3,20 +3,28 @@
 // what Claude Code bills. `npx vera-agents setup` saves a key for Vera instead, in a file only the
 // person can read, which Claude Code never looks at.
 //
-// Where Vera looks, in order: VERA_ANTHROPIC_API_KEY, the saved key, then ANTHROPIC_API_KEY (the
-// shell or a .env file; the GitHub Action passes its secret this way). What a person saved for
-// Vera wins over a key that's in the shell for something else.
+// Where Vera looks, in order: VERA_ANTHROPIC_API_KEY, the saved key, ANTHROPIC_API_KEY in the
+// shell (the GitHub Action passes its secret this way), then ANTHROPIC_API_KEY in a .env file in
+// this folder or one above it. What a person saved for Vera wins over a key that's there for
+// something else. Vera's run logs sit next to the saved key, out of the repos it reviews.
 
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { secret } from "@vera/core";
 
-/** Where setup saves the key: $XDG_CONFIG_HOME/vera/key, or ~/.config/vera/key. */
-export const keyFile = (env: NodeJS.ProcessEnv = process.env, home = homedir()) =>
-  join(env.XDG_CONFIG_HOME?.trim() || join(home, ".config"), "vera", "key");
+/** Vera's own folder on a person's machine: $XDG_CONFIG_HOME/vera, or ~/.config/vera. */
+const veraDir = (env: NodeJS.ProcessEnv, home: string) => join(env.XDG_CONFIG_HOME?.trim() || join(home, ".config"), "vera");
 
-export type KeySource = "VERA_ANTHROPIC_API_KEY" | "saved" | "ANTHROPIC_API_KEY";
+/** Where setup saves the key: $XDG_CONFIG_HOME/vera/key, or ~/.config/vera/key. */
+export const keyFile = (env: NodeJS.ProcessEnv = process.env, home = homedir()) => join(veraDir(env, home), "key");
+
+/** Where a review's run log goes unless --out says otherwise: beside the key, not in the repo
+ * being reviewed, where it would show up as a new folder. */
+export const runsDir = (env: NodeJS.ProcessEnv = process.env, home = homedir()) => join(veraDir(env, home), "runs");
+
+/** ANTHROPIC_API_KEY is the shell's, or ".env" when it came from a .env file. */
+export type KeySource = "VERA_ANTHROPIC_API_KEY" | "saved" | "ANTHROPIC_API_KEY" | ".env";
 
 /** The key Vera will use, and where it came from. Never printed. */
 export function findKey(env: NodeJS.ProcessEnv = process.env, file = keyFile(env), cwd = process.cwd()): { key: string; from: KeySource } | null {
@@ -28,9 +36,12 @@ export function findKey(env: NodeJS.ProcessEnv = process.env, file = keyFile(env
   } catch {
     // Nothing saved.
   }
+  const shell = env.ANTHROPIC_API_KEY?.trim();
+  if (shell) return { key: shell, from: "ANTHROPIC_API_KEY" };
+  if (env !== process.env) return null;
   try {
-    const shared = env === process.env ? secret("ANTHROPIC_API_KEY", cwd) : env.ANTHROPIC_API_KEY?.trim();
-    if (shared) return { key: shared, from: "ANTHROPIC_API_KEY" };
+    const file = secret("ANTHROPIC_API_KEY", cwd).trim();
+    if (file) return { key: file, from: ".env" };
   } catch {
     // Not set.
   }

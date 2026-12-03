@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// vera review <pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
+// vera review <pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out ~/.config/vera/runs]
 //   --markdown prints the review as a GitHub comment; --comment posts it (or updates Vera's earlier
 //   one) and the "Vera: sign-off" check.
 // vera sign-off <pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]
@@ -26,7 +26,7 @@ import { runSetup } from "./commands/setup.ts";
 import { runSignOff } from "./commands/sign-off.ts";
 import { runTeamSetup } from "./commands/team-setup.ts";
 
-const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
+const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out ~/.config/vera/runs]
        vera sign-off <GitHub pull request URL> [--comment-id <id>] [--model claude-sonnet-5-5]
        vera screens <GitHub pull request URL> | --sha <commit> [--preview <url>] [--environment <name>]`;
 

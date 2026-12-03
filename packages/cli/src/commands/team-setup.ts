@@ -32,7 +32,7 @@ export async function runTeamSetup(): Promise<number> {
     } else {
       let key = "";
       const mine = findKey();
-      const from: Record<KeySource, string> = { VERA_ANTHROPIC_API_KEY: "your VERA_ANTHROPIC_API_KEY", saved: "your saved Vera key", ANTHROPIC_API_KEY: "the ANTHROPIC_API_KEY from your shell" };
+      const from: Record<KeySource, string> = { VERA_ANTHROPIC_API_KEY: "your VERA_ANTHROPIC_API_KEY", saved: "your saved Vera key", ANTHROPIC_API_KEY: "the ANTHROPIC_API_KEY from your shell", ".env": "the ANTHROPIC_API_KEY in the .env file here" };
       if (mine && !yes && (await ask(`\nUse ${from[mine.from]} for this repo? A team often wants its own key, with its own spending limit. [y/N] `))) key = mine.key;
       if (!key && !yes) key = await askHidden("Paste the Anthropic key for this repo (it won't be shown): ");
       if (!key) {
