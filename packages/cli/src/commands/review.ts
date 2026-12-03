@@ -1,126 +1,78 @@
-// `vera review`: the review, printed in the terminal (or as JSON or Markdown), or posted with
-// --comment as Vera's comment, the spots' and design threads, and the sign-off check.
+// `vera review`: the review, printed in the terminal (or as JSON or Markdown, print.ts), or posted
+// with --comment as Vera's comment, the spots' and design threads, and the sign-off check.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { secret, toJsonl, totals } from "@vera/core";
+import { secret, toJsonl } from "@vera/core";
 import { review, type Review } from "../review.ts";
-import { briefOf, fileLink, MARKER, toMarkdown, type Threads } from "../markdown.ts";
+import { briefOf, MARKER, toMarkdown, type Threads } from "../markdown.ts";
 import { sectionOf, withSection } from "../comments.ts";
-import { lineLabel, sentence, startLine } from "../text.ts";
 import { live } from "../moves.ts";
-import { headline, verifyView, walkthrough } from "../verify.ts";
-import { labels, readBrief } from "../people.ts";
-import { readSent, withSent } from "../slack.ts";
+import { readBrief } from "../people.ts";
+import { readSent, withSent, type Sent } from "../slack.ts";
 import { CHECK } from "../signoff.ts";
 import { type Understanding } from "../understanding.ts";
 import { newThreads, refresh, reuse } from "../threads.ts";
 import { sealFor } from "../sealed.ts";
 import { signoff, slackIds } from "@vera/rules";
-import { client as github, parsePullUrl, type PullRef } from "@vera/tools/github";
+import { client as github, parsePullUrl, type GitHub, type PullRef } from "@vera/tools/github";
 import { askAgain, attach, designers, designStates, planDesigns, type Design, type DesignState } from "../design.ts";
 import { fileHunks } from "@vera/agents/triage";
 import { MISSING_KEY } from "../solo.ts";
 import { ghToken } from "../terminal.ts";
 import { findKey } from "../key.ts";
 import { args, flag, model, optional, SLACK_APP, warn } from "../cli.ts";
+import { printReview } from "../print.ts";
 import { putScreens, screensFor, screensWarning } from "./screens.ts";
 import { writeCheck } from "./sign-off.ts";
 import { signedOff, updateSlack } from "../flow.ts";
 
-/** The review in the terminal, as the pull request comment organizes it: what the change does,
- * the spots that need a person (each linked to its lines), and the walkthrough. This is what
- * someone sees running Vera on their own, or from their agent (skills/vera). */
-function printVerify(r: Review, tracePath: string) {
-  const t = totals(r.trace);
-  const add = r.pull.files.reduce((n, f) => n + f.additions, 0);
-  const del = r.pull.files.reduce((n, f) => n + f.deletions, 0);
-  const brief = briefOf(r);
-  const every = labels(r.pull.files.map((f) => f.path));
-  const link = (f: string, line: number) => fileLink(r.pull.ref, f, line);
-  const v = verifyView(r.triage!.hunks, r.triage!.skips, brief.spots, (f) => every.get(f) ?? f, link);
-  const walk = r.triage!.steps ? walkthrough(r.triage!.hunks, r.triage!.skips, r.triage!.steps, brief.spots, (f) => every.get(f) ?? f, link) : [];
-  const plain = (s: string) => s.split("**").join("");
-  const level = { verify: "Verify ", skim: "Skim   ", cleared: "Cleared" } as const;
-  const lines = [
-    `Vera · ${r.pull.ref.owner}/${r.pull.ref.repo}#${r.pull.ref.number}: ${r.pull.title}`,
-    `  ${r.pull.files.length} ${r.pull.files.length === 1 ? "file" : "files"}, +${add} -${del}${r.ai.length ? ` · likely AI-written: ${r.ai.join("; ")}` : ""}`,
-    "",
-    ...(brief.about ? ["What this change does", `  ${brief.about}`, ""] : []),
-    plain(headline(v, brief.spots.length)),
-    ...(!r.brief ? ["  (the Briefer gave no answer)"] : brief.spots.flatMap((p, i) => [
-      `  ${i + 1}. ${p.risk.toUpperCase().padEnd(6)} ${p.label} ${lineLabel(p.lines)}  ${sentence(p.what)} ${sentence(p.why)}`,
-      `     ${link(p.file, startLine(p.lines))}`,
-    ])),
-    "",
-    ...(walk.length ? [
-      `Walkthrough · ${walk.length} steps`,
-      ...walk.flatMap((s, i) => [
-        `  ${String(i + 1).padStart(2)}. [${level[s.level]}] ${s.title}`,
-        `      ${s.explain}`,
-        `      ${s.places.map((p) => `${p.label} ${p.ranges}`).join(" · ")}${s.level === "cleared" && s.why.length ? ` · cleared: ${s.why.map((w) => w.reason.toLowerCase()).join(", ")}` : ""}`,
-      ]),
-      "",
-    ] : []),
-    ...(r.design?.visible ? [
-      `Design call: ${r.design.what}`,
-      // Each design change, with where it's made and where it shows (the Action opens a thread on each).
-      ...(r.pages?.changes ?? []).map((c, i) => `  ${i + 1}. ${c.what}  ${c.file.split("/").pop()} L${c.lines} · ${c.page || "not on a page"}`),
-      "",
-    ] : []),
-    ...(r.testShots?.length ? [`Your tests' screenshots changed: ${r.testShots.length}, across ${new Set(r.testShots.map((s) => s.group)).size} ${new Set(r.testShots.map((s) => s.group)).size === 1 ? "page" : "pages"} (${[...new Set(r.testShots.map((s) => s.page))].slice(0, 6).join(", ")}).`, ""] : []),
-    `$${t.costUsd.toFixed(4)} · ${t.modelCalls} model calls · ${(t.latencyMs / 1000).toFixed(1)} s · trace ${tracePath}`,
-  ];
-  if (args.includes("--json")) {
-    console.log(JSON.stringify({
-      pull: { url: `https://github.com/${r.pull.ref.owner}/${r.pull.ref.repo}/pull/${r.pull.ref.number}`, repo: `${r.pull.ref.owner}/${r.pull.ref.repo}`, number: r.pull.ref.number, title: r.pull.title, files: r.pull.files.length, additions: add, deletions: del },
-      about: brief.about ?? null,
-      headline: plain(headline(v, brief.spots.length)),
-      lines: { total: v.total, spots: v.spotLines, cleared: v.clearedLines },
-      spots: brief.spots.map((p) => ({ file: p.file, label: p.label, lines: p.lines, risk: p.risk, what: p.what, why: p.why, url: link(p.file, startLine(p.lines)) })),
-      walk: walk.map((s) => ({ title: s.title, level: s.level, explain: s.explain, places: s.places.map((p) => `${p.label} ${p.ranges}`), why: s.why.map((w) => w.reason) })),
-      design: r.design?.visible ? r.design.what : null,
-      testScreenshots: (r.testShots ?? []).map((s) => ({ path: s.path, page: s.page, variant: s.variant, before: s.before, after: s.after })),
-      designChanges: r.design?.visible ? (r.pages?.changes ?? []).map((c) => ({ what: c.what, file: c.file, lines: c.lines, page: c.page, url: link(c.file, startLine(c.lines)) })) : [],
-      cost: Number(t.costUsd.toFixed(4)), modelCalls: t.modelCalls, seconds: Number((t.latencyMs / 1000).toFixed(1)), model: model(),
-    }, null, 2));
-    return;
+/** With Verify, each spot gets a thread on its lines: the one from before when the spot is still
+ * there (so a push keeps the conversation), or a new one. Threads from earlier reviews get current
+ * labels when reused, and say "no longer flagged" when not. */
+async function postSpotThreads(gh: GitHub, r: Review, sent: Sent): Promise<Threads> {
+  const spots = briefOf(r).spots;
+  let lines = await gh.lineComments(r.pull.ref);
+  const fresh = newThreads(spots, r.triage!.hunks, reuse(spots, lines));
+  if (fresh.length) {
+    await gh.startThreads(r.pull.ref, r.pull.headSha, fresh).catch((e) => warn("Vera's spots weren't posted on the code", e));
+    lines = await gh.lineComments(r.pull.ref);
   }
-  console.log(lines.join("\n"));
+  const threads: Threads = { comments: lines, ids: reuse(spots, lines), ...(SLACK_APP ? { app: SLACK_APP, sent } : {}) };
+  for (const e of refresh(spots, lines, threads.ids)) {
+    await gh.editLine(r.pull.ref, e.id, e.body).catch((err) => warn("A thread from an earlier review wasn't updated", err));
+  }
+  return threads;
 }
 
-function print(r: Review, tracePath: string) {
-  if (r.triage) return printVerify(r, tracePath);
-  const t = totals(r.trace);
-  const add = r.pull.files.reduce((n, f) => n + f.additions, 0);
-  const del = r.pull.files.reduce((n, f) => n + f.deletions, 0);
-  const lines = [
-    `Vera · ${r.pull.ref.owner}/${r.pull.ref.repo}#${r.pull.ref.number}: ${r.pull.title}`,
-    `  ${r.pull.files.length} ${r.pull.files.length === 1 ? "file" : "files"}, +${add} -${del}${r.ai.length ? ` · likely AI-written: ${r.ai.join("; ")}` : ""}`,
-    `  Owners from ${r.ownership.source === "none" ? "nothing declared" : `${r.ownership.source} (${r.ownership.areas.length} areas, ${r.ownership.people.length} people)`}`,
-    ...(r.ownershipError ? [`  .vera.yml skipped: ${r.ownershipError}`] : []),
-    "",
-    "Touches",
-    ...(!r.areas ? ["  (the Mapper gave no answer)"] : r.areas.teams.length ? r.areas.teams.flatMap((a) => [`  ${a.team} (${a.confidence})`, `      ${a.reason}`]) : ["  None of the declared areas fit this change."]),
-    "",
-    `Design decision: ${r.design ? `${r.design.visible ? "yes" : "no"} (${r.design.confidence}). ${r.design.what}` : "(no answer)"}`,
-    "",
-    "Where to look first (engineer)",
-    ...(!r.brief ? ["  (the Briefer gave no answer)"] : [
-      ...(r.brief.summary ? [`  ${r.brief.summary}`] : []),
-      ...r.brief.places.flatMap((p, i) => [`  ${i + 1}. ${p.risk.padEnd(6)} ${p.file} ${p.lines}`, `      ${sentence(p.what)} ${p.why}`]),
-    ]),
-    "",
-    ...(r.exam ? ["", `Understanding check (because ${r.exam.why})`, ...r.exam.questions.map((q, i) => `  ${i + 1}. ${q.question}`)] : []),
-    "",
-    "Who to ask",
-    ...(r.plan.asks.length ? r.plan.asks.map((a) => `  ${a.who.padEnd(20)} ${a.role.padEnd(9)} ${{ ask: "ask", "ask-lead": "ask, as lead", suggest: "possible owner" }[a.action].padEnd(15)} ${a.why}`) : ["  Nobody named."]),
-    ...(r.plan.notes.length ? ["", "Notes", ...r.plan.notes.map((n) => `  ${n}`)] : []),
-    "",
-    `$${t.costUsd.toFixed(4)} · ${t.modelCalls} model calls · ${t.toolCalls} GitHub calls · ${(t.latencyMs / 1000).toFixed(1)} s · trace ${tracePath}`,
-  ];
-  console.log(lines.join("\n"));
+/** Design threads (design.ts): one per design change, on its lines, carried over from the last
+ * review (`earlier`) when it's the same change; asked again when this push changed its lines.
+ * `lines`: the comments on the code, when the spots' threads already read them; returned with
+ * the new threads in, for the sign-off. */
+async function postDesignThreads(gh: GitHub, r: Review, earlier: Design[], read: LineComments | undefined):
+  Promise<{ designs?: Design[]; states?: DesignState[]; lines?: LineComments }> {
+  const changes = r.design?.visible ? r.pages?.changes : [];
+  if (!changes || (!changes.length && !earlier.some((d) => d.thread))) {
+    // No answer from the pick this time: keep the last ones.
+    return !r.pages && earlier.length && r.design?.visible ? { designs: earlier } : {};
+  }
+  let lines = read ?? (await gh.lineComments(r.pull.ref).catch(() => null));
+  if (!lines) return {};
+  const hunks = r.triage?.hunks ?? fileHunks(r.pull.files.map((f) => ({ path: f.path, patch: f.patch ?? null })));
+  const patches = new Map(r.pull.files.map((f) => [f.path, f.patch ?? ""]));
+  const who = designers(r.plan.asks);
+  const plan = planDesigns(changes, earlier, lines, hunks, patches, who, new Date().toISOString(), !!r.testShots?.length);
+  if (plan.start.length) {
+    await gh.startThreads(r.pull.ref, r.pull.headSha, plan.start).catch((e) => warn("Vera's design threads weren't posted on the code", e));
+    const before = lines;
+    lines = await gh.lineComments(r.pull.ref).catch(() => before);
+  }
+  const designs = attach(plan.designs, plan.start, lines);
+  for (const a of plan.again) await gh.reply(r.pull.ref, a.thread, askAgain(r.pull.headSha, who)).catch((e) => warn("Vera didn't ask again in a design thread", e));
+  for (const e of plan.edits) await gh.editLine(r.pull.ref, e.id, e.body).catch((err) => warn("A design thread from an earlier review wasn't updated", err));
+  return { designs, states: designStates(designs, lines, r.plan.asks, r.pull.author), lines };
 }
+type LineComments = Threads["comments"];
 
 /** `vera review`: reads the pull request, then prints the review, or posts it with --comment. */
 export async function runReview(): Promise<number> {
@@ -168,10 +120,12 @@ export async function runReview(): Promise<number> {
       return 2;
     }
   }
+  const gh = github(githubToken);
+  const seal = sealFor(apiKey, ref);
   // The design changes from Vera's last review, so the same ones keep their threads. (Its comment
   // is read again after the review: a sign-off can land in the minute the review takes.)
-  const prevBody = args.includes("--comment") ? ((await github(githubToken).comments(ref).catch(() => [])).find((c) => c.body.includes(MARKER))?.body ?? "") : "";
-  const earlier: Design[] = (prevBody && readBrief(prevBody, sealFor(apiKey, ref))?.designs) || [];
+  const prevBody = args.includes("--comment") ? ((await gh.comments(ref).catch(() => [])).find((c) => c.body.includes(MARKER))?.body ?? "") : "";
+  const earlier: Design[] = (prevBody && readBrief(prevBody, seal)?.designs) || [];
   // Reading the pull request and .vera.yml goes through the workflow's own token when there is one,
   // so an app that posts for Vera (Vera Agents, or the team's own) never needs to read code.
   const readToken = optional("VERA_REPO_TOKEN") ?? githubToken;
@@ -182,54 +136,15 @@ export async function runReview(): Promise<number> {
   writeFileSync(path, toJsonl(r.trace));
   if (args.includes("--comment")) {
     // Sign-offs from before this push still count, so they're read first.
-    const gh = github(githubToken);
     // If they can't be read, the review is still posted, showing everyone as waiting,
     // but the check is left as it was rather than reset; the next sign-off corrects both.
     const read = await Promise.all([gh.reviews(r.pull.ref), gh.comments(r.pull.ref)]).catch(() => null);
-    const seal = sealFor(apiKey, r.pull.ref);
     const before = read?.[1].find((c) => c.body.includes(MARKER))?.body ?? "";
     // Which Slack message went to whom, as Vera signed it: a Slack answer counts only from there.
     const prior = readSent(before, seal);
-    // With Verify, each spot gets a thread on its lines: the one from before when the spot
-    // is still there (so a push keeps the conversation), or a new one.
-    let threads: Threads | undefined;
-    if (r.triage) {
-      const spots = briefOf(r).spots;
-      let lines = await gh.lineComments(r.pull.ref);
-      const fresh = newThreads(spots, r.triage.hunks, reuse(spots, lines));
-      if (fresh.length) {
-        await gh.startThreads(r.pull.ref, r.pull.headSha, fresh).catch((e) => warn("Vera's spots weren't posted on the code", e));
-        lines = await gh.lineComments(r.pull.ref);
-      }
-      threads = { comments: lines, ids: reuse(spots, lines), ...(SLACK_APP ? { app: SLACK_APP, sent: prior } : {}) };
-      // Threads from earlier reviews: current labels on the reused ones, "no longer flagged" on the rest.
-      for (const e of refresh(spots, lines, threads.ids)) {
-        await gh.editLine(r.pull.ref, e.id, e.body).catch((err) => warn("A thread from an earlier review wasn't updated", err));
-      }
-    }
-    // Design threads (design.ts): one per design change, on its lines, carried over from the last
-    // review when it's the same change; asked again when this push changed its lines.
-    let designs: Design[] | undefined;
-    let states: DesignState[] | undefined;
-    const changes = r.design?.visible ? r.pages?.changes : [];
-    if (changes && (changes.length || earlier.some((d) => d.thread))) {
-      let lines = threads?.comments ?? (await gh.lineComments(r.pull.ref).catch(() => null));
-      if (lines) {
-        const hunks = r.triage?.hunks ?? fileHunks(r.pull.files.map((f) => ({ path: f.path, patch: f.patch ?? null })));
-        const patches = new Map(r.pull.files.map((f) => [f.path, f.patch ?? ""]));
-        const who = designers(r.plan.asks);
-        const plan = planDesigns(changes, earlier, lines, hunks, patches, who, new Date().toISOString(), !!r.testShots?.length);
-        if (plan.start.length) {
-          await gh.startThreads(r.pull.ref, r.pull.headSha, plan.start).catch((e) => warn("Vera's design threads weren't posted on the code", e));
-          lines = await gh.lineComments(r.pull.ref).catch(() => lines!);
-        }
-        designs = attach(plan.designs, plan.start, lines);
-        for (const a of plan.again) await gh.reply(r.pull.ref, a.thread, askAgain(r.pull.headSha, who)).catch((e) => warn("Vera didn't ask again in a design thread", e));
-        for (const e of plan.edits) await gh.editLine(r.pull.ref, e.id, e.body).catch((err) => warn("A design thread from an earlier review wasn't updated", err));
-        states = designStates(designs, lines, r.plan.asks, r.pull.author);
-        if (threads) threads = { ...threads, comments: lines };
-      }
-    } else if (!r.pages && earlier.length && r.design?.visible) designs = earlier; // no answer from the pick this time: keep the last ones
+    let threads = r.triage ? await postSpotThreads(gh, r, prior) : undefined;
+    const { designs, states, lines } = await postDesignThreads(gh, r, earlier, threads?.comments);
+    if (threads && lines) threads = { ...threads, comments: lines };
     // Engineers who already answered ok on all their spots stay signed off, as approvals do,
     // with reviewers' moves (moves.ts) applied: a cleared spot is done, an added one waits.
     const moved = threads ? live(briefOf(r, threads), threads.comments, r.pull.author, r.plan.asks, SLACK_APP, prior).brief : null;
@@ -265,9 +180,9 @@ export async function runReview(): Promise<number> {
       if (taken) await putScreens(gh, r.pull.ref, taken);
     }
   } else if (args.includes("--markdown")) {
-    console.log(toMarkdown(r, sealFor(apiKey, r.pull.ref)));
+    console.log(toMarkdown(r, seal));
   } else {
-    print(r, path);
+    printReview(r, path, { json: args.includes("--json"), model: model() });
   }
   return 0;
 }
