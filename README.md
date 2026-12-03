@@ -38,11 +38,10 @@ AI doubled the code in every change, and review didn't get faster. Vera reads ea
 ### Just you: one command
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...   # your own key, from console.anthropic.com
 npx vera-agents setup
 ```
 
-It adds Vera to Claude Code, after showing what it adds and where. Then try asking:
+It adds Vera to Claude Code, after showing what it adds and where, and saves your own [Anthropic key](https://console.anthropic.com) for Vera, where only you can read it. Then try asking:
 
 ```text
 review the pull request for my branch
@@ -55,7 +54,7 @@ npx vera-agents review https://github.com/owner/repo/pull/123
 npx vera-agents review          # the pull request for your current branch
 ```
 
-Nothing is posted anywhere: the review is yours to read. It runs on your own [Anthropic key](https://console.anthropic.com) (`ANTHROPIC_API_KEY`), a few cents a review.
+Nothing is posted anywhere: the review is yours to read. It runs on your own key, a few cents a review. Setup saves the key just for Vera rather than in your shell profile, because Claude Code reads `ANTHROPIC_API_KEY` too and may use it instead of your Claude subscription. To change it: `npx vera-agents setup --key`.
 
 ### Your team: the GitHub Action
 
