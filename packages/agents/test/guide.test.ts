@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type Anthropic from "@anthropic-ai/sdk";
-import { guideRequest, parseGuide, parseGuideParts } from "../src/guide.ts";
+import { guideRequest, parseGuideParts } from "../src/guide.ts";
+import { GUIDE, parseGuide } from "../src/evals/retired.ts";
 
 const reply = (text: string, stop: Anthropic.Message["stop_reason"] = "end_turn") =>
   ({ stop_reason: stop, content: [{ type: "text", text }] }) as unknown as Anthropic.Message;
@@ -35,12 +36,12 @@ test("v4 is the product's Guide: plain words, the why, and tests only by what th
   assert.match(v4, /Never sum up the rest with "only"/);
   assert.match(v4, /Quote exact values and rules/);
   assert.ok(!v4.includes("say what they prove"), "v3's test rule is replaced, not repeated");
-  assert.ok(!sys(guideRequest("m", "t", [], "v3")).includes("Describe only assertions"), "v3 stays as it was checked");
-  assert.ok(!sys(guideRequest("m", "t", [], "v2")).includes("Say why."), "v2 stays as it was rated");
+  assert.ok(!sys(guideRequest("m", "t", [], [], GUIDE.v3)).includes("Describe only assertions"), "v3 stays as it was checked");
+  assert.ok(!sys(guideRequest("m", "t", [], [], GUIDE.v2)).includes("Say why."), "v2 stays as it was rated");
 });
 
 test("asked again for what it left out, the Guide sees the steps it already wrote", () => {
-  const r = guideRequest("m", "Coupons", [{ id: 4, path: "b.ts", text: "@@ -1 +1 @@" }], undefined, ["Applies the coupon", "Tests it"]);
+  const r = guideRequest("m", "Coupons", [{ id: 4, path: "b.ts", text: "@@ -1 +1 @@" }], ["Applies the coupon", "Tests it"]);
   assert.match(String(r.messages[0]!.content), /^The walkthrough already has these steps: 1\. Applies the coupon; 2\. Tests it\. Group and explain only the hunks below/);
   assert.match(String(r.messages[0]!.content), /\[h4\]/);
 });

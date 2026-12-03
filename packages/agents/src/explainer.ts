@@ -5,6 +5,7 @@
 // the author in the thread. It explains; it never approves.
 
 import type Anthropic from "@anthropic-ai/sdk";
+import { jsonRequest, otherFiles, readJson } from "./call.ts";
 
 export type Question = {
   title: string;
@@ -34,19 +35,6 @@ const OUTPUT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** The other files' changes, in the pull request's order, up to about 30,000 characters in all. */
-function otherFiles(others: { path: string; patch: string }[]): string[] {
-  const out: string[] = [];
-  let left = 30000;
-  for (const f of others) {
-    if (left <= 0) break;
-    out.push(`--- ${f.path}`, f.patch.slice(0, left));
-    left -= f.patch.length;
-  }
-  const cut = others.length - out.length / 2;
-  return out.length ? ["The pull request's other changed files:", "```diff", ...out, "```", ...(cut > 0 ? [`(${cut} more ${cut === 1 ? "file" : "files"} not shown.)`] : []), ""] : [];
-}
-
 export function explainRequest(model: string, q: Question): Anthropic.MessageCreateParamsNonStreaming {
   const content = [
     `Pull request: ${q.title}`,
@@ -59,26 +47,14 @@ export function explainRequest(model: string, q: Question): Anthropic.MessageCre
     q.diff.slice(0, 30000),
     "```",
     "",
-    ...otherFiles(q.others ?? []),
+    ...otherFiles(q.others ?? [], 30000, true),
     "The thread:",
     ...q.thread.map((c) => `${c.who}: ${c.body}`),
   ].join("\n");
-  return {
-    model,
-    max_tokens: 4000,
-    output_config: { effort: "medium", format: { type: "json_schema", schema: OUTPUT_SCHEMA } },
-    system: [{ type: "text", text: INSTRUCTIONS, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content }],
-  };
+  return jsonRequest({ model, maxTokens: 4000, effort: "medium", schema: OUTPUT_SCHEMA, system: INSTRUCTIONS, user: content });
 }
 
 export function parseExplanation(message: Anthropic.Message): Explanation | null {
-  if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") return null;
-  const text = message.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text;
-  try {
-    const out = text ? (JSON.parse(text) as Partial<Explanation>) : null;
-    return out && typeof out.answer === "string" && out.answer.trim() ? { answer: out.answer.trim(), needsAuthor: !!out.needsAuthor } : null;
-  } catch {
-    return null;
-  }
+  return readJson(message, (out: Partial<Explanation> | null) =>
+    (out && typeof out.answer === "string" && out.answer.trim() ? { answer: out.answer.trim(), needsAuthor: !!out.needsAuthor } : null));
 }

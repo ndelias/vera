@@ -6,6 +6,7 @@
 // reads the change; it never approves, blocks or runs the code.
 
 import type Anthropic from "@anthropic-ai/sdk";
+import { jsonRequest, otherFiles, readJson } from "./call.ts";
 
 export type Recheck = {
   title: string;
@@ -34,18 +35,6 @@ const OUTPUT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** The other files' changes, in the pull request's order, up to about 20,000 characters in all. */
-function otherFiles(others: { path: string; patch: string }[]): string[] {
-  const out: string[] = [];
-  let left = 20000;
-  for (const f of others) {
-    if (left <= 0) break;
-    out.push(`--- ${f.path}`, f.patch.slice(0, left));
-    left -= f.patch.length;
-  }
-  return out.length ? ["The pull request's other changed files:", "```diff", ...out, "```", ""] : [];
-}
-
 export function recheckRequest(model: string, r: Recheck): Anthropic.MessageCreateParamsNonStreaming {
   const content = [
     `Pull request: ${r.title}`,
@@ -60,24 +49,11 @@ export function recheckRequest(model: string, r: Recheck): Anthropic.MessageCrea
     r.diff.slice(0, 30000),
     "```",
     "",
-    ...otherFiles(r.others ?? []),
+    ...otherFiles(r.others ?? [], 20000, false),
   ].join("\n");
-  return {
-    model,
-    max_tokens: 2000,
-    output_config: { effort: "medium", format: { type: "json_schema", schema: OUTPUT_SCHEMA } },
-    system: [{ type: "text", text: INSTRUCTIONS, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content }],
-  };
+  return jsonRequest({ model, maxTokens: 2000, effort: "medium", schema: OUTPUT_SCHEMA, system: INSTRUCTIONS, user: content });
 }
 
 export function parseRecheck(message: Anthropic.Message): Verdict | null {
-  if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") return null;
-  const text = message.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text;
-  try {
-    const out = text ? (JSON.parse(text) as Partial<Verdict>) : null;
-    return out && typeof out.agree === "boolean" ? { agree: out.agree, note: String(out.note ?? "").trim() } : null;
-  } catch {
-    return null;
-  }
+  return readJson(message, (out: Partial<Verdict> | null) => (out && typeof out.agree === "boolean" ? { agree: out.agree, note: String(out.note ?? "").trim() } : null));
 }

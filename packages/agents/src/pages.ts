@@ -6,6 +6,7 @@
 // reads the change; it never opens the pages itself (screens.ts does that).
 
 import type Anthropic from "@anthropic-ai/sdk";
+import { jsonRequest, readJson } from "./call.ts";
 
 /** A change Vera picked on an earlier commit, so the same one keeps its thread. */
 export type Earlier = { what: string; file: string; lines: string; page: string };
@@ -91,13 +92,7 @@ export function pagesRequest(model: string, p: PagesInput): Anthropic.MessageCre
     : [];
   const team = p.teamPages?.length ? ["", `The team's pages for screenshots (pick each page from these only): ${p.teamPages.join(", ")}`] : [];
   const content = [`Pull request: ${p.title}`, `The design decision: ${p.design}`, ...earlier, ...team, "", "Changed files:", "```diff", ...filesText(p.files), "```"].join("\n");
-  return {
-    model,
-    max_tokens: 2000,
-    output_config: { effort: "low", format: { type: "json_schema", schema: OUTPUT_SCHEMA } },
-    system: [{ type: "text", text: INSTRUCTIONS, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content }],
-  };
+  return jsonRequest({ model, maxTokens: 2000, effort: "low", schema: OUTPUT_SCHEMA, system: INSTRUCTIONS, user: content });
 }
 
 /** A path on the app: starts with one "/", no host, no "..", and nothing that could break out of
@@ -108,10 +103,7 @@ export const isPagePath = (p: string) => /^\/(?!\/)[^\s\\`'"<>|]*$/.test(p) && !
  * page paths, one-line text. `files`: the changed paths; `earlier`: how many changes were listed
  * as earlier picks; `teamPages`: the team's pages, when it named some. */
 export function parsePages(message: Anthropic.Message, files: string[], earlier = 0, teamPages: string[] = []): Pages | null {
-  if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") return null;
-  const text = message.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text;
-  try {
-    const out = text ? (JSON.parse(text) as { changes?: unknown; phone?: unknown }) : null;
+  return readJson(message, (out: { changes?: unknown; phone?: unknown } | null) => {
     if (!out || !Array.isArray(out.changes)) return null;
     // One line each, short enough to be on-screen text rather than a paragraph.
     const line = (v: unknown, max: number) => {
@@ -144,7 +136,5 @@ export function parsePages(message: Anthropic.Message, files: string[], earlier 
       find: changes.filter((c) => c.now).map((c) => ({ now: c.now, was: c.was })),
       changes,
     };
-  } catch {
-    return null;
-  }
+  });
 }

@@ -3,7 +3,7 @@
 // engineer's brief, decides who is asked, and records every step in a trace.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { costUsd } from "@vera/core/pricing";
+import { costUsd, usageOf } from "@vera/core/pricing";
 import { createTrace, record, type AgentName, type Trace } from "@vera/core/trace";
 import { mapperRequest, parseMapper, type Change, type Directory, type MapperOutput } from "@vera/agents/mapper";
 import { parseVisibility, visibilityRequest, type Visibility } from "@vera/agents/visibility";
@@ -136,12 +136,10 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
       const start = Date.now();
       record(trace, { at: start, type: "agent.start", agent, task });
       const m = await anthropic.messages.create(params);
-      const u = m.usage;
+      const u = usageOf(m.usage);
       record(trace, {
         at: Date.now(), type: "model.call", agent, model: params.model,
-        inputTokens: u.input_tokens, outputTokens: u.output_tokens,
-        cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
-        costUsd: costUsd(params.model, { inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0 }),
+        ...u, costUsd: costUsd(params.model, u),
         latencyMs: Date.now() - start, stopReason: m.stop_reason ?? "unknown",
       });
       const out = parse(m);
@@ -154,9 +152,9 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
     const hunks = opts.verify ? fileHunks(pull.files.map((f) => ({ path: f.path, patch: f.patch ?? null }))) : [];
     const ids = new Set(hunks.map((h) => h.id));
     const [areas, seen, brief, skips, walk] = await Promise.all([
-      call("mapper", "which areas this change touches", mapperRequest(opts.model, directory(ownership, paths), change, "cli"), parseMapper),
+      call("mapper", "which areas this change touches", mapperRequest(opts.model, directory(ownership, paths), change), parseMapper),
       // With a design call, its changes are picked as soon as it's known, while the others run.
-      call("visibility", "does this change make a design decision?", visibilityRequest(opts.model, change, "v2"), parseVisibility).then(async (d) => {
+      call("visibility", "does this change make a design decision?", visibilityRequest(opts.model, change), parseVisibility).then(async (d) => {
         if (!d?.visible) return { d, pages: null };
         const files = pull.files.map((f) => ({ path: f.path, patch: f.patch ?? "" }));
         const pages = await call("pages", "the design changes: their lines, pages and text on screen",
@@ -164,9 +162,9 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
           (m) => parsePages(m, files.map((f) => f.path), opts.earlier?.length ?? 0, teamPages)).catch(() => null);
         return { d, pages };
       }),
-      call("briefer", "where an engineer should look first", briefRequest(opts.model, change, "engineer", "v2"), parseBrief),
+      call("briefer", "where an engineer should look first", briefRequest(opts.model, change, "engineer"), parseBrief),
       opts.verify && hunks.length
-        ? call("triage", "which parts a reviewer can skip, and what the change does", triageRequest(opts.model, pull.title, hunks, "v1", { about: true }), (m) => {
+        ? call("triage", "which parts a reviewer can skip, and what the change does", triageRequest(opts.model, pull.title, hunks, { about: true }), (m) => {
             const skips = parseTriage(m, ids);
             const about = parseAbout(m);
             return skips ? { skips, ...(about ? { about } : {}) } : null;
@@ -182,7 +180,7 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
     let steps: Step[] | null = walk?.steps ?? null;
     if (walk && steps && walk.left.length) {
       const left = hunks.filter((h) => walk.left.includes(h.id));
-      const more = await call("guide", "the parts the walkthrough left out", guideRequest(opts.model, pull.title, left, "v4", steps.map((x) => x.title)), (m) => parseGuideParts(m, walk.left));
+      const more = await call("guide", "the parts the walkthrough left out", guideRequest(opts.model, pull.title, left, steps.map((x) => x.title)), (m) => parseGuideParts(m, walk.left));
       steps = [...steps, ...(more?.steps ?? [])];
       const still = more ? more.left : walk.left;
       if (still.length) steps.push({ ...OTHER, hunks: still });

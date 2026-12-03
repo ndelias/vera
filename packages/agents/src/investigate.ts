@@ -6,6 +6,7 @@
 // reviewer decides. It reads the change; it never approves, blocks or runs it.
 
 import type Anthropic from "@anthropic-ai/sdk";
+import { jsonRequest, otherFiles, readJson } from "./call.ts";
 
 export type Look = {
   title: string;
@@ -42,18 +43,6 @@ const OUTPUT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** The other files' changes, in the pull request's order, up to about 30,000 characters in all. */
-function otherFiles(others: { path: string; patch: string }[]): string[] {
-  const out: string[] = [];
-  let left = 30000;
-  for (const f of others) {
-    if (left <= 0) break;
-    out.push(`--- ${f.path}`, f.patch.slice(0, left));
-    left -= f.patch.length;
-  }
-  return out.length ? ["The pull request's other changed files:", "```diff", ...out, "```", ""] : [];
-}
-
 export function lookRequest(model: string, l: Look): Anthropic.MessageCreateParamsNonStreaming {
   const content = [
     `Pull request: ${l.title}`,
@@ -66,30 +55,19 @@ export function lookRequest(model: string, l: Look): Anthropic.MessageCreatePara
     l.diff.slice(0, 30000),
     "```",
     "",
-    ...otherFiles(l.others ?? []),
+    ...otherFiles(l.others ?? [], 30000, false),
   ].join("\n");
-  return {
-    model,
-    max_tokens: 3000,
-    output_config: { effort: "medium", format: { type: "json_schema", schema: OUTPUT_SCHEMA } },
-    system: [{ type: "text", text: INSTRUCTIONS, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content }],
-  };
+  return jsonRequest({ model, maxTokens: 3000, effort: "medium", schema: OUTPUT_SCHEMA, system: INSTRUCTIONS, user: content });
 }
 
 /** The finding, with places kept only in files the change touches (at most three). */
 export function parseLook(message: Anthropic.Message, files: string[]): Finding | null {
-  if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") return null;
-  const text = message.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text;
-  try {
-    const out = text ? (JSON.parse(text) as Partial<Finding>) : null;
+  return readJson(message, (out: Partial<Finding> | null) => {
     if (!out || typeof out.answer !== "string" || !out.answer.trim() || !["high", "medium", "low"].includes(out.risk as string)) return null;
     const places = (Array.isArray(out.places) ? out.places : [])
       .filter((p) => p && files.includes(p.file) && /\d/.test(String(p.lines)))
       .slice(0, 3)
       .map((p) => ({ file: p.file, lines: String(p.lines).replace(/^L/i, "").replace(/[–—]/g, "-") }));
     return { answer: out.answer.trim(), places, risk: out.risk! };
-  } catch {
-    return null;
-  }
+  });
 }

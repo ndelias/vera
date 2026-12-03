@@ -64,8 +64,8 @@ test("a change splits into numbered hunks with their new lines and size", () => 
 });
 
 test("the product's Triage also asks what the change does; the study's doesn't", () => {
-  const study = triageRequest("m", "t", [{ id: 0, path: "a", text: "@@ -1 +1 @@" }], "v1");
-  const product = triageRequest("m", "t", [{ id: 0, path: "a", text: "@@ -1 +1 @@" }], "v1", { about: true });
+  const study = triageRequest("m", "t", [{ id: 0, path: "a", text: "@@ -1 +1 @@" }]);
+  const product = triageRequest("m", "t", [{ id: 0, path: "a", text: "@@ -1 +1 @@" }], { about: true });
   const text = (r: typeof study) => (r.system as { text: string }[])[0]!.text;
   assert.ok(!text(study).includes('"about"') && text(product).includes('"about"'));
   assert.equal(parseAbout(reply(JSON.stringify({ skip: [], about: " Adds coupons. " }))), "Adds coupons.");
