@@ -4,7 +4,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { costUsd } from "@vera/core/pricing";
-import { createTrace, record, totals, type AgentName, type Trace } from "@vera/core/trace";
+import { createTrace, record, type AgentName, type Trace } from "@vera/core/trace";
 import { mapperRequest, parseMapper, type Change, type Directory, type MapperOutput } from "@vera/agents/mapper";
 import { parseVisibility, visibilityRequest, type Visibility } from "@vera/agents/visibility";
 import { pagesRequest, parsePages, type Earlier, type Pages } from "@vera/agents/pages";
@@ -213,4 +213,3 @@ export async function review(url: string, opts: { apiKey: string; githubToken?: 
   }
 }
 
-export { totals };

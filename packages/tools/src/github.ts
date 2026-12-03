@@ -57,6 +57,9 @@ export function parsePullUrl(url: string): PullRef {
 /** Each call reports what it fetched and how long it took, for the trace. */
 export type OnCall = (call: { tool: string; input: unknown; ok: boolean; latencyMs: number; summary: string; error?: string }) => void;
 
+/** What client() returns: GitHub, as Vera's commands use it. */
+export type GitHub = ReturnType<typeof client>;
+
 export function client(token: string | undefined, onCall: OnCall = () => {}) {
   const headers: Record<string, string> = { Accept: "application/vnd.github+json", "User-Agent": "vera-review", "X-GitHub-Api-Version": "2022-11-28" };
   if (token) headers.Authorization = `Bearer ${token}`;
