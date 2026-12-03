@@ -8,19 +8,20 @@ import { foundMark, live, moveMark, type Todo } from "../moves.ts";
 import { lookRequest, parseLook } from "@vera/agents/investigate";
 import { headlineFor, loadSteps, movedSteps, walkthroughSection } from "../verify.ts";
 import { parseRecheck, recheckRequest } from "@vera/agents/recheck";
-import { people, readBrief, type Brief } from "../people.ts";
-import { message, readSent, sendAll } from "../slack.ts";
-import { CHECK, fromSlack, readPlan, status, statusBlock, toCheck, withStatus } from "../signoff.ts";
+import { readBrief, type Brief } from "../people.ts";
+import { readSent } from "../slack.ts";
+import { CHECK, readPlan, statusBlock, toCheck, withStatus } from "../signoff.ts";
 import { latestAnswers, open, readExam, readGrades, type Grades, type Understanding } from "../understanding.ts";
-import { ANSWER_NOTE, answers, pending, verifiedEvents } from "../threads.ts";
+import { ANSWER_NOTE, pending } from "../threads.ts";
 import { explainRequest, parseExplanation } from "@vera/agents/explainer";
 import { refused, sealFor, type Seal } from "../sealed.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { gradeRequest, parseJson, type Grade } from "@vera/agents/examiner";
 import { counts, parseSignoff, type Signoff } from "@vera/rules";
 import { client as github, parsePullUrl, type Comment, type GitHub, type LineComment, type Pull, type PullRef, type PullReview } from "@vera/tools/github";
-import { designEvent, designStates, okReplies, type Design, type DesignState } from "../design.ts";
+import { designStates, okReplies } from "../design.ts";
 import { args, flag, model, optional, SLACK_APP, warn } from "../cli.ts";
+import { signedOff, updateSlack } from "../flow.ts";
 
 /** Updates the sign-off check. It's a side job: if the token can't write
  * checks, the review still stands, so this warns instead of failing. */
@@ -142,12 +143,6 @@ async function explain(gh: GitHub, ref: PullRef, pull: Pull, brief: Brief, at: n
     .catch((err) => warn("Vera's answer wasn't posted", err));
 }
 
-/** The design threads for a designer's Slack message. */
-export const designLinks = (designs: Design[] | undefined, states: DesignState[] | undefined) => {
-  const links = (designs ?? []).flatMap((d, i) => (d.threadUrl ? [{ what: d.what, url: d.threadUrl, page: d.page, ok: !!states?.[i]?.ok }] : []));
-  return links.length ? { designs: links } : {};
-};
-
 /** `vera sign-off`: the check, the comment's status, Slack, and replies in the threads. */
 export async function runSignOff(): Promise<number> {
   const token = optional("GITHUB_TOKEN");
@@ -176,8 +171,6 @@ export async function runSignOff(): Promise<number> {
   }
   // Which Slack message went to whom, as Vera signed it: a Slack sign-off or answer counts only from there.
   const sent = readSent(vera.body, seal);
-  const { comments, refused: unmatched } = fromSlack(raw, SLACK_APP, sent);
-  if (unmatched) warn(`${unmatched} Slack ${unmatched === 1 ? "sign-off didn't" : "sign-offs didn't"} count: ${unmatched === 1 ? "it didn't come" : "they didn't come"} from the Slack conversation Vera has on record for that person. A Slack server deployed before this check doesn't say which conversation; redeploy it.`);
   const reviews = await gh.reviews(ref);
   // A comment from before the blocks per person has no brief, and shows its questions elsewhere.
   const stored = readBrief(vera.body, seal);
@@ -194,11 +187,11 @@ export async function runSignOff(): Promise<number> {
     }
     brief = lv.brief;
   }
-  const answered = brief?.verify && lines ? answers(brief.spots, lines, SLACK_APP, sent) : null;
   // Design threads: ok in every one signs off design (design.ts).
   const states = brief?.designs && lines ? designStates(brief.designs, lines, asks, pull.author) : undefined;
-  const ticks = [...(answered && lines ? verifiedEvents(answered.verified, lines) : []), ...(brief?.designs && states ? designEvent(brief.designs, states) : [])];
-  const s = status(asks, pull.author, reviews, comments, MARKER, ticks);
+  const { s, answered, comments, refused: unmatched } = signedOff({ asks, author: pull.author, reviews, comments: raw, app: SLACK_APP, sent,
+    spots: brief?.verify ? brief.spots : undefined, lines, designs: brief?.designs, states });
+  if (unmatched) warn(`${unmatched} Slack ${unmatched === 1 ? "sign-off didn't" : "sign-offs didn't"} count: ${unmatched === 1 ? "it didn't come" : "they didn't come"} from the Slack conversation Vera has on record for that person. A Slack server deployed before this check doesn't say which conversation; redeploy it.`);
   const { u, grades } = await understanding(vera.body, seal, s, reviews, comments);
   await writeCheck(token, ref, pull.headSha, s, u);
   // The comment's status block too, so it doesn't say "waiting" after someone signed off.
@@ -210,11 +203,8 @@ export async function runSignOff(): Promise<number> {
   // Each person's Slack message too, when they were sent one.
   const slackToken = optional("SLACK_BOT_TOKEN");
   if (slackToken && brief && Object.keys(sent).length) {
-    const pr = { url: ref.url, repo: `${ref.owner}/${ref.repo}`, number: ref.number, title: pull.title, author: pull.author };
-    const extra = { ...(brief.summary ? { summary: brief.summary } : {}), ...(brief.ai ? { ai: brief.ai } : {}), ...(brief.walk ? { walk: brief.walk } : {}), ...(exam ? { why: exam.why } : {}), signOff: !!SLACK_APP,
-      ...(brief.verify ? { verify: { spots: brief.spots, ...(answered ? { status: answered.status } : {}) } } : {}),
-      ...designLinks(brief.designs, states) };
-    const { problems } = await sendAll(slackToken, new Map(), people(asks, brief, exam?.questions ?? []), (p) => message(p, pr, s, extra, u), sent);
+    const { problems } = await updateSlack({ token: slackToken, ids: new Map(), ref, title: pull.title, author: pull.author, asks, brief,
+      exam: exam ? { questions: exam.questions, why: exam.why } : null, s, u, lines: brief.verify ? lines : null, states, app: SLACK_APP, sent });
     for (const p of problems) warn(`Slack message not updated for ${p}`);
   }
   if (body && body !== vera.body) await gh.comment(ref, body, MARKER).catch((e) => warn("Vera's comment wasn't updated", e));
