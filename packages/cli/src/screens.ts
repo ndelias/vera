@@ -18,6 +18,7 @@ import { isPagePath, pagesRequest, parsePages, type Mark } from "@vera/agents/pa
 import type { Screens } from "@vera/rules";
 import type { Deployed, Pull, SavedFile } from "@vera/tools/github";
 import type { Design } from "./design.ts";
+import { mdText } from "./text.ts";
 
 export type Size = "desktop" | "phone";
 export const SIZES: Record<Size, { width: number; height: number; scale: number; maxHeight: number }> = {
@@ -168,7 +169,7 @@ const cellFor = (s: Shot | undefined, url: (name: string) => string, alt: string
 
 /** Shots belong together by design change when there are changes, by page otherwise. */
 const groupOf = (s: Shot) => (s.change !== undefined ? `c${s.change}` : `p${s.page}`);
-const nameOf = (s: Shot, captions: string[]) => (s.change !== undefined && captions[s.change] ? `${s.change + 1}. ${captions[s.change]!.replace(/</g, "&lt;")} · \`${s.page}\`` : `\`${s.page}\``);
+const nameOf = (s: Shot, captions: string[]) => (s.change !== undefined && captions[s.change] ? `${s.change + 1}. ${mdText(captions[s.change]!)} · \`${s.page}\`` : `\`${s.page}\``);
 
 /** Before and after for each group, desktop first, phone folded away when there's both; then a line
  * for each one that couldn't be photographed, and one for shots that are the top of the page. */

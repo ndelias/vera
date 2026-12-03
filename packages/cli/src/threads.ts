@@ -10,8 +10,10 @@ import { slackAnswerer, type SignoffEvent } from "@vera/rules";
 import type { FileHunk } from "@vera/agents/triage";
 import type { LineComment, NewLineComment } from "@vera/tools/github";
 import type { Spot } from "./people.ts";
-import { span } from "./verify.ts";
+import { overlaps, span } from "./verify.ts";
 import { sentHere } from "./signoff.ts";
+import { handle, isBot, replies, roots } from "./comments.ts";
+import { mdText, RISK, sentence } from "./text.ts";
 import type { Sent } from "./slack.ts";
 
 export type Verdict = "verified" | "change" | "question" | "skip" | null;
@@ -19,33 +21,26 @@ export type SpotStatus = { verified: string[]; change: string[]; asked: boolean 
 
 const MARK = "<!-- vera-spot -->";
 const NEAR = 3;
-const handle = (who: string) => who.replace(/^@/, "").toLowerCase();
-const isBot = (who: string) => who.endsWith("[bot]");
 
 /** Where a spot's thread goes: its lines, kept inside one hunk of the diff (GitHub only
  * takes comments on lines the diff shows), or null when none of them are. */
 export function placement(spot: { file: string; lines: string }, hunks: FileHunk[]): { line: number; start?: number } | null {
   const at = span(spot.lines);
   if (!at) return null;
-  const h = hunks.find((x) => x.path === spot.file && x.start <= at[1] && at[0] <= x.end);
+  const h = hunks.find((x) => overlaps(x, spot.file, at));
   if (!h) return null;
   const start = Math.max(at[0], h.start);
   const line = Math.min(at[1], h.end);
   return start < line ? { line, start } : { line };
 }
 
-const ROLE = { high: "High", medium: "Medium", low: "Low" } as const;
-/** Model-written text as plain text on one line. */
-const plain = (s: string) => s.replace(/</g, "&lt;").replace(/\s*\n\s*/g, " ").trim();
-const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? plain(s) : `${plain(s)}.`);
-
 export function threadBody(spot: Spot, k: number, n: number): string {
   const who = spot.who.length ? ` · for ${spot.who.join(", ")}` : "";
   return [
     MARK,
-    `**Verify ${k} of ${n}** · ${ROLE[spot.risk]} risk${who}`,
+    `**Verify ${k} of ${n}** · ${RISK[spot.risk]} risk${who}`,
     "",
-    `${sentence(spot.what)} ${sentence(spot.why)}`,
+    `${mdText(sentence(spot.what))} ${mdText(sentence(spot.why))}`,
     "",
     HINT,
   ].join("\n");
@@ -73,8 +68,7 @@ export function staleBody(body: string): string {
 export function refresh(spots: Spot[], comments: LineComment[], ids: (number | null)[]): { id: number; body: string }[] {
   // Outdated threads too (GitHub gives them no line once their code changed): they're never
   // reused, so they're only ever marked no longer flagged.
-  const roots = comments.filter((c) => !c.replyTo && isBot(c.who) && c.body.includes(MARK));
-  return roots.flatMap((r) => {
+  return roots(comments, MARK).flatMap((r) => {
     const i = ids.indexOf(r.id);
     const body = i >= 0 ? threadBody(spots[i]!, i + 1, spots.length) : staleBody(r.body);
     return body === r.body ? [] : [{ id: r.id, body }];
@@ -91,7 +85,7 @@ export function pending(spots: Spot[], comments: LineComment[]): { react: { id: 
   const questions: { spot: number; id: number; who: string }[] = [];
   spots.forEach((s, i) => {
     if (!s.thread) return;
-    const thread = comments.filter((c) => c.replyTo === s.thread).sort((a, b) => a.at.localeCompare(b.at));
+    const thread = replies(comments, s.thread);
     const mine = new Set(s.who.map(handle));
     thread.forEach((c, k) => {
       if (isBot(c.who)) return;
@@ -107,11 +101,11 @@ export function pending(spots: Spot[], comments: LineComment[]): { react: { id: 
 /** Threads Vera started before, on lines the new spot still covers, are reused, so a push
  * doesn't lose the conversation. Returns each spot's thread id, or null when it needs one. */
 export function reuse(spots: Spot[], comments: LineComment[]): (number | null)[] {
-  const roots = comments.filter((c) => !c.replyTo && isBot(c.who) && c.body.includes(MARK) && c.line !== null);
+  const placed = roots(comments, MARK).filter((c) => c.line !== null);
   const taken = new Set<number>();
   return spots.map((s) => {
     const at = span(s.lines);
-    const hit = at && roots.find((r) => !taken.has(r.id) && r.path === s.file && r.line! >= at[0] - NEAR && r.line! <= at[1] + NEAR);
+    const hit = at && placed.find((r) => !taken.has(r.id) && r.path === s.file && r.line! >= at[0] - NEAR && r.line! <= at[1] + NEAR);
     if (!hit) return null;
     taken.add(hit.id);
     return hit.id;
@@ -164,7 +158,7 @@ export function answers(spots: Spot[], all: LineComment[], app?: string, sent: S
     const out: SpotStatus = { verified: [], change: [], asked: false };
     if (!s.thread) return out;
     const mine = new Set(s.who.map(handle));
-    for (const c of comments.filter((x) => x.replyTo === s.thread && !isBot(x.who)).sort((a, b) => a.at.localeCompare(b.at))) {
+    for (const c of replies(comments, s.thread).filter((x) => !isBot(x.who))) {
       const v = verdict(c.body);
       if (v === "question") out.asked = true;
       if ((v === "verified" || v === "change") && mine.has(handle(c.who))) latest.set(`${i}:${handle(c.who)}`, { v, at: c.at });

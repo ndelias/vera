@@ -21,20 +21,16 @@ import type { Sent } from "./slack.ts";
 import type { LineComment } from "@vera/tools/github";
 import type { Design, DesignState } from "./design.ts";
 import { testShotsSection } from "./test-shots.ts";
+import { section } from "./comments.ts";
+import { mdText, sentence, startLine } from "./text.ts";
 
 export const MARKER = "<!-- vera-review -->";
-
-const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
-/** Model-written text goes in as text: no HTML outside code spans, so it can't open a
- * <details> or hide a marker (inside backticks GitHub shows "<" as it is); one line, so
- * it stays on its line. */
-const plain = (s: string) => s.split(/(`[^`]*`)/).map((part, i) => (i % 2 ? part : part.replace(/</g, "&lt;"))).join("").replace(/\s*\n\s*/g, " ");
 
 /** A link to the lines in the PR's "Files changed" view, which anchors each
  * file by the SHA-256 of its path and each line by R<number>. */
 function linesLink(r: Review, file: string, lines: string): string | null {
   if (!r.pull.files.some((f) => f.path === file)) return null;
-  return fileLink(r.pull.ref, file, Number(/\d+/.exec(lines)?.[0] ?? 0));
+  return fileLink(r.pull.ref, file, startLine(lines));
 }
 
 /** A file's lines in the pull request's diff (GitHub names each file's diff by its path's hash). */
@@ -42,22 +38,6 @@ export function fileLink(ref: { owner: string; repo: string; number: number }, f
   return `https://github.com/${ref.owner}/${ref.repo}/pull/${ref.number}/files#diff-${createHash("sha256").update(file).digest("hex")}${line ? `R${line}` : ""}`;
 }
 
-/** Parts of Vera's comment a reply redraws without the agents (moves.ts): the headline and the
- * walkthrough, each between its markers, as the sign-off block is between its own. */
-const open = (name: string) => `<!-- vera-${name} -->`;
-const close = (name: string) => `<!-- /vera-${name} -->`;
-/** `screens` holds the design call's screenshots (screens.ts), added when the preview is ready. */
-type SectionName = "head" | "walk" | "screens";
-export const section = (name: SectionName, content: string[]) => [open(name), ...content, close(name)];
-/** What a section holds now, or null when the comment doesn't have it. */
-export function sectionOf(body: string, name: SectionName): string[] | null {
-  const a = body.indexOf(open(name)), b = body.indexOf(close(name));
-  return a >= 0 && b > a ? body.slice(a + open(name).length, b).split("\n").slice(1, -1) : null;
-}
-export function withSection(body: string, name: SectionName, content: string[]): string {
-  const a = body.indexOf(open(name)), b = body.indexOf(close(name));
-  return a >= 0 && b > a ? body.slice(0, a) + section(name, content).join("\n") + body.slice(b + close(name).length) : body;
-}
 /** A stored walkthrough bigger than this isn't kept: a GitHub comment holds 65,536 characters. */
 const MAX_STEPS = 24_000;
 
@@ -118,10 +98,10 @@ export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.as
 
   if (v) lines.push(HEADER, "");
   if (!r.brief) lines.push("_The Briefer gave no answer this time._");
-  else if (r.brief.summary) lines.push(`_${plain(r.brief.summary)}_`);
+  else if (r.brief.summary) lines.push(`_${mdText(r.brief.summary)}_`);
   if (v) lines.push("", ...section("head", [headlineFor(v, lv.spots)]));
-  if (brief.about) lines.push("", `**What this change does:** ${plain(brief.about)}`);
-  if (r.ai.length) lines.push("", `> ${aiFlag()} ${plain(sentence(r.ai.join(", ")))}`);
+  if (brief.about) lines.push("", `**What this change does:** ${mdText(brief.about)}`);
+  if (r.ai.length) lines.push("", `> ${aiFlag()} ${mdText(sentence(r.ai.join(", ")))}`);
 
   const view = { brief: lv, exam: exam ? { questions: exam.questions.map((q) => q.question), why: exam.why } : null, ...(threads ? { status: answers(lv.spots, threads.comments, threads.app, threads.sent).status } : {}), ...(states ? { designs: states } : {}) };
   lines.push("", statusBlock(s, r.plan.asks, seal, u, {}, view), "");
@@ -135,7 +115,7 @@ export function toMarkdown(r: Review, seal: Seal, s: Signoff = signoff(r.plan.as
   // A design call nobody was asked to sign off on is still shown to everyone: someone on the
   // team shaped it, designer or not (Nahuel's call, 30 Nov 2026).
   if (r.design?.visible && !r.plan.asks.some((a) => a.role === "design")) {
-    lines.push("###### DESIGN CALL", "", `${r.design.confidence === "high" ? "" : "Possibly a design call: "}${sentence(plain(r.design.what))} Nobody was asked to sign off on design, so whoever shaped it should take a look.`, "");
+    lines.push("###### DESIGN CALL", "", `${r.design.confidence === "high" ? "" : "Possibly a design call: "}${sentence(mdText(r.design.what))} Nobody was asked to sign off on design, so whoever shaped it should take a look.`, "");
   }
 
   // Screenshots of the design call, once its preview is ready (screens.ts): empty until then.

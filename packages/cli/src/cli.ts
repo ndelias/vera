@@ -29,4 +29,3 @@ export const model = () => flag("--model", DEFAULT_MODEL);
 /** The GitHub App that posts sign-offs from Slack (the `slack-app` input). Not a secret. */
 export const SLACK_APP = process.env.SLACK_APP?.trim() || undefined;
 
-export const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);

@@ -2,10 +2,10 @@
 // person's Anthropic key for Vera (../key.ts).
 
 import { readFileSync } from "node:fs";
-import { askHidden, ghInstalled, ghToken, version } from "../solo.ts";
+import { version } from "../solo.ts";
+import { askHidden, confirm, ghInstalled, ghToken, keyLooksRight, yes } from "../terminal.ts";
 import { claudeDir, describe as setupLines, install, NEXT, plan as setupPlan, skillSource } from "../setup.ts";
 import { findKey, keyFile, saveKey, shown } from "../key.ts";
-import { createInterface } from "node:readline/promises";
 import { args } from "../cli.ts";
 
 export async function runSetup(): Promise<number> {
@@ -20,19 +20,12 @@ export async function runSetup(): Promise<number> {
   const gh = !ghInstalled() ? "missing" : ghToken() ? "in" : "out";
   const had = findKey();
   console.log(setupLines(p, version(), had?.from ?? null, gh, shown()).join("\n"));
-  const yes = args.includes("--yes") || args.includes("-y");
-  const ask = async (q: string) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    const a = await rl.question(q);
-    rl.close();
-    return /^y(es)?$/i.test(a.trim());
-  };
   if (p.action !== "current") {
-    if (!yes && !process.stdin.isTTY) {
+    if (!yes() && !process.stdin.isTTY) {
       console.log("\nNothing written. Run it again with --yes to add it.");
       return 0;
     }
-    if (!yes && !(await ask(`\n${p.action === "add" ? "Add" : "Update"} it? [y/N] `))) {
+    if (!(await confirm(`\n${p.action === "add" ? "Add" : "Update"} it? [y/N] `))) {
       console.log("Nothing written.");
       return 0;
     }
@@ -42,12 +35,12 @@ export async function runSetup(): Promise<number> {
   // The key, saved for Vera: asked when there's none of Vera's own, or with --key to change it.
   // Only in a terminal, where it can be typed without showing; never with --yes.
   const change = args.includes("--key");
-  if ((change || !had || had.from === "ANTHROPIC_API_KEY") && !yes && process.stdin.isTTY) {
+  if ((change || !had || had.from === "ANTHROPIC_API_KEY") && !yes() && process.stdin.isTTY) {
     const q = change && had?.from === "saved" ? "Replace Vera's saved Anthropic key?" : "Save an Anthropic key for Vera?";
-    if (await ask(`\n${q} It's kept in ${shown()}, which only you can read, and Claude Code never reads it. [y/N] `)) {
+    if (await confirm(`\n${q} It's kept in ${shown()}, which only you can read, and Claude Code never reads it. [y/N] `)) {
       const key = await askHidden("Paste the key (it won't be shown): ");
       if (!key) console.log("No key, so nothing saved.");
-      else if (!/^sk-ant-/.test(key) && !(await ask("That doesn't look like an Anthropic key (they start with sk-ant-). Save it anyway? [y/N] "))) console.log("Nothing saved.");
+      else if (!(await keyLooksRight(key))) console.log("Nothing saved.");
       else {
         saveKey(key, keyFile());
         console.log(`Saved Vera's key in ${shown()}.${had?.from === "ANTHROPIC_API_KEY" ? " Vera uses it from now on; if ANTHROPIC_API_KEY is in your shell profile only for Vera, you can take it out." : ""}`);

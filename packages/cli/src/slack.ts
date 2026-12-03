@@ -13,6 +13,7 @@ import type { Person } from "./people.ts";
 import { pattern, record, readRecord, type Seal } from "./sealed.ts";
 import type { Understanding } from "./understanding.ts";
 import { roleState, spotState } from "./view.ts";
+import { AS, lineLabel, RISK, roleName, sentence, slackText } from "./text.ts";
 
 /** The message each person was sent, by lowercased handle. */
 export type Sent = Record<string, { channel: string; ts: string }>;
@@ -36,12 +37,6 @@ export function withSent(body: string, sent: Sent, seal: Seal): string {
   return i < 0 ? `${body}\n${sentMarker(sent, seal)}` : `${body.slice(0, i)}\n${sentMarker(sent, seal)}${body.slice(i)}`;
 }
 
-const AS = { ask: "", "ask-lead": " (as lead)", suggest: " (possible owner)" } as const;
-const ROLE = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
-const RISK = { high: "High", medium: "Medium", low: "Low" } as const;
-/** Model-written text in Slack's mrkdwn: &, < and > escaped (so it can't make links or mentions), on one line. */
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\s*\n\s*/g, " ").trim();
-const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 const section = (text: string) => ({ type: "section", text: { type: "mrkdwn", text: text.slice(0, 3000) } });
 const context = (text: string) => ({ type: "context", elements: [{ type: "mrkdwn", text: text.slice(0, 3000) }] });
 
@@ -55,13 +50,13 @@ export type VerifyExtra = { spots: Spot[]; status?: SpotStatus[] };
 function spotBlocks(x: Spot, who: string, pr: Pr, v: VerifyExtra, buttons: boolean): object[] {
   const i = v.spots.indexOf(x);
   const st = v.status?.[i];
-  const at = x.lines.startsWith("L") ? x.lines : `L${x.lines}`;
+  const at = lineLabel(x.lines);
   const link = x.threadUrl ?? x.url;
-  const where = link ? `<${link}|\`${x.label}\` ${esc(at)}>` : `\`${x.label}\` ${esc(at)}`;
+  const where = link ? `<${link}|\`${x.label}\` ${slackText(at)}>` : `\`${x.label}\` ${slackText(at)}`;
   // "to verify" goes without saying under "Verify 1 of 3".
   const state = spotState(x, who, st);
   const said = [...(state.open ? [] : [`*${state.text}*`]), ...state.notes].map((n) => ` · ${n}`).join("");
-  const head = section(`*Verify ${i + 1} of ${v.spots.length}* · ${RISK[x.risk]} · ${where}${said}\n${esc(sentence(x.what))} ${esc(sentence(x.why))}`);
+  const head = section(`*Verify ${i + 1} of ${v.spots.length}* · ${RISK[x.risk]} · ${where}${said}\n${slackText(sentence(x.what))} ${slackText(sentence(x.why))}`);
   if (!buttons || state.done || !x.thread) return [head];
   const value = JSON.stringify({ url: pr.url, spot: i });
   const button = (text: string, action_id: string, primary = false) => ({ type: "button", text: { type: "plain_text", text }, action_id, value, ...(primary ? { style: "primary" } : {}) });
@@ -74,26 +69,26 @@ export type DesignLink = { what: string; url: string; page: string; state: { ok:
 export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string; ai?: string[]; why?: string; signOff?: boolean; verify?: VerifyExtra; walk?: { steps: number; verify: number; skim: number; cleared: number }; designs?: DesignLink[] }, u?: Understanding): Message {
   const roles = p.asks.map((a) => {
     const state = roleState(s.roles.find((x) => x.role === a.role), p.who, u);
-    return `${state.done ? "✓" : "○"} *${ROLE(a.role)}*${AS[a.action]} · ${state.text}${a.why ? ` · ${esc(a.why.replace(/\.$/, ""))}` : ""}`;
+    return `${state.done ? "✓" : "○"} *${roleName(a.role)}*${AS[a.action]} · ${state.text}${a.why ? ` · ${slackText(a.why.replace(/\.$/, ""))}` : ""}`;
   });
   const v = extra.verify;
   const look = [
     ...(v ? p.spots.flatMap((x) => spotBlocks(x, p.who, pr, v, !!extra.signOff)) : []),
     ...(v ? [] : p.spots).map((x) => {
-      const at = x.lines.startsWith("L") ? x.lines : `L${x.lines}`;
-      const where = x.url ? `<${x.url}|\`${x.label}\` ${esc(at)}>` : `\`${x.label}\` ${esc(at)}`;
-      return section(`*${RISK[x.risk]}* · ${where} · ${esc(sentence(x.what))}\n${esc(sentence(x.why))}`);
+      const at = lineLabel(x.lines);
+      const where = x.url ? `<${x.url}|\`${x.label}\` ${slackText(at)}>` : `\`${x.label}\` ${slackText(at)}`;
+      return section(`*${RISK[x.risk]}* · ${where} · ${slackText(sentence(x.what))}\n${slackText(sentence(x.why))}`);
     }),
-    ...(p.design ? [section(`*The design:* ${esc(sentence(p.design))}`), ...(extra.designs?.length
-      ? [section(extra.designs.map((d) => `${d.state.ok ? "✓" : "○"} <${d.url}|${esc(d.what)}>${d.page ? ` · \`${esc(d.page)}\`` : ""} · *${d.state.text}*`).join("\n")), context("Reply ok in each design thread on GitHub. Screenshots come in each once the preview is ready.")]
+    ...(p.design ? [section(`*The design:* ${slackText(sentence(p.design))}`), ...(extra.designs?.length
+      ? [section(extra.designs.map((d) => `${d.state.ok ? "✓" : "○"} <${d.url}|${slackText(d.what)}>${d.page ? ` · \`${slackText(d.page)}\`` : ""} · *${d.state.text}*`).join("\n")), context("Reply ok in each design thread on GitHub. Screenshots come in each once the preview is ready.")]
       : [context("When the pull request has a preview, Vera adds before-and-after screenshots to its comment.")])] : []),
-    ...(p.docs.length ? [section(`*The docs:* ${p.docs.slice(0, 5).map((f) => `\`${esc(f)}\``).join(", ")}${p.docs.length > 5 ? ` and ${p.docs.length - 5} more` : ""}`)] : []),
+    ...(p.docs.length ? [section(`*The docs:* ${p.docs.slice(0, 5).map((f) => `\`${slackText(f)}\``).join(", ")}${p.docs.length > 5 ? ` and ${p.docs.length - 5} more` : ""}`)] : []),
   ];
   const answered = !!s.roles.find((r) => r.role === "engineer")?.by;
   const questions = p.questions.length && !answered ? [
     { type: "divider" },
-    section(`*Before you sign off*\n${p.questions.map((q, i) => `${i + 1}. ${esc(q)}`).join("\n")}`),
-    context(`${extra.why ? `Asked because ${esc(extra.why)}. ` : ""}${extra.signOff
+    section(`*Before you sign off*\n${p.questions.map((q, i) => `${i + 1}. ${slackText(q)}`).join("\n")}`),
+    context(`${extra.why ? `Asked because ${slackText(extra.why)}. ` : ""}${extra.signOff
       ? "You answer them when you sign off: press Sign off below. A sentence or two each; Vera shows the result next to your sign-off and never blocks the merge."
       : "Answer on the pull request when you sign off, numbered: in your approval or under `/vera sign-off`."}`),
   ] : [];
@@ -103,14 +98,14 @@ export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string
     type: "actions",
     elements: [{ type: "button", style: "primary", text: { type: "plain_text", text: "Sign off" }, action_id: SIGN_OFF_ACTION, value: pr.url }],
   }] : [];
-  const mine = p.asks.map((a) => ROLE(a.role)).join(", ");
+  const mine = p.asks.map((a) => roleName(a.role)).join(", ");
   return {
     text: `Vera asks you to review ${pr.repo}#${pr.number} (${mine}): ${pr.title}`,
     metadata: { event_type: PR_EVENT, event_payload: { url: pr.url } },
     blocks: [
       { type: "header", text: { type: "plain_text", text: `Review: ${pr.title}`.slice(0, 150) } },
-      section(`<${pr.url}|${pr.repo}#${pr.number}> by ${esc(pr.author)}${extra.summary ? `\n_${esc(extra.summary)}_` : ""}`),
-      ...(extra.ai?.length ? [context(`*Likely AI-written:* ${esc(sentence(extra.ai.join(", ")))}`)] : []),
+      section(`<${pr.url}|${pr.repo}#${pr.number}> by ${slackText(pr.author)}${extra.summary ? `\n_${slackText(extra.summary)}_` : ""}`),
+      ...(extra.ai?.length ? [context(`*Likely AI-written:* ${slackText(sentence(extra.ai.join(", ")))}`)] : []),
       section(roles.join("\n")),
       ...(look.length ? [{ type: "divider" }, section(v && p.spots.length ? "*Verify these spots*" : "*Where to look*"), ...look] : []),
       ...(extra.walk ? [context(`*The whole change in ${extra.walk.steps} ${extra.walk.steps === 1 ? "step" : "steps"}* (${[

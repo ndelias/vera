@@ -5,7 +5,7 @@
 // request, and points to the one-click Vera Agents install. Nothing goes straight to the
 // default branch, and secrets are never printed or written to a file.
 
-import { execFileSync } from "node:child_process";
+import { gh } from "./terminal.ts";
 
 export const WORKFLOW_PATH = ".github/workflows/vera.yml";
 export const BRANCH = "vera-setup";
@@ -123,15 +123,6 @@ export function teamPlan(s: TeamState): string[] {
   ];
 }
 
-/** gh, with its output. Throws gh's own message when it fails; `input` goes to gh's stdin and nowhere else. */
-export function gh(args: string[], input?: string): string {
-  try {
-    return execFileSync("gh", args, { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 30_000, ...(input !== undefined ? { input } : {}) }).trim();
-  } catch (e) {
-    const err = e as { stderr?: string; message: string };
-    throw new Error((err.stderr || err.message).split("\n")[0]!.replace(/^gh: /, ""));
-  }
-}
 const ghJson = <T>(args: string[]): T => JSON.parse(gh(args)) as T;
 
 /** gh's error for something that isn't there. */
@@ -193,7 +184,7 @@ export function readState(repoArg: string | undefined, version: string): TeamSta
 }
 
 /** Saves a secret on the repo: the value goes to gh on stdin, never on a command line or to a file. */
-export const setSecret = (repo: string, name: string, value: string) => gh(["secret", "set", name, "--repo", repo], value);
+export const setSecret = (repo: string, name: string, value: string) => gh(["secret", "set", name, "--repo", repo], { input: value });
 
 /** Puts the files on a fresh vera-setup branch (vera-setup-2… when that's taken) and returns its name. */
 export function pushFiles(s: TeamState, files: { path: string; text: string }[]): string {

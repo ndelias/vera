@@ -10,19 +10,12 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { KeySource } from "./key.ts";
+import { findUp } from "./terminal.ts";
 
 export const SKILL = "vera-review";
 
 /** The skill as this package ships it: skills/vera-review/SKILL.md, above this file. */
-export function skillSource(from = dirname(fileURLToPath(import.meta.url))): string | null {
-  let dir = from;
-  for (let i = 0; i < 6; i++) {
-    const file = join(dir, "skills", SKILL, "SKILL.md");
-    if (existsSync(file)) return file;
-    dir = dirname(dir);
-  }
-  return null;
-}
+export const skillSource = (from = dirname(fileURLToPath(import.meta.url))): string | null => findUp(from, join("skills", SKILL, "SKILL.md"));
 
 /** Claude Code's folder: CLAUDE_CONFIG_DIR when it's set, ~/.claude otherwise. */
 export const claudeDir = (env: NodeJS.ProcessEnv = process.env, home = homedir()) => env.CLAUDE_CONFIG_DIR?.trim() || join(home, ".claude");

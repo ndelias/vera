@@ -10,6 +10,7 @@
 
 import { clearedFor, type FileHunk, type Skip, type SkipReason } from "@vera/agents/triage";
 import type { Spot, StoredStep } from "./people.ts";
+import { mdCell, startLine } from "./text.ts";
 
 export type Range = { file: string; label: string; ranges: string; lines: number; url: string | null };
 export type Cleared = Range & { reason: SkipReason; note: string; engineersOnly: boolean };
@@ -48,7 +49,19 @@ function changedIn(h: FileHunk, a: number, b: number): string[] {
   return out;
 }
 
+/** Whether a hunk of the diff falls in a file's lines a..b (a spot's span). */
+export const overlaps = (h: FileHunk, file: string, at: [number, number] | null): boolean => !!at && h.path === file && h.start <= at[1] && at[0] <= h.end;
+
 const join = (hs: FileHunk[]) => hs.map((h) => (h.start === h.end ? `L${h.start}` : `L${h.start}–${h.end}`)).join(", ");
+const changed = (hs: FileHunk[]) => hs.reduce((n, h) => n + h.changed, 0);
+function group(hs: FileHunk[], key: (h: FileHunk) => string): Map<string, FileHunk[]> {
+  const out = new Map<string, FileHunk[]>();
+  for (const h of hs) out.set(key(h), [...(out.get(key(h)) ?? []), h]);
+  return out;
+}
+/** One file's hunks as a row: its ranges, how many lines changed, and a link to the first. */
+const rangeRow = (file: string, hs: FileHunk[], label: (file: string) => string, link: (file: string, line: number) => string | null): Range =>
+  ({ file, label: label(file), ranges: join(hs), lines: changed(hs), url: link(file, hs[0]!.start) });
 
 export function verifyView(
   hunks: FileHunk[],
@@ -58,7 +71,7 @@ export function verifyView(
   link: (file: string, line: number) => string | null,
 ): VerifyView {
   const spans = spots.map((s) => ({ file: s.file, at: span(s.lines) }));
-  const inSpot = (h: FileHunk) => spans.some((s) => s.file === h.path && s.at && h.start <= s.at[1] && s.at[0] <= h.end);
+  const inSpot = (h: FileHunk) => spans.some((s) => overlaps(h, s.file, s.at));
   const why = new Map((skips ? clearedFor(skips, "engineer") : []).map((s) => [s.hunk, s]));
 
   const also: FileHunk[] = [];
@@ -69,22 +82,11 @@ export function verifyView(
   }
 
   // One row per file for Also changed; one per file and reason for Cleared.
-  const byFile = new Map<string, FileHunk[]>();
-  for (const h of also) byFile.set(h.path, [...(byFile.get(h.path) ?? []), h]);
-  const alsoRows = [...byFile].map(([file, hs]) => ({ file, label: label(file), ranges: join(hs), lines: hs.reduce((n, h) => n + h.changed, 0), url: link(file, hs[0]!.start) }));
-
-  const byReason = new Map<string, FileHunk[]>();
-  for (const h of cleared) {
-    const k = `${h.path}\u0000${why.get(h.id)!.reason}`;
-    byReason.set(k, [...(byReason.get(k) ?? []), h]);
-  }
-  const clearedRows = [...byReason].map(([k, hs]) => {
+  const alsoRows = [...group(also, (h) => h.path)].map(([file, hs]) => rangeRow(file, hs, label, link));
+  const clearedRows = [...group(cleared, (h) => `${h.path}\u0000${why.get(h.id)!.reason}`)].map(([k, hs]) => {
     const [file, reason] = k.split("\u0000") as [string, SkipReason];
     const first = why.get(hs[0]!.id)!;
-    return {
-      file, label: label(file), ranges: join(hs), lines: hs.reduce((n, h) => n + h.changed, 0), url: link(file, hs[0]!.start),
-      reason, note: first.note, engineersOnly: clearedFor([first], "any").length === 0,
-    };
+    return { ...rangeRow(file, hs, label, link), reason, note: first.note, engineersOnly: clearedFor([first], "any").length === 0 };
   });
 
   // Changed lines inside the spots, each counted once: a spot's range can take in unchanged lines
@@ -92,12 +94,12 @@ export function verifyView(
   const inSpots = new Set(spans.flatMap((s) => hunks.filter((h) => h.path === s.file && s.at).flatMap((h) => changedIn(h, s.at![0], s.at![1]))));
 
   return {
-    total: hunks.reduce((n, h) => n + h.changed, 0),
+    total: changed(hunks),
     spotLines: inSpots.size,
     also: alsoRows.sort((a, b) => b.lines - a.lines),
-    alsoLines: also.reduce((n, h) => n + h.changed, 0),
+    alsoLines: changed(also),
     cleared: clearedRows.sort((a, b) => b.lines - a.lines),
-    clearedLines: cleared.reduce((n, h) => n + h.changed, 0),
+    clearedLines: changed(cleared),
     triaged: skips !== null,
   };
 }
@@ -121,10 +123,12 @@ const REASON: Record<SkipReason, string> = {
 };
 const MAX_ROWS = 25;
 const n = (x: number, one: string, many = `${one}s`) => `${x.toLocaleString("en-US")} ${x === 1 ? one : many}`;
-/** Model-written text as plain text on one line, safe in a table cell. */
-const cell = (s: string) => s.replace(/</g, "&lt;").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 const where = (r: Range) => (r.url ? `[\`${r.label}\`](${r.url} "${r.file}") ${r.ranges}` : `\`${r.label}\` ${r.ranges}`);
 const more = (rows: unknown[]) => (rows.length > MAX_ROWS ? [`- and ${n(rows.length - MAX_ROWS, "more file")}`] : []);
+
+/** How much Vera cleared, after what to verify: "1,200 of 1,500 changed lines cleared by Vera". */
+const clearedClause = (v: Pick<VerifyView, "total" | "clearedLines" | "triaged">) =>
+  !v.triaged ? "Vera couldn't clear anything this time" : v.clearedLines ? `${v.clearedLines.toLocaleString("en-US")} of ${n(v.total, "changed line")} cleared by Vera` : n(v.total, "changed line");
 
 /** The line under the summary: what to verify, and how much Vera cleared. */
 export function headline(v: Pick<VerifyView, "total" | "spotLines" | "clearedLines" | "triaged">, spots: number): string {
@@ -132,8 +136,7 @@ export function headline(v: Pick<VerifyView, "total" | "spotLines" | "clearedLin
   // Spots only on unchanged lines (a verify: on context) have no changed lines to count: no "(0 lines)".
   if (v.triaged && !v.clearedLines) return spots ? `**Verify ${n(spots, "spot")}**${v.spotLines ? ` (${v.spotLines.toLocaleString("en-US")} of ${n(v.total, "changed line")})` : ` · ${n(v.total, "changed line")}`}` : `**Nothing flagged to verify** · ${n(v.total, "changed line")}`;
   const verify = spots ? `**Verify ${n(spots, "spot")}**${v.spotLines ? ` (${n(v.spotLines, "line")})` : ""}` : "**Nothing flagged to verify**";
-  const cleared = !v.triaged ? "Vera couldn't clear anything this time" : `${v.clearedLines.toLocaleString("en-US")} of ${n(v.total, "changed line")} cleared by Vera`;
-  return `${verify} · ${cleared}`;
+  return `${verify} · ${clearedClause(v)}`;
 }
 
 /** Also changed and Cleared, folded away under the people's blocks. */
@@ -157,7 +160,7 @@ export function sections(v: VerifyView): string[] {
       "",
       "| Where | Why it's cleared |",
       "|---|---|",
-      ...v.cleared.slice(0, MAX_ROWS).map((r) => `| ${where(r)} | ${REASON[r.reason]}${r.engineersOnly ? " (for engineers)" : ""} · ${cell(r.note)} |`),
+      ...v.cleared.slice(0, MAX_ROWS).map((r) => `| ${where(r)} | ${REASON[r.reason]}${r.engineersOnly ? " (for engineers)" : ""} · ${mdCell(r.note)} |`),
       ...(v.cleared.length > MAX_ROWS ? [`| and ${n(v.cleared.length - MAX_ROWS, "more file")} | |`] : []),
       "",
       ...(forEngineers ? ["<sub>Docs and wording are cleared for engineers only; whoever reviews docs, design or product still reads them.</sub>", ""] : []),
@@ -194,17 +197,15 @@ export function walkthrough(
   const byId = new Map(hunks.map((h) => [h.id, h]));
   const cleared = new Map((skips ? clearedFor(skips, "engineer") : []).map((s) => [s.hunk, s]));
   const spans = spots.map((s) => ({ file: s.file, at: span(s.lines) }));
-  const touches = (h: FileHunk, i: number) => spans[i]!.file === h.path && !!spans[i]!.at && h.start <= spans[i]!.at![1] && spans[i]!.at![0] <= h.end;
   return steps.flatMap((step) => {
     const hs = step.hunks.map((id) => byId.get(id)).filter((h): h is FileHunk => !!h && h.changed > 0);
     if (!hs.length) return [];
-    const mine = spans.map((_, i) => i).filter((i) => hs.some((h) => touches(h, i)));
+    const mine = spans.map((_, i) => i).filter((i) => hs.some((h) => overlaps(h, spans[i]!.file, spans[i]!.at)));
     const level: Level = mine.length ? "verify" : hs.every((h) => cleared.has(h.id)) ? "cleared" : "skim";
-    const files = new Map<string, FileHunk[]>();
-    for (const h of hs) files.set(h.path, [...(files.get(h.path) ?? []), h]);
-    const places = [...files].map(([file, fh]) => ({ file, label: label(file), ranges: join(fh), lines: fh.reduce((n, h) => n + h.changed, 0), url: link(file, fh[0]!.start) }));
+    const files = group(hs, (h) => h.path);
+    const places = [...files].map(([file, fh]) => rangeRow(file, fh, label, link));
     const why = level === "cleared" ? [...files].map(([file, fh]) => ({ label: label(file), reason: [...new Set(fh.map((h) => REASON[cleared.get(h.id)!.reason]))].join(", ") })) : [];
-    return [{ title: step.title, explain: step.explain, level, lines: hs.reduce((n, h) => n + h.changed, 0), places, spots: mine, why }];
+    return [{ title: step.title, explain: step.explain, level, lines: changed(hs), places, spots: mine, why }];
   });
 }
 
@@ -222,8 +223,8 @@ export function walkthroughSection(steps: WalkStep[], spots: { threadUrl?: strin
         ? s.why.length === 1 && !s.why[0]!.label && s.why[0]!.reason.startsWith("by ") ? `Cleared ${s.why[0]!.reason}`
         : `Cleared: ${s.why.map((w) => (s.why.length > 1 ? `\`${w.label}\` ${w.reason.toLowerCase()}` : w.reason)).join("; ")}` : "Skim";
     out.push(
-      `**${i + 1}. ${cell(s.title)}** · ${how}`,
-      cell(s.explain),
+      `**${i + 1}. ${mdCell(s.title)}** · ${how}`,
+      mdCell(s.explain),
       `<sub>${s.places.slice(0, 6).map(where).join(" · ")}${s.places.length > 6 ? ` · and ${n(s.places.length - 6, "more file")}` : ""} · ${n(s.lines, "line")}</sub>`,
       "",
     );
@@ -238,13 +239,10 @@ export function storeSteps(walk: WalkStep[]): StoredStep[] {
   return walk.map((s) => ({ t: s.title, e: s.explain, l: s.level, n: s.lines, p: s.places.map((r) => [r.file, r.label, r.ranges, r.lines]), s: s.spots, w: s.why.map((w) => [w.label, w.reason]) }));
 }
 
-/** The first line a place's ranges start at ("L10–12, L40" → 10). */
-const firstOf = (ranges: string) => Number(/\d+/.exec(ranges)?.[0] ?? 0);
-
 export function loadSteps(stored: StoredStep[], link: (file: string, line: number) => string | null): WalkStep[] {
   return stored.map((s) => ({
     title: s.t, explain: s.e, level: s.l, lines: s.n, spots: s.s,
-    places: s.p.map(([file, label, ranges, lines]) => ({ file, label, ranges, lines, url: link(file, firstOf(ranges)) })),
+    places: s.p.map(([file, label, ranges, lines]) => ({ file, label, ranges, lines, url: link(file, startLine(ranges)) })),
     why: s.w.map(([label, reason]) => ({ label, reason })),
   }));
 }
@@ -283,6 +281,5 @@ export function headlineFor(head: Pick<VerifyView, "total" | "spotLines" | "clea
   if (!cleared && !added) return headline(head, live);
   const moved = `${[cleared ? `${cleared} cleared` : "", added ? `${added} added` : ""].filter(Boolean).join(" and ")} by reviewers`;
   const verify = live ? `**Verify ${n(live, "spot")}** (${moved})` : `**Nothing left to verify** (${moved})`;
-  const vera = !head.triaged ? "Vera couldn't clear anything this time" : head.clearedLines ? `${head.clearedLines.toLocaleString("en-US")} of ${n(head.total, "changed line")} cleared by Vera` : n(head.total, "changed line");
-  return `${verify} · ${vera}`;
+  return `${verify} · ${clearedClause(head)}`;
 }

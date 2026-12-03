@@ -14,6 +14,8 @@ import type { SpotStatus } from "./threads.ts";
 import { movedLine } from "./moves.ts";
 import type { DesignState } from "./design.ts";
 import { designState, roleState, spotState } from "./view.ts";
+import { handle, replaceSection, section } from "./comments.ts";
+import { AS, lineLabel, mdCell, mdText, RISK, roleName, sentence } from "./text.ts";
 
 export const CHECK = "Vera: sign-off";
 export const planMarker = (asks: Ask[], seal: Seal) => record("vera-plan", asks, seal);
@@ -36,7 +38,7 @@ export function readPlan(body: string, seal: Seal): Ask[] | null {
  * ordinary comments; `refused` counts the ones that didn't match. */
 /** Whether Vera's own (signed) record has this person's Slack message in this conversation. */
 export const sentHere = (sent: Sent, who: string, channel: string | null): boolean =>
-  !!channel && Object.entries(sent).some(([w, m]) => w.replace(/^@/, "").toLowerCase() === who.toLowerCase() && m.channel === channel);
+  !!channel && Object.entries(sent).some(([w, m]) => handle(w) === handle(who) && m.channel === channel);
 
 export function fromSlack(comments: Comment[], app: string | undefined, sent: Sent): { comments: Comment[]; refused: number } {
   if (!app) return { comments, refused: 0 };
@@ -99,16 +101,6 @@ export const status = (asks: Ask[], author: string, reviews: PullReview[], comme
 // Who signs off, one block per person (people.ts): their roles and where
 // each stands, what to look at, and their questions. It sits between these
 // markers so a sign-off can redraw it without a new review.
-const OPEN = "<!-- vera-status -->";
-const CLOSE = "<!-- /vera-status -->";
-const AS = { ask: "", "ask-lead": " (as lead)", suggest: " (possible owner)" } as const;
-const ROLE = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
-const RISK = { high: "High", medium: "Medium", low: "Low" } as const;
-/** Model-written text: one line, no HTML outside code spans (as in markdown.ts). */
-const text = (s: string) => s.split(/(`[^`]*`)/).map((part, i) => (i % 2 ? part : part.replace(/</g, "&lt;"))).join("").replace(/\s*\n\s*/g, " ");
-/** The same in a table cell, where a pipe would end the cell. */
-const cell = (s: string) => text(s).replace(/\|/g, "\\|");
-const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 const MAX_DOCS = 5;
 
 /** What the blocks show besides the sign-offs. Without it (a comment from
@@ -122,27 +114,27 @@ export type View = { brief: Brief; exam: { questions: string[]; why: string } | 
 /** The design call for a designer: each design change linked to its thread, and where it stands. */
 export function designLines(brief: Brief, states?: DesignState[]): string[] {
   const threads = (brief.designs ?? []).map((d, i) => [d, states?.[i]] as const).filter(([d]) => d.thread);
-  if (!threads.length) return [`${text(sentence(brief.design ?? ""))} When the pull request has a preview, Vera adds before-and-after screenshots to its comment.`];
+  if (!threads.length) return [`${mdText(sentence(brief.design ?? ""))} When the pull request has a preview, Vera adds before-and-after screenshots to its comment.`];
   return [
-    `${text(sentence(brief.design ?? ""))} Each change has a thread on the code, with its screenshots once the preview is ready: reply **ok** in each.`,
+    `${mdText(sentence(brief.design ?? ""))} Each change has a thread on the code, with its screenshots once the preview is ready: reply **ok** in each.`,
     "",
-    ...threads.map(([d, st]) => `- [${text(d.what)}](${d.threadUrl ?? "#"})${d.page ? ` · \`${d.page}\`` : ""} **${designState(st).text}**`),
+    ...threads.map(([d, st]) => `- [${mdText(d.what)}](${d.threadUrl ?? "#"})${d.page ? ` · \`${d.page}\`` : ""} **${designState(st).text}**`),
   ];
 }
 
 /** A spot to verify, for one person (Verify): a link to its thread and where they are with it. */
 export function spotLine(p: Spot, who: string, st?: SpotStatus): string {
-  const at = p.lines.startsWith("L") ? p.lines : `L${p.lines}`;
+  const at = lineLabel(p.lines);
   const link = p.threadUrl ?? p.url;
-  const where = link ? `[\`${p.label}\` ${text(at)}](${link} "${p.file}")` : `\`${p.label}\` ${text(at)}`;
+  const where = link ? `[\`${p.label}\` ${mdText(at)}](${link} "${p.file}")` : `\`${p.label}\` ${mdText(at)}`;
   const state = spotState(p, who, st);
-  return `- ${dot(p.risk, RISK[p.risk])} ${where} · ${text(sentence(p.what))} **${state.text}**${state.notes.map((n) => ` · ${n}`).join("")}`;
+  return `- ${dot(p.risk, RISK[p.risk])} ${where} · ${mdText(sentence(p.what))} **${state.text}**${state.notes.map((n) => ` · ${n}`).join("")}`;
 }
 
 export function spotRow(p: Spot): string {
-  const at = p.lines.startsWith("L") ? p.lines : `L${p.lines}`;
-  const where = p.url ? `[\`${p.label}\` ${cell(at)}](${p.url} "${p.file}")` : `\`${p.label}\` ${cell(at)}`;
-  return `| ${dot(p.risk, RISK[p.risk])} ${where} · ${cell(sentence(p.what))} | ${cell(sentence(p.why))} |`;
+  const at = lineLabel(p.lines);
+  const where = p.url ? `[\`${p.label}\` ${mdCell(at)}](${p.url} "${p.file}")` : `\`${p.label}\` ${mdCell(at)}`;
+  return `| ${dot(p.risk, RISK[p.risk])} ${where} · ${mdCell(sentence(p.what))} | ${mdCell(sentence(p.why))} |`;
 }
 
 export function statusBlock(s: Signoff, asks: Ask[], seal: Seal, u?: Understanding, grades: Grades = {}, view?: View): string {
@@ -156,7 +148,7 @@ export function statusBlock(s: Signoff, asks: Ask[], seal: Seal, u?: Understandi
     const roles = p.asks.map((a) => {
       const state = roleState(s.roles.find((x) => x.role === a.role), p.who, u);
       const mark = state.done ? dot("done", "Signed off") : dot("low", "Waiting");
-      return `${mark} **${ROLE(a.role)}**${AS[a.action]} · ${state.text}${a.why ? ` · ${a.why.replace(/\.$/, "")}` : ""}`;
+      return `${mark} **${roleName(a.role)}**${AS[a.action]} · ${state.text}${a.why ? ` · ${a.why.replace(/\.$/, "")}` : ""}`;
     });
     const docs = p.docs.slice(0, MAX_DOCS).map((f) => `\`${f}\``).join(", ") + (p.docs.length > MAX_DOCS ? ` and ${p.docs.length - MAX_DOCS} more` : "");
     // With Verify, each part of a person's block has its own label, so engineering,
@@ -168,8 +160,8 @@ export function statusBlock(s: Signoff, asks: Ask[], seal: Seal, u?: Understandi
     ] : [];
     const rows = brief.verify ? [] : [
       ...p.spots.map(spotRow),
-      ...(p.design ? [`| **The design:** ${cell(sentence(p.design))} | ${brief.designs?.some((d) => d.thread)
-        ? `Reply **ok** in each design thread: ${brief.designs.filter((d) => d.thread).map((d, i) => `[${i + 1}](${d.threadUrl ?? "#"} "${cell(d.what)}")`).join(", ")}. Screenshots come in each once the preview is ready.`
+      ...(p.design ? [`| **The design:** ${mdCell(sentence(p.design))} | ${brief.designs?.some((d) => d.thread)
+        ? `Reply **ok** in each design thread: ${brief.designs.filter((d) => d.thread).map((d, i) => `[${i + 1}](${d.threadUrl ?? "#"} "${mdCell(d.what)}")`).join(", ")}. Screenshots come in each once the preview is ready.`
         : "When the pull request has a preview, Vera adds before-and-after screenshots to its comment."} |`] : []),
       ...(p.docs.length ? [`| **The docs:** ${docs} | Documentation changed. |`] : []),
     ];
@@ -179,7 +171,7 @@ export function statusBlock(s: Signoff, asks: Ask[], seal: Seal, u?: Understandi
       "",
       "**Before you sign off**",
       "",
-      ...p.questions.map((q, i) => `${i + 1}. ${text(q)}`),
+      ...p.questions.map((q, i) => `${i + 1}. ${mdText(q)}`),
       "",
       `<sub>Asked because ${view.exam.why}. Answer where you sign off, numbered: in your approval or under \`/vera sign-off\`. A sentence or two each; Vera shows the result next to your sign-off and never blocks the merge.</sub>`,
     ] : [];
@@ -187,12 +179,10 @@ export function statusBlock(s: Signoff, asks: Ask[], seal: Seal, u?: Understandi
   });
   const kept = Object.keys(grades).length ? [gradesMarker(grades, seal)] : [];
   const moved = brief.verify ? movedLine(brief.spots) : null;
-  return [OPEN, ...kept, `###### WHO SIGNS OFF · ${heading.toUpperCase()}`, ...(moved ? ["", moved] : []), ...blocks.flat(), CLOSE].join("\n");
+  return section("status", [...kept, `###### WHO SIGNS OFF · ${heading.toUpperCase()}`, ...(moved ? ["", moved] : []), ...blocks.flat()]).join("\n");
 }
 
 /** Vera's comment with its status block swapped for a fresh one, or null if it has none. */
 export function withStatus(body: string, block: string): string | null {
-  const start = body.indexOf(OPEN);
-  const end = body.indexOf(CLOSE);
-  return start >= 0 && end > start ? body.slice(0, start) + block + body.slice(end + CLOSE.length) : null;
+  return replaceSection(body, "status", block);
 }

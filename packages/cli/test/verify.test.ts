@@ -141,7 +141,8 @@ test("without a walkthrough (the Guide gave no answer), Also changed and Cleared
 });
 
 test("reviewers' moves show in the comment: the headline, who moved what, the walkthrough, and a reply redraws them", async () => {
-  const { withSection, fileLink } = await import("../src/markdown.ts");
+  const { fileLink } = await import("../src/markdown.ts");
+  const { withSection } = await import("../src/comments.ts");
   const { live } = await import("../src/moves.ts");
   const { headlineFor, loadSteps, movedSteps, walkthroughSection } = await import("../src/verify.ts");
   const { moveMark } = await import("../src/moves.ts");
