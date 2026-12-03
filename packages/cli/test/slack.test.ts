@@ -4,6 +4,7 @@ import { signoff, type Ask } from "@vera/rules";
 import { people, type Brief } from "../src/people.ts";
 import { message, readSent, sendAll, withSent, type Sent } from "../src/slack.ts";
 import { sealFor } from "../src/sealed.ts";
+import { statusBlock } from "../src/signoff.ts";
 
 const SEAL = sealFor("sk-test", { owner: "o", repo: "r", number: 1 });
 
@@ -117,4 +118,36 @@ test("with Verify, each of your spots has Verified, Explain this, Needs a change
 test("the Slack message points to the walkthrough, with its steps counted", () => {
   const m = text(message(everyone[0]!, pr, signoff(asks, "bo", []), { walk: { steps: 4, verify: 1, skim: 2, cleared: 1 } }));
   assert.match(m, /\*The whole change in 4 steps\* \(1 to verify, 2 to skim, 1 cleared\): the walkthrough is in <https:\/\/github\.com\/o\/r\/pull\/7\|Vera's comment on the pull request>\./);
+});
+
+test("Slack says what the comment says about each spot and role: cleared, added, a question, the author", () => {
+  const spots: Brief["spots"] = [
+    { ...brief.spots[0]!, thread: 40, threadUrl: `${pr.url}#discussion_r40`, cleared: { by: "@ana", reason: "generated code", over: false, at: "2026-12-03T10:00:00Z" } },
+    { ...brief.spots[0]!, lines: "30-31", thread: 41, threadUrl: `${pr.url}#discussion_r41`, added: { by: "@lena", reason: "the rounding", at: "2026-12-03T10:00:00Z" } },
+  ];
+  const vbrief: Brief = { ...brief, verify: true, spots };
+  const ana = people(asks, vbrief, [])[0]!;
+  const status = [{ verified: [], change: [], asked: false }, { verified: [], change: [], asked: true }];
+  const s = signoff(asks, "ana", [{ kind: "comment", who: "ana", roles: ["engineer"], trusted: true }]);
+  const m = text(message(ana, pr, s, { signOff: true, verify: { spots, status } }));
+  const comment = statusBlock(s, asks, SEAL, undefined, {}, { brief: vbrief, exam: null, status });
+  // The same words in both.
+  for (const said of ["cleared by @ana", "added by @lena", "a question in the thread", "(author)"]) {
+    assert.ok(comment.includes(said), `comment: ${said}`);
+    assert.ok(m.includes(said), `Slack: ${said}`);
+  }
+  assert.ok(!m.includes("✓ verified"), "a cleared spot isn't called verified");
+  // Nothing to press on a cleared spot.
+  assert.ok(!m.includes(JSON.stringify(JSON.stringify({ url: pr.url, spot: 0 })).slice(1, -1)), "no buttons on a cleared spot");
+  assert.ok(m.includes(JSON.stringify(JSON.stringify({ url: pr.url, spot: 1 })).slice(1, -1)), "buttons on the open one");
+});
+
+test("Slack says where each design thread stands, as the comment does", () => {
+  const lena = people(asks, brief, [])[1]!;
+  const m = text(message(lena, pr, signoff(asks, "bo", []), { designs: [
+    { what: "The coupon field", url: `${pr.url}#discussion_r50`, page: "/cart", state: { ok: true, text: "ok by @lena" } },
+    { what: "The total", url: `${pr.url}#discussion_r51`, page: "/cart", state: { ok: false, text: "to look at" } },
+  ] }));
+  assert.match(m, /✓ <[^>]+\|The coupon field> · `\/cart` · \*ok by @lena\*/);
+  assert.match(m, /○ <[^>]+\|The total> · `\/cart` · \*to look at\*/);
 });

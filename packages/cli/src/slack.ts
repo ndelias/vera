@@ -11,7 +11,8 @@ import type { Spot } from "./people.ts";
 import type { SpotStatus } from "./threads.ts";
 import type { Person } from "./people.ts";
 import { pattern, record, readRecord, type Seal } from "./sealed.ts";
-import { describe, type Understanding } from "./understanding.ts";
+import type { Understanding } from "./understanding.ts";
+import { roleState, spotState } from "./view.ts";
 
 /** The message each person was sent, by lowercased handle. */
 export type Sent = Record<string, { channel: string; ts: string }>;
@@ -54,27 +55,26 @@ export type VerifyExtra = { spots: Spot[]; status?: SpotStatus[] };
 function spotBlocks(x: Spot, who: string, pr: Pr, v: VerifyExtra, buttons: boolean): object[] {
   const i = v.spots.indexOf(x);
   const st = v.status?.[i];
-  const h = who.replace(/^@/, "").toLowerCase();
   const at = x.lines.startsWith("L") ? x.lines : `L${x.lines}`;
   const link = x.threadUrl ?? x.url;
   const where = link ? `<${link}|\`${x.label}\` ${esc(at)}>` : `\`${x.label}\` ${esc(at)}`;
-  const state = st?.verified.includes(h) ? "✓ verified" : st?.change.includes(h) ? "change asked" : null;
-  const head = section(`*Verify ${i + 1} of ${v.spots.length}* · ${RISK[x.risk]} · ${where}${state ? ` · *${state}*` : ""}\n${esc(sentence(x.what))} ${esc(sentence(x.why))}`);
-  if (!buttons || st?.verified.includes(h) || !x.thread) return [head];
+  // "to verify" goes without saying under "Verify 1 of 3".
+  const state = spotState(x, who, st);
+  const said = [...(state.open ? [] : [`*${state.text}*`]), ...state.notes].map((n) => ` · ${n}`).join("");
+  const head = section(`*Verify ${i + 1} of ${v.spots.length}* · ${RISK[x.risk]} · ${where}${said}\n${esc(sentence(x.what))} ${esc(sentence(x.why))}`);
+  if (!buttons || state.done || !x.thread) return [head];
   const value = JSON.stringify({ url: pr.url, spot: i });
   const button = (text: string, action_id: string, primary = false) => ({ type: "button", text: { type: "plain_text", text }, action_id, value, ...(primary ? { style: "primary" } : {}) });
   return [head, { type: "actions", elements: [button("Verified", SPOT_VERIFIED, true), button("Explain this", SPOT_EXPLAIN), button("Needs a change", SPOT_CHANGE), button("Not needed", SPOT_SKIP)] }];
 }
 
-/** A design thread, for the designer's message: its caption, link, page and whether it has an ok. */
-export type DesignLink = { what: string; url: string; page: string; ok: boolean };
+/** A design thread, for the designer's message: its caption, link, page and where it stands (view.ts). */
+export type DesignLink = { what: string; url: string; page: string; state: { ok: boolean; text: string } };
 
 export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string; ai?: string[]; why?: string; signOff?: boolean; verify?: VerifyExtra; walk?: { steps: number; verify: number; skim: number; cleared: number }; designs?: DesignLink[] }, u?: Understanding): Message {
   const roles = p.asks.map((a) => {
-    const r = s.roles.find((x) => x.role === a.role);
-    const someoneElse = r?.by && r.by.toLowerCase() !== p.who.toLowerCase();
-    const state = r?.by ? `signed off${someoneElse ? ` by ${r.by}` : ""}${u && a.role === "engineer" ? ` · ${describe(u)}` : ""}` : "waiting";
-    return `${r?.by ? "✓" : "○"} *${ROLE(a.role)}*${AS[a.action]} · ${state}${a.why ? ` · ${esc(a.why.replace(/\.$/, ""))}` : ""}`;
+    const state = roleState(s.roles.find((x) => x.role === a.role), p.who, u);
+    return `${state.done ? "✓" : "○"} *${ROLE(a.role)}*${AS[a.action]} · ${state.text}${a.why ? ` · ${esc(a.why.replace(/\.$/, ""))}` : ""}`;
   });
   const v = extra.verify;
   const look = [
@@ -85,7 +85,7 @@ export function message(p: Person, pr: Pr, s: Signoff, extra: { summary?: string
       return section(`*${RISK[x.risk]}* · ${where} · ${esc(sentence(x.what))}\n${esc(sentence(x.why))}`);
     }),
     ...(p.design ? [section(`*The design:* ${esc(sentence(p.design))}`), ...(extra.designs?.length
-      ? [section(extra.designs.map((d) => `${d.ok ? "✓" : "○"} <${d.url}|${esc(d.what)}>${d.page ? ` · \`${esc(d.page)}\`` : ""}`).join("\n")), context("Reply ok in each design thread on GitHub. Screenshots come in each once the preview is ready.")]
+      ? [section(extra.designs.map((d) => `${d.state.ok ? "✓" : "○"} <${d.url}|${esc(d.what)}>${d.page ? ` · \`${esc(d.page)}\`` : ""} · *${d.state.text}*`).join("\n")), context("Reply ok in each design thread on GitHub. Screenshots come in each once the preview is ready.")]
       : [context("When the pull request has a preview, Vera adds before-and-after screenshots to its comment.")])] : []),
     ...(p.docs.length ? [section(`*The docs:* ${p.docs.slice(0, 5).map((f) => `\`${esc(f)}\``).join(", ")}${p.docs.length > 5 ? ` and ${p.docs.length - 5} more` : ""}`)] : []),
   ];

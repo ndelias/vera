@@ -13,6 +13,7 @@ import type { Sent } from "./slack.ts";
 import type { SpotStatus } from "./threads.ts";
 import { movedLine } from "./moves.ts";
 import type { DesignState } from "./design.ts";
+import { designState, roleState, spotState } from "./view.ts";
 
 export const CHECK = "Vera: sign-off";
 export const planMarker = (asks: Ask[], seal: Seal) => record("vera-plan", asks, seal);
@@ -125,19 +126,17 @@ export function designLines(brief: Brief, states?: DesignState[]): string[] {
   return [
     `${text(sentence(brief.design ?? ""))} Each change has a thread on the code, with its screenshots once the preview is ready: reply **ok** in each.`,
     "",
-    ...threads.map(([d, st]) => `- [${text(d.what)}](${d.threadUrl ?? "#"})${d.page ? ` · \`${d.page}\`` : ""} **${st?.ok ? `ok by @${st.ok.who.replace(/^@/, "")}` : st?.change ? `waiting on @${st.change.replace(/^@/, "")}'s ok` : "to look at"}**`),
+    ...threads.map(([d, st]) => `- [${text(d.what)}](${d.threadUrl ?? "#"})${d.page ? ` · \`${d.page}\`` : ""} **${designState(st).text}**`),
   ];
 }
 
 /** A spot to verify, for one person (Verify): a link to its thread and where they are with it. */
 export function spotLine(p: Spot, who: string, st?: SpotStatus): string {
-  const h = who.replace(/^@/, "").toLowerCase();
   const at = p.lines.startsWith("L") ? p.lines : `L${p.lines}`;
   const link = p.threadUrl ?? p.url;
   const where = link ? `[\`${p.label}\` ${text(at)}](${link} "${p.file}")` : `\`${p.label}\` ${text(at)}`;
-  const state = p.cleared ? `cleared by ${p.cleared.by}${p.cleared.over ? " over Vera's note" : ""}` : st?.verified.includes(h) ? "✓ verified" : st?.change.includes(h) ? "change asked" : "to verify";
-  const added = p.added ? ` · added by ${p.added.by}` : "";
-  return `- ${dot(p.risk, RISK[p.risk])} ${where} · ${text(sentence(p.what))} **${state}**${added}${st?.asked ? " · a question in the thread" : ""}`;
+  const state = spotState(p, who, st);
+  return `- ${dot(p.risk, RISK[p.risk])} ${where} · ${text(sentence(p.what))} **${state.text}**${state.notes.map((n) => ` · ${n}`).join("")}`;
 }
 
 export function spotRow(p: Spot): string {
@@ -155,11 +154,9 @@ export function statusBlock(s: Signoff, asks: Ask[], seal: Seal, u?: Understandi
   const blocks = people(asks, brief, view?.exam?.questions ?? []).map((p) => {
     // One line per role (GitHub breaks comment lines where they break here).
     const roles = p.asks.map((a) => {
-      const r = s.roles.find((x) => x.role === a.role);
-      const someoneElse = r?.by && r.by.toLowerCase() !== p.who.toLowerCase();
-      const state = r?.by ? `signed off${someoneElse ? ` by ${r.by}` : ""}${r.byAuthor ? " (author)" : ""}${r ? withUnderstanding(r, u) : ""}` : "waiting";
-      const mark = r?.by ? dot("done", "Signed off") : dot("low", "Waiting");
-      return `${mark} **${ROLE(a.role)}**${AS[a.action]} · ${state}${a.why ? ` · ${a.why.replace(/\.$/, "")}` : ""}`;
+      const state = roleState(s.roles.find((x) => x.role === a.role), p.who, u);
+      const mark = state.done ? dot("done", "Signed off") : dot("low", "Waiting");
+      return `${mark} **${ROLE(a.role)}**${AS[a.action]} · ${state.text}${a.why ? ` · ${a.why.replace(/\.$/, "")}` : ""}`;
     });
     const docs = p.docs.slice(0, MAX_DOCS).map((f) => `\`${f}\``).join(", ") + (p.docs.length > MAX_DOCS ? ` and ${p.docs.length - MAX_DOCS} more` : "");
     // With Verify, each part of a person's block has its own label, so engineering,

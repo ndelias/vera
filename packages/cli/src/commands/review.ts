@@ -8,21 +8,22 @@ import { review, type Review } from "../review.ts";
 import { briefOf, fileLink, MARKER, sectionOf, toMarkdown, withSection, type Threads } from "../markdown.ts";
 import { live } from "../moves.ts";
 import { headline, verifyView, walkthrough } from "../verify.ts";
-import { labels, people, readBrief } from "../people.ts";
-import { message, readSent, sendAll, withSent } from "../slack.ts";
-import { CHECK, fromSlack, status } from "../signoff.ts";
+import { labels, readBrief } from "../people.ts";
+import { readSent, withSent } from "../slack.ts";
+import { CHECK } from "../signoff.ts";
 import { type Understanding } from "../understanding.ts";
-import { answers, newThreads, refresh, reuse, verifiedEvents } from "../threads.ts";
+import { newThreads, refresh, reuse } from "../threads.ts";
 import { sealFor } from "../sealed.ts";
 import { signoff, slackIds } from "@vera/rules";
 import { client as github, parsePullUrl, type PullRef } from "@vera/tools/github";
-import { askAgain, attach, designers, designEvent, designStates, planDesigns, type Design, type DesignState } from "../design.ts";
+import { askAgain, attach, designers, designStates, planDesigns, type Design, type DesignState } from "../design.ts";
 import { fileHunks } from "@vera/agents/triage";
 import { ghToken, MISSING_KEY } from "../solo.ts";
 import { findKey } from "../key.ts";
 import { args, flag, model, optional, SLACK_APP, sentence, warn } from "../cli.ts";
 import { putScreens, screensFor, screensWarning } from "./screens.ts";
-import { designLinks, writeCheck } from "./sign-off.ts";
+import { writeCheck } from "./sign-off.ts";
+import { signedOff, updateSlack } from "../flow.ts";
 
 /** The review in the terminal, as the pull request comment organizes it: what the change does,
  * the spots that need a person (each linked to its lines), and the walkthrough. This is what
@@ -229,8 +230,8 @@ export async function runReview(): Promise<number> {
     // Engineers who already answered ok on all their spots stay signed off, as approvals do,
     // with reviewers' moves (moves.ts) applied: a cleared spot is done, an added one waits.
     const moved = threads ? live(briefOf(r, threads), threads.comments, r.pull.author, r.plan.asks, SLACK_APP, prior).brief : null;
-    const done = [...(threads && moved ? verifiedEvents(answers(moved.spots, threads.comments, SLACK_APP, prior).verified, threads.comments) : []), ...(designs && states ? designEvent(designs, states) : [])];
-    const s = read && status(r.plan.asks, r.pull.author, read[0], fromSlack(read[1], SLACK_APP, prior).comments, MARKER, done);
+    const s = read && signedOff({ asks: r.plan.asks, author: r.pull.author, reviews: read[0], comments: read[1], app: SLACK_APP, sent: prior,
+      spots: moved?.spots, lines: threads?.comments, designs, states }).s;
     // New questions mean earlier answers don't count; the engineer answers these ones.
     const u: Understanding | undefined = r.exam ? { questions: r.exam.questions.length, answered: 0, passed: 0, graded: false, reasons: [] } : undefined;
     let body = toMarkdown(r, seal, s ?? undefined, u, threads, designs, states);
@@ -242,14 +243,10 @@ export async function runReview(): Promise<number> {
       // The stored brief with reviewers' moves applied, so Slack shows what the comment shows.
       const stored = readBrief(body, seal)!;
       const brief = threads ? live(stored, threads.comments, r.pull.author, r.plan.asks, SLACK_APP, prior).brief : stored;
-      const everyone = people(r.plan.asks, brief, r.exam?.questions.map((q) => q.question) ?? []);
-      const pr = { url: r.pull.ref.url, repo: `${r.pull.ref.owner}/${r.pull.ref.repo}`, number: r.pull.ref.number, title: r.pull.title, author: r.pull.author };
-      const now = s ?? signoff(r.plan.asks, r.pull.author, []);
-      const extra = { ...(brief.summary ? { summary: brief.summary } : {}), ...(brief.ai ? { ai: brief.ai } : {}), ...(brief.walk ? { walk: brief.walk } : {}), ...(r.exam ? { why: r.exam.why } : {}), signOff: !!SLACK_APP,
-        ...(brief.verify && threads ? { verify: { spots: brief.spots, status: answers(brief.spots, threads.comments, SLACK_APP, prior).status } } : {}),
-        ...designLinks(brief.designs, states) };
       const ids = slackIds(r.ownership);
-      const { sent, problems } = await sendAll(slackToken, ids, everyone, (p) => message(p, pr, now, extra, u), prior);
+      const { sent, problems, everyone } = await updateSlack({ token: slackToken, ids, ref: r.pull.ref, title: r.pull.title, author: r.pull.author, asks: r.plan.asks, brief,
+        exam: r.exam ? { questions: r.exam.questions.map((q) => q.question), why: r.exam.why } : null, s: s ?? signoff(r.plan.asks, r.pull.author, []), u,
+        lines: threads?.comments, states, app: SLACK_APP, sent: prior });
       body = withSent(body, sent, seal);
       // .vera.yml comes from the branch the PR merges into, so an ID added in this PR only counts once it's merged.
       const noId = everyone.filter((p) => !ids.has(p.who.toLowerCase())).length;
