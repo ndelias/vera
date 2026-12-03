@@ -33,6 +33,21 @@ export function span(lines: string): [number, number] | null {
   return [Math.min(a, b), Math.max(a, b)];
 }
 
+/** The changed lines of a hunk that sit inside new-file lines a..b, as keys ("hunk:line in hunk").
+ * An added line is at its own new-file line; a removed one sits where it was, before the next line. */
+function changedIn(h: FileHunk, a: number, b: number): string[] {
+  const out: string[] = [];
+  let at = h.start;
+  h.text.split("\n").slice(1).forEach((line, i) => {
+    const mark = line[0];
+    if (mark === "+" || mark === "-") {
+      if (at >= a && at <= b) out.push(`${h.id}:${i}`);
+      if (mark === "+") at++;
+    } else if (mark !== "\\") at++;
+  });
+  return out;
+}
+
 const join = (hs: FileHunk[]) => hs.map((h) => (h.start === h.end ? `L${h.start}` : `L${h.start}–${h.end}`)).join(", ");
 
 export function verifyView(
@@ -72,9 +87,13 @@ export function verifyView(
     };
   });
 
+  // Changed lines inside the spots, each counted once: a spot's range can take in unchanged lines
+  // around the change, and spots can overlap, so their lengths would add up to more than changed.
+  const inSpots = new Set(spans.flatMap((s) => hunks.filter((h) => h.path === s.file && s.at).flatMap((h) => changedIn(h, s.at![0], s.at![1]))));
+
   return {
     total: hunks.reduce((n, h) => n + h.changed, 0),
-    spotLines: spans.reduce((n, s) => n + (s.at ? s.at[1] - s.at[0] + 1 : 0), 0),
+    spotLines: inSpots.size,
     also: alsoRows.sort((a, b) => b.lines - a.lines),
     alsoLines: also.reduce((n, h) => n + h.changed, 0),
     cleared: clearedRows.sort((a, b) => b.lines - a.lines),
@@ -110,8 +129,9 @@ const more = (rows: unknown[]) => (rows.length > MAX_ROWS ? [`- and ${n(rows.len
 /** The line under the summary: what to verify, and how much Vera cleared. */
 export function headline(v: Pick<VerifyView, "total" | "spotLines" | "clearedLines" | "triaged">, spots: number): string {
   // Nothing cleared isn't a failure: say how much of the change the spots are, not "0 cleared".
-  if (v.triaged && !v.clearedLines) return spots ? `**Verify ${n(spots, "spot")}** (${v.spotLines.toLocaleString("en-US")} of ${n(v.total, "changed line")})` : `**Nothing flagged to verify** · ${n(v.total, "changed line")}`;
-  const verify = spots ? `**Verify ${n(spots, "spot")}** (${n(v.spotLines, "line")})` : "**Nothing flagged to verify**";
+  // Spots only on unchanged lines (a verify: on context) have no changed lines to count: no "(0 lines)".
+  if (v.triaged && !v.clearedLines) return spots ? `**Verify ${n(spots, "spot")}**${v.spotLines ? ` (${v.spotLines.toLocaleString("en-US")} of ${n(v.total, "changed line")})` : ` · ${n(v.total, "changed line")}`}` : `**Nothing flagged to verify** · ${n(v.total, "changed line")}`;
+  const verify = spots ? `**Verify ${n(spots, "spot")}**${v.spotLines ? ` (${n(v.spotLines, "line")})` : ""}` : "**Nothing flagged to verify**";
   const cleared = !v.triaged ? "Vera couldn't clear anything this time" : `${v.clearedLines.toLocaleString("en-US")} of ${n(v.total, "changed line")} cleared by Vera`;
   return `${verify} · ${cleared}`;
 }

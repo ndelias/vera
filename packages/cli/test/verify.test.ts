@@ -5,7 +5,7 @@ import { fileHunks } from "@vera/agents/triage";
 import { toMarkdown } from "../src/markdown.ts";
 import { readBrief } from "../src/people.ts";
 import type { Review } from "../src/review.ts";
-import { span, verifyView, walkthrough } from "../src/verify.ts";
+import { headline, span, verifyView, walkthrough } from "../src/verify.ts";
 import { sealFor } from "../src/sealed.ts";
 
 const SEAL = sealFor("sk-test", { owner: "o", repo: "r", number: 1 });
@@ -48,28 +48,41 @@ test("a spot's lines come from the Briefer's range, however it's written", () =>
 test("spots are Verify, cleared hunks are Cleared, and the rest is Also changed", () => {
   const v = verifyView(hunks, skips, [{ file: "src/cart.ts", lines: "10-12" }], (f) => f, () => null);
   assert.equal(v.total, 11);
-  assert.equal(v.spotLines, 3);
+  assert.equal(v.spotLines, 2); // +d and +e; line 12 is unchanged
   assert.deepEqual(v.also.map((r) => [r.file, r.ranges, r.lines]), [["src/cart.ts", "L62–63", 2], ["src/cart.test.ts", "L1–3", 1]]);
   assert.deepEqual(v.cleared.map((r) => [r.file, r.reason, r.engineersOnly]), [["yarn.lock", "lockfile", false], ["docs/coupons.md", "docs", true]]);
   assert.equal(v.clearedLines, 4);
 });
 
+test("spot lines count only changed lines, once, so they never pass the total", () => {
+  // vera-setup-test#5: 3 changed lines, spots at 12, 29 and 29-31 once read "5 of 3".
+  const wf = fileHunks([{ path: "vera.yml", patch: "@@ -9,6 +9,7 @@ on:\n   x:\n     y\n permissions:\n+  id-token: write\n   contents: read\n   a: b\n   c: d\n@@ -25,6 +26,6 @@ jobs:\n     runs-on: u\n     timeout: 5\n     steps:\n-      - uses: v1\n+      - uses: v2\n         with:\n           key: k\n" }]);
+  const v = verifyView(wf, [], [{ file: "vera.yml", lines: "12" }, { file: "vera.yml", lines: "29" }, { file: "vera.yml", lines: "29-31" }], (f) => f, () => null);
+  assert.equal(v.total, 3);
+  assert.equal(v.spotLines, 3);
+  // A range of unchanged lines has nothing to count.
+  assert.equal(verifyView(wf, [], [{ file: "vera.yml", lines: "30-31" }], (f) => f, () => null).spotLines, 0);
+  assert.equal(headline({ total: 3, spotLines: 0, clearedLines: 0, triaged: true }, 1), "**Verify 1 spot** · 3 changed lines");
+  assert.equal(headline({ total: 3, spotLines: 0, clearedLines: 1, triaged: true }, 1), "**Verify 1 spot** · 1 of 3 changed lines cleared by Vera");
+  assert.equal(headline({ total: 3, spotLines: 3, clearedLines: 0, triaged: true }, 3), "**Verify 3 spots** (3 of 3 changed lines)");
+});
+
 test("when Triage gives no answer, nothing is cleared and the headline says so", () => {
   const md = toMarkdown({ ...base, triage: { hunks, skips: null } }, SEAL);
-  assert.match(md, /\*\*Verify 1 spot\*\* \(3 lines\) · Vera couldn't clear anything this time/);
+  assert.match(md, /\*\*Verify 1 spot\*\* \(2 lines\) · Vera couldn't clear anything this time/);
   assert.ok(!md.includes("Cleared by Vera"));
 });
 
 test("with nothing cleared, the headline gives the spots' share of the change, not 0 cleared", () => {
   const md = toMarkdown({ ...base, triage: { hunks, skips: [] } }, SEAL);
-  assert.match(md, /^\*\*Verify 1 spot\*\* \(3 of 11 changed lines\)$/m);
+  assert.match(md, /^\*\*Verify 1 spot\*\* \(2 of 11 changed lines\)$/m);
   assert.ok(!md.includes("0 of 11"));
 });
 
 test("the comment: Vera's header, the headline, what it does, the engineer's spots, then Also changed and Cleared", () => {
   const md = toMarkdown({ ...base, triage: { hunks, skips, about: "Adds coupons to the cart. Totals can't go below zero." } }, SEAL);
   assert.match(md, /^<picture>.*vera-lockup\.png" height="26" alt="Vera"><\/picture>$/m);
-  assert.match(md, /^\*\*Verify 1 spot\*\* \(3 lines\) · 4 of 11 changed lines cleared by Vera$/m);
+  assert.match(md, /^\*\*Verify 1 spot\*\* \(2 lines\) · 4 of 11 changed lines cleared by Vera$/m);
   assert.match(md, /^\*\*What this change does:\*\* Adds coupons to the cart\. Totals can't go below zero\.$/m);
   assert.match(md, /\*\*Engineering · verify in each thread\*\*\n\n- <picture>.*alt="High"><\/picture> \[`cart\.ts` L10-12\]\(.*\) · Applies the discount\. \*\*to verify\*\*$/m);
   assert.ok(!md.includes("| Look at | Why |"), "no table when the spots are threads");
@@ -138,9 +151,9 @@ test("reviewers' moves show in the comment: the headline, who moved what, the wa
   const md = toMarkdown(r, SEAL, undefined, undefined, { comments: [root], ids: [7] });
   const stored = readBrief(md, SEAL)!;
   assert.deepEqual(stored.owners, { "src/cart.ts": ["@ana"], "src/cart.test.ts": ["@ana"], "yarn.lock": ["@ana"], "docs/coupons.md": ["@ana"] });
-  assert.deepEqual(stored.head, { total: 11, spotLines: 3, clearedLines: 4, triaged: true });
+  assert.deepEqual(stored.head, { total: 11, spotLines: 2, clearedLines: 4, triaged: true });
   assert.equal(stored.steps?.length, 3);
-  assert.match(md, /<!-- vera-head -->\n\*\*Verify 1 spot\*\* \(3 lines\) · 4 of 11 changed lines cleared by Vera\n<!-- \/vera-head -->/);
+  assert.match(md, /<!-- vera-head -->\n\*\*Verify 1 spot\*\* \(2 lines\) · 4 of 11 changed lines cleared by Vera\n<!-- \/vera-head -->/);
   assert.match(md, /<!-- vera-walk -->\n#### Walkthrough/);
 
   // Ana skips her spot, Vera agrees; ben adds one on the test file.
