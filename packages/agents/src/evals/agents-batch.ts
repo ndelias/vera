@@ -19,10 +19,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { secret } from "@vera/core";
-import { PRICES, costUsd } from "@vera/core/pricing";
+import { PRICES, costUsd, usageOf } from "@vera/core/pricing";
 import { client as github } from "@vera/tools/github";
 import { briefRequest, parseBrief } from "../briefer.ts";
-import { answersRequest, examRequest, gradeRequest, parseJson, type Exam, type Grade, type Question } from "../examiner.ts";
+import { examRequest, gradeRequest, parseJson, type Exam, type Grade, type Question } from "../examiner.ts";
+import { answersRequest, BRIEFER_LENGTH_V1, GUIDE, TRIAGE_V2 } from "./retired.ts";
 import { files as gitlabFiles } from "./gitlab.ts";
 import { triageRequest, type Hunk } from "../triage.ts";
 import { guideRequest } from "../guide.ts";
@@ -61,7 +62,7 @@ async function requests(job: string, model: string, from?: string): Promise<Req[
       const [owner, name] = repo.split("/") as [string, string];
       const pull = await gh.pull({ owner, repo: name, number: Number(n), url: `https://github.com/${repo}/pull/${n}` });
       const files = pull.files.map((f) => ({ path: f.path, diff: f.patch ?? "", generated: false, tooLarge: !f.patch && f.additions + f.deletions > 0 }));
-      out.push({ custom_id: cid(id), params: briefRequest(model, { title: pull.title, files }, "engineer", job === "brief2" ? "v2" : "v1") });
+      out.push({ custom_id: cid(id), params: briefRequest(model, { title: pull.title, files }, "engineer", job === "brief2" ? undefined : BRIEFER_LENGTH_V1) });
     }
     return out;
   }
@@ -79,7 +80,8 @@ async function requests(job: string, model: string, from?: string): Promise<Req[
     // Guide v3 on round 2's 15 PRs (walk09c) or v4 on a fresh 15 (walk09d), then a second pass
     // on the hunks it left out (…-left, from the first run's answers), as the product does.
     const d = job.startsWith("walk09d");
-    const version = d ? "v4" : "v3";
+    // v4 is the product's, guide.ts's own; v3 is retired.
+    const system = d ? undefined : GUIDE.v3;
     const sample = JSON.parse(readFileSync(join(ROOT, `research/studies/09-walkthrough/${d ? "sample-d" : "sample-b"}.json`), "utf8")) as string[];
     const hunks = db.prepare("SELECT n, path, text FROM sk_hunks WHERE pr = ? ORDER BY n");
     const first = job.endsWith("-left") ? saved<{ steps?: { title: string; hunks: number[] }[] } | null>(job.replace("-left", "")) : null;
@@ -89,7 +91,7 @@ async function requests(job: string, model: string, from?: string): Promise<Req[
       const hs = (hunks.all(id) as { n: number; path: string; text: string }[]).map((h): Hunk => ({ id: h.n, path: h.path, text: h.text }));
       if (!first) {
         const title = execFileSync("gh", ["api", `repos/${repo}/pulls/${n}`, "-q", ".title"], { encoding: "utf8" }).trim();
-        out.push({ custom_id: cid(id), params: guideRequest(model, title, hs, version) });
+        out.push({ custom_id: cid(id), params: guideRequest(model, title, hs, [], system) });
         continue;
       }
       const prev = first.get(cid(id))?.steps ?? [];
@@ -97,7 +99,7 @@ async function requests(job: string, model: string, from?: string): Promise<Req[
       const left = hs.filter((h) => !took.has(h.id));
       if (!prev.length || !left.length) continue;
       const title = execFileSync("gh", ["api", `repos/${repo}/pulls/${n}`, "-q", ".title"], { encoding: "utf8" }).trim();
-      out.push({ custom_id: cid(id), params: guideRequest(model, title, left, version, prev.map((x) => x.title)) });
+      out.push({ custom_id: cid(id), params: guideRequest(model, title, left, prev.map((x) => x.title), system) });
     }
     return out;
   }
@@ -110,7 +112,7 @@ async function requests(job: string, model: string, from?: string): Promise<Req[
       const [repo, n] = id.split("#") as [string, string];
       const title = execFileSync("gh", ["api", `repos/${repo}/pulls/${n}`, "-q", ".title"], { encoding: "utf8" }).trim();
       const hs = (hunks.all(id) as { n: number; path: string; text: string }[]).map((h): Hunk => ({ id: h.n, path: h.path, text: h.text }));
-      out.push({ custom_id: cid(id), params: guideRequest(model, title, hs, "v2") });
+      out.push({ custom_id: cid(id), params: guideRequest(model, title, hs, [], GUIDE.v2) });
     }
     return out;
   }
@@ -127,7 +129,7 @@ async function requests(job: string, model: string, from?: string): Promise<Req[
       const [repo, n] = id.split("#") as [string, string];
       const title = execFileSync("gh", ["api", `repos/${repo}/pulls/${n}`, "-q", ".title"], { encoding: "utf8" }).trim();
       const hs = (hunks.all(id) as { n: number; path: string; text: string }[]).map((h): Hunk => ({ id: h.n, path: h.path, text: h.text }));
-      out.push({ custom_id: cid(id), params: guideRequest(model, title, hs, "v1") });
+      out.push({ custom_id: cid(id), params: guideRequest(model, title, hs, [], GUIDE.v1) });
     }
     return out;
   }
@@ -144,8 +146,8 @@ async function requests(job: string, model: string, from?: string): Promise<Req[
         const byFile = new Map<string, string[]>();
         for (const h of hs) byFile.set(h.path, [...(byFile.get(h.path) ?? []), h.text]);
         const files = [...byFile].map(([path, parts]) => ({ path, diff: parts.join("\n"), generated: false, tooLarge: false }));
-        out.push({ custom_id: cid(id), params: briefRequest(model, { title, files }, "engineer", "v2") });
-      } else out.push({ custom_id: cid(id), params: triageRequest(model, title, hs, job.startsWith("skip2") ? "v2" : "v1") });
+        out.push({ custom_id: cid(id), params: briefRequest(model, { title, files }, "engineer") });
+      } else out.push({ custom_id: cid(id), params: triageRequest(model, title, hs, job.startsWith("skip2") ? { system: TRIAGE_V2 } : {}) });
     }
     return out;
   }
@@ -230,7 +232,7 @@ async function collect(system: string) {
       continue;
     }
     const m = r.result.message, u = m.usage;
-    const usd = costUsd(meta.model, { inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0 }, true);
+    const usd = costUsd(meta.model, usageOf(u), true);
     total += usd;
     const out = meta.job === "brief" || meta.job === "brief2" || meta.job.startsWith("brief-skip") ? parseBrief(m) : meta.job === "grade" ? parseJson<Grade>(m) : parseJson<unknown>(m);
     if (out) ok++;

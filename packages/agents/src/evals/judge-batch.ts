@@ -11,8 +11,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { secret } from "@vera/core";
-import { PRICES, costUsd } from "@vera/core/pricing";
-import { judgeRequest, parseVerdict, type Side } from "../fixup-judge.ts";
+import { PRICES, costUsd, usageOf } from "@vera/core/pricing";
+import { judgeRequest, parseVerdict, type Side } from "./fixup-judge.ts";
 import { details, files } from "./gitlab.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -80,7 +80,7 @@ async function collect(system: string) {
       continue;
     }
     const m = r.result.message, u = m.usage;
-    const usd = costUsd(meta.model, { inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0 }, true);
+    const usd = costUsd(meta.model, usageOf(u), true);
     total += usd;
     const v = parseVerdict(m);
     cost.run(system, pair.split("__")[0]!, meta.model, u.input_tokens, u.output_tokens, u.cache_read_input_tokens ?? 0, u.cache_creation_input_tokens ?? 0, usd, v ? "ok" : "invalid");

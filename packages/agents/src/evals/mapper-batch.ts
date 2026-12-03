@@ -18,9 +18,10 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { secret } from "@vera/core";
 import { files } from "./gitlab.ts";
-import { PRICES, costUsd } from "@vera/core/pricing";
+import { PRICES, costUsd, usageOf } from "@vera/core/pricing";
 import { parseVisibility, visibilityRequest } from "../visibility.ts";
-import { mapperRequest, parseMapper, type Change, type Directory, type MapperVersion, type Ownership } from "../mapper.ts";
+import { mapperRequest, parseMapper, type Change, type Directory, type Ownership } from "../mapper.ts";
+import { MAPPER, VISIBILITY_V1 } from "./retired.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const DATA = join(ROOT, "research/data");
@@ -59,8 +60,8 @@ async function requests(name: string, model: string, version = "v1") {
     const change: Change = { title: row.title, files: await files(row.mr_id) };
     if (version === "v2") change.ownership = ownership(row.mr_id);
     const params = version.startsWith("visibility")
-      ? visibilityRequest(model, change, version === "visibility-v2" ? "v2" : "v1")
-      : mapperRequest(model, directoryFor(row.created_at), change, version as MapperVersion);
+      ? visibilityRequest(model, change, version === "visibility-v2" ? undefined : VISIBILITY_V1)
+      : mapperRequest(model, directoryFor(row.created_at), change, MAPPER[version as keyof typeof MAPPER]);
     // custom_id allows only letters, digits, _ and -
     out.push({ custom_id: row.mr_id.replace("!", "-"), params });
   }
@@ -115,12 +116,7 @@ async function collect(system: string) {
     }
     const m = r.result.message;
     const u = m.usage;
-    const usd = costUsd(meta.model, {
-      inputTokens: u.input_tokens,
-      outputTokens: u.output_tokens,
-      cacheReadTokens: u.cache_read_input_tokens ?? 0,
-      cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
-    }, true);
+    const usd = costUsd(meta.model, usageOf(u), true);
     total += usd;
     const out = visibility ? parseVisibility(m) : parseMapper(m);
     cost.run(system, mrId, meta.model, u.input_tokens, u.output_tokens, u.cache_read_input_tokens ?? 0, u.cache_creation_input_tokens ?? 0, usd, out ? "ok" : "invalid");

@@ -13,6 +13,10 @@ export const PRICES: Record<string, Price> = {
 
 export type Usage = { inputTokens: number; outputTokens: number; cacheReadTokens?: number; cacheWriteTokens?: number };
 
+/** Anthropic's usage on a message, as Vera counts it. */
+export const usageOf = (u: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }): Required<Usage> =>
+  ({ inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0 });
+
 export function costUsd(model: string, u: Usage, batch = false): number {
   const p = PRICES[model];
   if (!p) throw new Error(`no price for model ${model}; add it to pricing.ts`);

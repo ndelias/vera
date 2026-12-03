@@ -13,7 +13,7 @@
 // browser like a visitor would; it never runs the pull request's code itself.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { costUsd } from "@vera/core/pricing";
+import { costUsd, usageOf } from "@vera/core/pricing";
 import { isPagePath, pagesRequest, parsePages, type Mark } from "@vera/agents/pages";
 import type { Screens } from "@vera/rules";
 import type { Deployed, Pull, SavedFile } from "@vera/tools/github";
@@ -276,7 +276,7 @@ export async function designScreens(run: Run): Promise<Taken | null> {
       const params = pagesRequest(run.model, { title: pull.title, design: run.design, files, ...(teamPages.length ? { teamPages } : {}) });
       const m = await new Anthropic({ apiKey: run.apiKey }).messages.create(params);
       const u = m.usage;
-      run.log(`Pages picked for $${costUsd(params.model, { inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0 }).toFixed(4)}.`);
+      run.log(`Pages picked for $${costUsd(params.model, usageOf(u)).toFixed(4)}.`);
       const picked = parsePages(m, files.map((f) => f.path), 0, teamPages);
       const pages = teamPages.length ? teamPages : picked?.pages ?? ["/"];
       phoneChange = picked?.phone ?? false;

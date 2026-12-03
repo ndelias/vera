@@ -3,6 +3,7 @@
 // and links alone can't say (study 05: 16% and 12% real); this reads both.
 
 import type Anthropic from "@anthropic-ai/sdk";
+import { jsonRequest, readJson } from "../call.ts";
 
 export type Side = { title: string; description: string; paths: string[]; diff?: string };
 export type Verdict = { fixes: boolean; confidence: "high" | "medium" | "low"; reason: string };
@@ -39,23 +40,9 @@ function side(label: string, s: Side): string {
 }
 
 export function judgeRequest(model: string, first: Side, second: Side): Anthropic.MessageCreateParamsNonStreaming {
-  return {
-    model,
-    max_tokens: 8000,
-    output_config: { effort: "medium", format: { type: "json_schema", schema: OUTPUT_SCHEMA } },
-    system: [{ type: "text", text: INSTRUCTIONS, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: `${side("First change", first)}\n\n${side("Second change", second)}` }],
-  };
+  return jsonRequest({ model, maxTokens: 8000, effort: "medium", schema: OUTPUT_SCHEMA, system: INSTRUCTIONS, user: `${side("First change", first)}\n\n${side("Second change", second)}` });
 }
 
 export function parseVerdict(message: Anthropic.Message): Verdict | null {
-  if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") return null;
-  const text = message.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text;
-  if (!text) return null;
-  try {
-    const out = JSON.parse(text) as Verdict;
-    return typeof out.fixes === "boolean" ? out : null;
-  } catch {
-    return null;
-  }
+  return readJson(message, (out: Verdict) => (typeof out.fixes === "boolean" ? out : null));
 }
