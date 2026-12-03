@@ -1,5 +1,5 @@
 // `npx vera-agents setup`: adds the Vera skill to Claude Code (../setup.ts) and saves the
-// person's Anthropic key for Vera (../key.ts). Moved out of main.ts unchanged (3 Dec 2026).
+// person's Anthropic key for Vera (../key.ts).
 
 import { readFileSync } from "node:fs";
 import { askHidden, ghInstalled, ghToken, version } from "../solo.ts";
@@ -8,12 +8,12 @@ import { findKey, keyFile, saveKey, shown } from "../key.ts";
 import { createInterface } from "node:readline/promises";
 import { args } from "../cli.ts";
 
-export async function runSetup(): Promise<void> {
+export async function runSetup(): Promise<number> {
   // Adds the Vera skill to Claude Code (setup.ts), after saying what and where, and asking.
   const source = skillSource();
   if (!source) {
     console.error("vera: this copy of Vera has no skills/vera-review/SKILL.md to install.");
-    process.exit(1);
+    return 1;
   }
   const skill = readFileSync(source, "utf8");
   const p = setupPlan(claudeDir(), skill);
@@ -30,11 +30,11 @@ export async function runSetup(): Promise<void> {
   if (p.action !== "current") {
     if (!yes && !process.stdin.isTTY) {
       console.log("\nNothing written. Run it again with --yes to add it.");
-      process.exit(0);
+      return 0;
     }
     if (!yes && !(await ask(`\n${p.action === "add" ? "Add" : "Update"} it? [y/N] `))) {
       console.log("Nothing written.");
-      process.exit(0);
+      return 0;
     }
     install(p, skill);
     console.log(`\n${p.action === "add" ? "Added" : "Updated"}: ${p.target}`);
@@ -58,5 +58,5 @@ export async function runSetup(): Promise<void> {
     console.log("\nTo save a key, run npx vera-agents setup --key in a terminal: it asks for the key without showing it.");
   }
   console.log(`\n${NEXT}`);
-  process.exit(0);
+  return 0;
 }

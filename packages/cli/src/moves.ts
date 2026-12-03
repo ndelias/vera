@@ -55,11 +55,11 @@ export function reasonOf(body: string, word: "skip" | "verify"): string {
 }
 
 export type Todo =
-  /** A skip to look at again, with the model (main.ts), then reply "agree" or "hold". */
+  /** A skip to look at again, with the model (commands/sign-off.ts), then reply "agree" or "hold". */
   | { kind: "recheck"; spot: number; id: number; thread: number; by: string; reason: string }
   /** A reply Vera owes in a thread: `mark` is moveMark(kind, id). */
   | { kind: "reply"; id: number; thread: number; mark: string; body: string }
-  /** A verify: to look into (main.ts), then reply with what the code shows and hand it to `owners`. */
+  /** A verify: to look into (commands/sign-off.ts), then reply with what the code shows and hand it to `owners`. */
   | { kind: "look"; id: number; thread: number; file: string; lines: string; by: string; reason: string; owners: string[]; tag: string[] };
 
 export type Context = {

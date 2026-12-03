@@ -208,8 +208,6 @@ export function walkthrough(
   });
 }
 
-const LEVEL = { verify: "Verify", skim: "Skim", cleared: "Cleared" } as const;
-
 /** The walkthrough as markdown: a heading with the counts, then each step in order. */
 export function walkthroughSection(steps: WalkStep[], spots: { threadUrl?: string }[]): string[] {
   const count = (l: Level) => steps.filter((s) => s.level === l).length;

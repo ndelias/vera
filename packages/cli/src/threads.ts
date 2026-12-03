@@ -138,7 +138,7 @@ export function verdict(body: string): Verdict {
   if (/```suggestion/.test(text)) return "change";
   if (/^(✓|✔|✅|👍|\+1\b|verified\b|checked\b|done\b|lgtm\b|looks good\b|looks right\b|ok\b|okay\b)/u.test(first) && !text.includes("?")) return "verified";
   if (/^(needs a change|please change|change (this|it|to)\b|should be\b)/.test(first)) return "change";
-  if (text.includes("?") || /^(explain|why|what|how|can you|could you)\b/.test(first) || /^\*\*[\w-]+\*\* asked in slack:/.test(first)) return "question";
+  if (text.includes("?") || /^(explain|why|what|how|can you|could you)\b/.test(first)) return "question";
   return null;
 }
 
