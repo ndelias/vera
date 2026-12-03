@@ -40,6 +40,7 @@ import { fileHunks } from "@vera/agents/triage";
 import { ACTION_HELP, askHidden, currentPull, explain as plainly, ghInstalled, ghToken, HELP, MISSING_KEY, version } from "./solo.ts";
 import { APP_INSTALL, gh as runGh, PR_BODY, pushFiles, readState, setSecret, starterVeraYml, teamPlan, updateWorkflow, WORKFLOW_PATH, workflowFor, fileOn } from "./team.ts";
 import { claudeDir, describe as setupLines, install, NEXT, plan as setupPlan, skillSource } from "./setup.ts";
+import { findKey, keyFile, saveKey, shown, type KeySource } from "./key.ts";
 import { createInterface } from "node:readline/promises";
 
 const USAGE = `Usage: vera review <GitHub pull request URL> [--config .vera.yml] [--markdown | --comment | --json] [--no-verify] [--model claude-sonnet-5-5] [--out .vera/runs]
@@ -402,8 +403,9 @@ if (command === "setup" && args.includes("--team")) {
         console.log(`\nOnly a repo admin can see or add the key. If the repo doesn't have it yet, send them this, to run with their own key:\n  gh secret set ANTHROPIC_API_KEY --repo ${s.repo}`);
       } else {
         let key = "";
-        const shell = optional("ANTHROPIC_API_KEY");
-        if (shell && !yes && (await ask("\nUse the ANTHROPIC_API_KEY from your shell for this repo? A team often wants its own key, with its own spending limit. [y/N] "))) key = shell;
+        const mine = findKey();
+        const from: Record<KeySource, string> = { VERA_ANTHROPIC_API_KEY: "your VERA_ANTHROPIC_API_KEY", saved: "your saved Vera key", ANTHROPIC_API_KEY: "the ANTHROPIC_API_KEY from your shell" };
+        if (mine && !yes && (await ask(`\nUse ${from[mine.from]} for this repo? A team often wants its own key, with its own spending limit. [y/N] `))) key = mine.key;
         if (!key && !yes) key = await askHidden("Paste the Anthropic key for this repo (it won't be shown): ");
         if (!key) {
           console.log(`\nNo key, so nothing changed. Add one yourself, then run this again:\n  gh secret set ANTHROPIC_API_KEY --repo ${s.repo}`);
@@ -461,26 +463,46 @@ if (command === "setup") {
   const skill = readFileSync(source, "utf8");
   const p = setupPlan(claudeDir(), skill);
   const gh = !ghInstalled() ? "missing" : ghToken() ? "in" : "out";
-  console.log(setupLines(p, version(), !!optional("ANTHROPIC_API_KEY"), gh).join("\n"));
-  if (p.action === "current") {
-    console.log(`\n${NEXT}`);
-    process.exit(0);
-  }
-  let yes = args.includes("--yes") || args.includes("-y");
-  if (!yes && process.stdin.isTTY) {
+  const had = findKey();
+  console.log(setupLines(p, version(), had?.from ?? null, gh, shown()).join("\n"));
+  const yes = args.includes("--yes") || args.includes("-y");
+  const ask = async (q: string) => {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
-    yes = /^y(es)?$/i.test((await rl.question(`\n${p.action === "add" ? "Add" : "Update"} it? [y/N] `)).trim());
+    const a = await rl.question(q);
     rl.close();
-  } else if (!yes) {
-    console.log("\nNothing written. Run it again with --yes to add it.");
-    process.exit(0);
+    return /^y(es)?$/i.test(a.trim());
+  };
+  if (p.action !== "current") {
+    if (!yes && !process.stdin.isTTY) {
+      console.log("\nNothing written. Run it again with --yes to add it.");
+      process.exit(0);
+    }
+    if (!yes && !(await ask(`\n${p.action === "add" ? "Add" : "Update"} it? [y/N] `))) {
+      console.log("Nothing written.");
+      process.exit(0);
+    }
+    install(p, skill);
+    console.log(`\n${p.action === "add" ? "Added" : "Updated"}: ${p.target}`);
   }
-  if (!yes) {
-    console.log("Nothing written.");
-    process.exit(0);
+  // The key, saved for Vera: asked when there's none of Vera's own, or with --key to change it.
+  // Only in a terminal, where it can be typed without showing; never with --yes.
+  const change = args.includes("--key");
+  if ((change || !had || had.from === "ANTHROPIC_API_KEY") && !yes && process.stdin.isTTY) {
+    const q = change && had?.from === "saved" ? "Replace Vera's saved Anthropic key?" : "Save an Anthropic key for Vera?";
+    if (await ask(`\n${q} It's kept in ${shown()}, which only you can read, and Claude Code never reads it. [y/N] `)) {
+      const key = await askHidden("Paste the key (it won't be shown): ");
+      if (!key) console.log("No key, so nothing saved.");
+      else if (!/^sk-ant-/.test(key) && !(await ask("That doesn't look like an Anthropic key (they start with sk-ant-). Save it anyway? [y/N] "))) console.log("Nothing saved.");
+      else {
+        saveKey(key, keyFile());
+        console.log(`Saved Vera's key in ${shown()}.${had?.from === "ANTHROPIC_API_KEY" ? " Vera uses it from now on; if ANTHROPIC_API_KEY is in your shell profile only for Vera, you can take it out." : ""}`);
+        if (process.env.VERA_ANTHROPIC_API_KEY?.trim()) console.log("VERA_ANTHROPIC_API_KEY is set in this shell, and Vera uses that first.");
+      }
+    }
+  } else if (change && !process.stdin.isTTY) {
+    console.log("\nTo save a key, run npx vera-agents setup --key in a terminal: it asks for the key without showing it.");
   }
-  install(p, skill);
-  console.log(`\n${p.action === "add" ? "Added" : "Updated"}: ${p.target}\n\n${NEXT}`);
+  console.log(`\n${NEXT}`);
   process.exit(0);
 }
 if (command === "review" && (!args[1] || args[1].startsWith("--"))) {
@@ -664,7 +686,8 @@ try {
 }
 let apiKey: string;
 try {
-  apiKey = secret("ANTHROPIC_API_KEY");
+  // In the Action, the repo's secret (ANTHROPIC_API_KEY); on a person's machine, Vera's own key first (key.ts).
+  apiKey = process.env.GITHUB_ACTIONS ? secret("ANTHROPIC_API_KEY") : (findKey()?.key ?? secret("ANTHROPIC_API_KEY"));
 } catch (e) {
   console.error(process.env.GITHUB_ACTIONS ? (e as Error).message : MISSING_KEY);
   process.exit(2);

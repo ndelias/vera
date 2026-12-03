@@ -24,9 +24,9 @@ npx -y vera-agents@0.15 review          # the current branch's pull request
 
 The version is pinned to the release this skill was written for (`@0.15` takes its latest fixes, never a new major change). To update, run `npx vera-agents@latest setup`.
 
-It needs `ANTHROPIC_API_KEY` in the environment (the person's own key: a review costs a few cents to about 50 cents, depending on size). When gh is logged in, Vera uses that login for GitHub, so private repos work; otherwise it reads `GITHUB_TOKEN` when it's set.
+It runs on the person's own Anthropic key (a review costs a few cents to about 50 cents, depending on size). Vera finds the key itself: the one `npx vera-agents setup` saved for it, `VERA_ANTHROPIC_API_KEY`, or `ANTHROPIC_API_KEY`. When gh is logged in, Vera uses that login for GitHub, so private repos work; otherwise it reads `GITHUB_TOKEN` when it's set.
 
-If `ANTHROPIC_API_KEY` isn't set, tell them that and stop: don't look for a key anywhere, and never ask them to paste one into the chat. They set it in their shell themselves.
+If Vera says it has no key, tell them to run `npx vera-agents setup --key` in their own terminal (it asks for the key without showing it), and stop: don't look for a key anywhere, and never ask them to paste one into the chat. Don't suggest putting `ANTHROPIC_API_KEY` in their shell profile: Claude Code reads that name too, and may use it instead of their Claude subscription.
 
 It takes under a minute.
 

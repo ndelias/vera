@@ -18,8 +18,8 @@ export const HELP = `Vera brings reviewers the parts of a pull request that matt
 
 Review options: --json · --markdown · --model <model> · --config <.vera.yml> · --no-verify
 
-It runs on your own Anthropic key: set ANTHROPIC_API_KEY (from console.anthropic.com).
-A review costs a few cents to about 50 cents, depending on the pull request's size.
+It runs on your own Anthropic key: npx vera-agents setup saves one for Vera (setup --key to change it),
+or set VERA_ANTHROPIC_API_KEY. A review costs a few cents to about 50 cents, depending on the pull request's size.
 Private repos: log in with gh (gh auth login), or set GITHUB_TOKEN.
 
 For a team, the GitHub Action posts the review on every pull request:
@@ -45,9 +45,12 @@ export function version(from = dirname(fileURLToPath(import.meta.url))): string 
   return "dev";
 }
 
-export const MISSING_KEY = `Vera runs on your own Anthropic key, and ANTHROPIC_API_KEY isn't set.
-  Make one at https://console.anthropic.com (API keys), then set it in your shell:
-    export ANTHROPIC_API_KEY=sk-ant-...
+export const MISSING_KEY = `Vera runs on your own Anthropic key, and it doesn't have one yet.
+  Make one at https://console.anthropic.com (API keys), then save it for Vera, in a terminal:
+    npx vera-agents setup --key
+  It asks for the key without showing it, and keeps it where only you can read it.
+  Or set VERA_ANTHROPIC_API_KEY. (Vera also reads ANTHROPIC_API_KEY, but Claude Code reads that
+  name too, and may use it instead of your Claude subscription.)
   A review costs a few cents to about 50 cents, depending on the pull request's size.`;
 
 /** Reads a line without showing it (a key being pasted). Empty when stdin isn't a terminal. */
@@ -113,7 +116,9 @@ export function currentPull(cwd?: string): { url: string } | { error: string } {
 
 /** What went wrong, in words, with what to do. Anthropic's and GitHub's errors are the ones a first run hits. */
 export function explain(e: unknown): string {
-  if (e instanceof Anthropic.AuthenticationError) return "Anthropic didn't accept ANTHROPIC_API_KEY. Check it's a current key from https://console.anthropic.com (API keys).";
+  if (e instanceof Anthropic.AuthenticationError) return process.env.GITHUB_ACTIONS
+    ? "Anthropic didn't accept ANTHROPIC_API_KEY. Check it's a current key from https://console.anthropic.com (API keys)."
+    : "Anthropic didn't accept the key Vera used. Check it's a current key from https://console.anthropic.com (API keys), then save the new one: npx vera-agents setup --key";
   if (e instanceof Anthropic.PermissionDeniedError) return "Anthropic says this key isn't allowed to use the model. Check the key's workspace at https://console.anthropic.com, or try --model with another model.";
   if (e instanceof Anthropic.RateLimitError) return "Anthropic's rate limit for this key is used up for now. Wait a minute and try again.";
   if (e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message)) return "This Anthropic account is out of credit. Add some at https://console.anthropic.com (Billing).";

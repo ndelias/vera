@@ -2,12 +2,14 @@
 // Claude Code in one line, so a person can ask "review the pull request for my
 // branch". It says what it will write, and where, and asks first; an older copy
 // is kept next to it. It checks the key is set and gh is logged in, without
-// printing either.
+// printing either. It also saves the person's Anthropic key for Vera (key.ts), not in the shell
+// profile, where Claude Code would read it too.
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { KeySource } from "./key.ts";
 
 export const SKILL = "vera-review";
 
@@ -49,8 +51,9 @@ export function install(p: Plan, skill: string): void {
   writeFileSync(p.target, skill);
 }
 
-/** The lines setup prints before asking. `key`: ANTHROPIC_API_KEY is set; `gh`: logged in, not installed, or logged out. */
-export function describe(p: Plan, version: string, key: boolean, gh: "in" | "missing" | "out"): string[] {
+/** The lines setup prints before asking. `key`: where Vera's key comes from (null: none);
+ * `saved`: where setup saves one; `gh`: logged in, not installed, or logged out. */
+export function describe(p: Plan, version: string, key: KeySource | null, gh: "in" | "missing" | "out", saved = "~/.config/vera/key"): string[] {
   const what = p.action === "add" ? `Add the Vera skill (vera-agents ${version}) to Claude Code:`
     : p.action === "update" ? `Update the Vera skill to vera-agents ${version} (the one there now is kept as SKILL.md.bak):`
     : `The Vera skill is already there, as in vera-agents ${version}:`;
@@ -60,7 +63,10 @@ export function describe(p: Plan, version: string, key: boolean, gh: "in" | "mis
     ...(p.found ? [] : ["  (Claude Code's folder isn't there yet: is Claude Code installed? https://claude.com/claude-code)"]),
     "",
     "Checks:",
-    key ? "  ✓ ANTHROPIC_API_KEY is set" : "  ✗ ANTHROPIC_API_KEY isn't set. Vera runs on your own key: make one at https://console.anthropic.com,\n    then add `export ANTHROPIC_API_KEY=...` to your shell profile, so Claude Code's shell has it",
+    key === "VERA_ANTHROPIC_API_KEY" ? "  ✓ Vera's Anthropic key: VERA_ANTHROPIC_API_KEY"
+      : key === "saved" ? `  ✓ Vera's Anthropic key is saved (${saved}, only you can read it)`
+      : key === "ANTHROPIC_API_KEY" ? "  ○ Vera would use ANTHROPIC_API_KEY. Claude Code reads that name too, and may use it instead of\n    your Claude subscription: you can save a key just for Vera next, and take it out of your profile"
+      : "  ✗ No Anthropic key for Vera yet. Vera runs on your own key: make one at https://console.anthropic.com,\n    and you can save it for Vera next",
     gh === "in" ? "  ✓ gh is logged in: Vera finds your branch's pull request, and private repos work"
       : gh === "out" ? "  ○ gh isn't logged in: run `gh auth login` for private repos and your branch's pull request"
       : "  ○ gh isn't installed: Vera works with pull request links; install gh (https://cli.github.com) for private repos and your branch's",

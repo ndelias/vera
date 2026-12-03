@@ -243,7 +243,7 @@ people:
             <h3>One command</h3>
             <InstallCommand command={INSTALL} />
             <p className="muted">
-              Adds Vera to Claude Code, after showing what it adds and where. Then ask it to{" "}
+              Adds Vera to Claude Code, after showing what it adds and where, and saves your Anthropic key for it. Then ask it to{" "}
               <em>review the pull request for my branch</em>. Or review straight from the terminal:
             </p>
             <InstallCommand command="npx vera-agents review <pull request link>" />
