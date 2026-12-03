@@ -45,9 +45,9 @@ export const SAFE: { title: string; body: string }[] = [
 
 /** The last three releases, one line each (RELEASING.md: update with each release). */
 export const WHATS_NEW: { version: string; title: string; body: string; date: string }[] = [
+  { version: "v0.15", title: "One command for a team, too", body: "Inside the repo, npx vera-agents setup --team saves your key as the repo's secret, opens a pull request with the workflow, and links to the Vera Agents app.", date: "Dec 2026" },
   { version: "v0.14", title: "Screenshots your tests already take", body: "When a pull request updates your visual tests' screenshots, Vera shows them before and after, grouped by page. Also: Vera is on the GitHub Marketplace.", date: "Dec 2026" },
   { version: "v0.13", title: "Posts as Vera", body: "Install the Vera Agents app and every comment, thread, and check comes from Vera, with its name and logo.", date: "Dec 2026" },
-  { version: "v0.12", title: "Design threads, and one-line setup", body: "Each design change gets its own thread with its before and after, where the designer signs off. And npx vera-agents setup adds Vera to Claude Code.", date: "Dec 2026" },
 ];
 
 /** /why: Vera next to the other ways teams review, as kinds of tools, no names. "Usually" where it varies. */

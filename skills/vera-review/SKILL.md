@@ -18,11 +18,11 @@ Vera reads a pull request and organizes it so a reviewer finds what matters fast
 The first time in a conversation, say what will happen and wait for a yes: it installs the `vera-agents` package from npm, runs on their Anthropic key (a few cents a review), and sends the pull request's title, file list and diff to Anthropic's API. Nothing is posted anywhere.
 
 ```bash
-npx -y vera-agents@0.14 review <pull request URL>
-npx -y vera-agents@0.14 review          # the current branch's pull request
+npx -y vera-agents@0.15 review <pull request URL>
+npx -y vera-agents@0.15 review          # the current branch's pull request
 ```
 
-The version is pinned to the release this skill was written for (`@0.14` takes its latest fixes, never a new major change). To update, run `npx vera-agents@latest setup`.
+The version is pinned to the release this skill was written for (`@0.15` takes its latest fixes, never a new major change). To update, run `npx vera-agents@latest setup`.
 
 It needs `ANTHROPIC_API_KEY` in the environment (the person's own key: a review costs a few cents to about 50 cents, depending on size). When gh is logged in, Vera uses that login for GitHub, so private repos work; otherwise it reads `GITHUB_TOKEN` when it's set.
 

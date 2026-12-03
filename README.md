@@ -61,7 +61,13 @@ Nothing is posted anywhere: the review is yours to read. It runs on your own [An
 
 Vera reviews every pull request on the repo and keeps one comment up to date on each: the spots as threads on their lines, the walkthrough, design threads with screenshots from your preview, and a **Vera: sign-off** check showing who has signed off. Install the [Vera Agents app](https://github.com/apps/vera-agents) and it all comes from Vera, with its name and logo. Slack is optional.
 
-**[Set it up in 5 minutes](SETUP.md):** add your key as a repo secret, add one workflow file, install the app, open a pull request.
+Inside the repo, one command sets it up: it saves your key as a secret, opens a pull request with the workflow, and links to the app.
+
+```bash
+npx vera-agents setup --team
+```
+
+Or [set it up by hand in 5 minutes](SETUP.md).
 
 ## See it on real pull requests
 

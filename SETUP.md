@@ -13,6 +13,16 @@ It never approves, blocks, or runs your code. You need a GitHub repo you can
 change settings on, and an Anthropic API key. Slack is optional, and
 the basic setup needs no server.
 
+## The fast way: one command
+
+Inside your repo, with [gh](https://cli.github.com) logged in:
+
+```bash
+npx vera-agents setup --team
+```
+
+It shows what it will do and asks first. Then it saves your Anthropic key as the repo's secret (pasted into a hidden prompt, or the one in your shell if you say so), opens a pull request with the workflow below, and links to the one-click Vera Agents install. Merge the pull request and you're done. The steps below do the same by hand.
+
 ## 1. Add your Anthropic key (1 minute)
 
 1. Get a key at [console.anthropic.com](https://console.anthropic.com):
@@ -64,7 +74,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ndelias/vera@v0.14.2
+      - uses: ndelias/vera@v0.15.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```

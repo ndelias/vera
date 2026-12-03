@@ -251,7 +251,12 @@ people:
           </div>
           <div className="card list path-card">
             <p className="eyebrow">Your team</p>
-            <h3>The GitHub Action, in 5 minutes</h3>
+            <h3>The GitHub Action, in one command</h3>
+            <InstallCommand command="npx vera-agents setup --team" />
+            <p className="muted">
+              Run it inside the repo. It saves your key as the repo&apos;s secret, opens a pull request with the workflow,
+              and links to the Vera Agents app. Or by hand, in 5 minutes:
+            </p>
             <ol className="install-steps">
               <li>Add your Anthropic key as a repository secret, <code>ANTHROPIC_API_KEY</code>.</li>
               <li>Add the workflow from the setup guide.</li>

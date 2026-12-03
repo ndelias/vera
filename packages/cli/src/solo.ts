@@ -14,6 +14,7 @@ export const HELP = `Vera brings reviewers the parts of a pull request that matt
   npx vera-agents review <pull request link>   Review a pull request, here in the terminal
   npx vera-agents review                       The pull request for your current branch (uses gh)
   npx vera-agents setup                        Add Vera to Claude Code, so you can ask it to review
+  npx vera-agents setup --team                 Add Vera to this repo for the team (run it inside the repo)
 
 Review options: --json · --markdown · --model <model> · --config <.vera.yml> · --no-verify
 
@@ -48,6 +49,38 @@ export const MISSING_KEY = `Vera runs on your own Anthropic key, and ANTHROPIC_A
   Make one at https://console.anthropic.com (API keys), then set it in your shell:
     export ANTHROPIC_API_KEY=sk-ant-...
   A review costs a few cents to about 50 cents, depending on the pull request's size.`;
+
+/** Reads a line without showing it (a key being pasted). Empty when stdin isn't a terminal. */
+export function askHidden(question: string): Promise<string> {
+  const stdin = process.stdin;
+  if (!stdin.isTTY) return Promise.resolve("");
+  process.stdout.write(question);
+  return new Promise((done) => {
+    let value = "";
+    stdin.setRawMode(true);
+    stdin.resume();
+    stdin.setEncoding("utf8");
+    const onData = (chunk: string) => {
+      for (const ch of chunk) {
+        if (ch === "\r" || ch === "\n" || ch === "\u0004") {
+          stdin.setRawMode(false);
+          stdin.pause();
+          stdin.off("data", onData);
+          process.stdout.write("\n");
+          return done(value.trim());
+        }
+        if (ch === "\u0003") {
+          stdin.setRawMode(false);
+          process.stdout.write("\n");
+          process.exit(130);
+        }
+        if (ch === "\u007f" || ch === "\b") value = value.slice(0, -1);
+        else value += ch;
+      }
+    };
+    stdin.on("data", onData);
+  });
+}
 
 /** gh's answer, or null when gh isn't installed or says no. Never echoes what it printed. */
 function gh(args: string[], cwd?: string): string | null {

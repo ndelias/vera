@@ -19,4 +19,4 @@ You get what the change does, the 3 to 5 spots that need a person (each linked t
 
 It runs on your own Anthropic key: set `ANTHROPIC_API_KEY` in your environment. A review costs a few cents to about 50 cents, depending on size. The pull request's title, file list and diff go to Anthropic's API under your key, and nothing goes anywhere else. When gh is logged in, Vera uses that login for GitHub, so private repos work; otherwise set `GITHUB_TOKEN`.
 
-**For your team:** Vera also runs as a GitHub Action, posting each spot as a thread on its lines and a sign-off check. Set it up in 5 minutes: https://github.com/ndelias/vera/blob/main/SETUP.md
+**For your team:** Vera also runs as a GitHub Action, posting each spot as a thread on its lines, design threads with screenshots, and a sign-off check. Inside the repo, `npx vera-agents setup --team` sets it up: it saves your key as the repo's secret, opens a pull request with the workflow, and links to the Vera Agents app. Or by hand: https://github.com/ndelias/vera/blob/main/SETUP.md
