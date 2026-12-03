@@ -37,11 +37,13 @@ export function findKey(env: NodeJS.ProcessEnv = process.env, file = keyFile(env
   return null;
 }
 
-/** Saves the key where only this user can read it (folder 700, file 600). */
+/** Saves the key where only this user can read it (folder 700, file 600). On Windows these modes
+ * mean little; the file sits in the user's own profile folder, which other users can't open. */
 export function saveKey(key: string, file = keyFile()): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  // A folder or file that was already there keeps its old permissions unless they're set again.
+  chmodSync(dirname(file), 0o700);
   writeFileSync(file, `${key.trim()}\n`, { mode: 0o600 });
-  // A file that was already there keeps its old permissions unless they're set again.
   chmodSync(file, 0o600);
 }
 

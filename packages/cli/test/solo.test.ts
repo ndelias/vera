@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -101,9 +101,11 @@ test("Vera's own key: its variable, then the saved key, then ANTHROPIC_API_KEY; 
     assert.deepEqual(findKey({ ...env, VERA_ANTHROPIC_API_KEY: "sk-ant-own", ANTHROPIC_API_KEY: "x" }, file), { key: "sk-ant-own", from: "VERA_ANTHROPIC_API_KEY" });
     // Saving again replaces it, and a file someone loosened is made private again.
     writeFileSync(file, "old", { mode: 0o644 });
+    chmodSync(join(dir, "vera"), 0o755);
     saveKey("sk-ant-new", file);
     assert.equal(readFileSync(file, "utf8"), "sk-ant-new\n");
     assert.equal((statSync(file).mode & 0o777).toString(8), "600");
+    assert.equal((statSync(join(dir, "vera")).mode & 0o777).toString(8), "700");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
