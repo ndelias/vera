@@ -20,7 +20,7 @@ import { askAgain, attach, designers, designStates, planDesigns, type Design, ty
 import { fileHunks } from "@vera/agents/triage";
 import { MISSING_KEY } from "../solo.ts";
 import { ghToken } from "../terminal.ts";
-import { findKey } from "../key.ts";
+import { findKey, runsDir, shown } from "../key.ts";
 import { args, flag, model, optional, SLACK_APP, warn } from "../cli.ts";
 import { printReview } from "../print.ts";
 import { putScreens, screensFor, screensWarning } from "./screens.ts";
@@ -76,7 +76,7 @@ type LineComments = Threads["comments"];
 
 /** `vera review`: reads the pull request, then prints the review, or posts it with --comment. */
 export async function runReview(): Promise<number> {
-  const out = flag("--out", ".vera/runs");
+  const out = flag("--out", runsDir());
   // The link first: a typo shouldn't be answered with "set your key".
   let ref: PullRef;
   try {
@@ -131,7 +131,8 @@ export async function runReview(): Promise<number> {
   const readToken = optional("VERA_REPO_TOKEN") ?? githubToken;
   const r = await review(args[1]!, { apiKey, model: model(), ...(readToken ? { githubToken: readToken } : {}), ...(config !== undefined ? { config } : {}), verify,
     ...(earlier.length ? { earlier: earlier.map((d) => ({ what: d.what, file: d.file, lines: d.lines, page: d.page })) } : {}) });
-  mkdirSync(out, { recursive: true });
+  // Private like the key beside it: a run log holds the pull request's code.
+  mkdirSync(out, { recursive: true, mode: 0o700 });
   const path = join(out, `${r.trace.events[0]?.type === "run.start" ? r.trace.events[0].runId : Date.now()}.jsonl`);
   writeFileSync(path, toJsonl(r.trace));
   if (args.includes("--comment")) {
@@ -182,7 +183,7 @@ export async function runReview(): Promise<number> {
   } else if (args.includes("--markdown")) {
     console.log(toMarkdown(r, seal));
   } else {
-    printReview(r, path, { json: args.includes("--json"), model: model() });
+    printReview(r, shown(path), { json: args.includes("--json"), model: model() });
   }
   return 0;
 }

@@ -58,7 +58,8 @@ export function describe(p: Plan, version: string, key: KeySource | null, gh: "i
     "Checks:",
     key === "VERA_ANTHROPIC_API_KEY" ? "  ✓ Vera's Anthropic key: VERA_ANTHROPIC_API_KEY"
       : key === "saved" ? `  ✓ Vera's Anthropic key is saved (${saved}, only you can read it)`
-      : key === "ANTHROPIC_API_KEY" ? "  ○ Vera would use ANTHROPIC_API_KEY. Claude Code reads that name too, and may use it instead of\n    your Claude subscription: you can save a key just for Vera next, and take it out of your profile"
+      : key === "ANTHROPIC_API_KEY" ? "  ○ Vera would use ANTHROPIC_API_KEY from your shell. Claude Code reads that name too, and may use it\n    instead of your Claude subscription: you can save it just for Vera next, and take it out of your profile"
+      : key === ".env" ? "  ○ Vera found ANTHROPIC_API_KEY in a .env file here, so it works only in this folder: you can save it\n    for Vera next, and it works in every repo"
       : "  ✗ No Anthropic key for Vera yet. Vera runs on your own key: make one at https://console.anthropic.com,\n    and you can save it for Vera next",
     gh === "in" ? "  ✓ gh is logged in: Vera finds your branch's pull request, and private repos work"
       : gh === "out" ? "  ○ gh isn't logged in: run `gh auth login` for private repos and your branch's pull request"
