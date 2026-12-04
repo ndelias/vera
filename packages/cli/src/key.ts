@@ -40,8 +40,8 @@ export function findKey(env: NodeJS.ProcessEnv = process.env, file = keyFile(env
   if (shell) return { key: shell, from: "ANTHROPIC_API_KEY" };
   if (env !== process.env) return null;
   try {
-    const file = secret("ANTHROPIC_API_KEY", cwd).trim();
-    if (file) return { key: file, from: ".env" };
+    const dotenv = secret("ANTHROPIC_API_KEY", cwd).trim();
+    if (dotenv) return { key: dotenv, from: ".env" };
   } catch {
     // Not set.
   }
