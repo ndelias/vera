@@ -277,6 +277,23 @@ code {
 
 /* Figures */
 
+.launch-clip {
+  margin: 0;
+}
+.launch-clip video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+.launch-clip figcaption {
+  margin-top: var(--space-3);
+  font-size: 14px;
+}
+
 .hero {
   display: grid;
   gap: 6px;

@@ -3,6 +3,7 @@ import { AgentsShowcase } from "@/components/AgentsShowcase";
 import { Arrow } from "@/components/Arrow";
 import { HeroTitle } from "@/components/HeroTitle";
 import { InstallCommand } from "@/components/InstallCommand";
+import { LaunchClip } from "@/components/LaunchClip";
 import { Mark } from "@/components/Mark";
 import { NodeFlow } from "@/components/NodeFlow";
 import showcase from "@/lib/showcase.json";
@@ -30,6 +31,10 @@ export default function Product() {
           <a href={SETUP_URL} className="pill">Set up for your team<Arrow /></a>
           <Link href="/demo" className="pill is-quiet">Watch the demo</Link>
         </div>
+      </section>
+
+      <section className="section" aria-label="Vera on a real pull request">
+        <LaunchClip />
       </section>
 
       <section className="section" aria-label="How Vera works on one change">
