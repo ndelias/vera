@@ -19,9 +19,9 @@
 
 <br />
 
-<img src="docs/assets/vera-comment.png" alt="Vera's comment on a pull request: what the change does, five spots to verify linked to their lines, and who signs off" width="760">
+https://github.com/user-attachments/assets/88737312-f4b5-42db-9108-7524763b4657
 
-<sub>Vera's comment on one of its own pull requests. Each spot is also a thread on its lines.</sub>
+<sub>Vera on real pull requests, on GitHub and in Slack: what the change does, who signs off, the spots that need a person, each a thread on its lines, and a design change before and after. 0:46, no sound.</sub>
 
 </div>
 
